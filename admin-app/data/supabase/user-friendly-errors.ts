@@ -1,3 +1,5 @@
+const linkedMobileMessage = 'This mobile number is already linked to another account.';
+
 const duplicateMessages: Readonly<Record<string, string>> = {
   product_discounts_coupon_code_idx: 'That coupon code is already in use.',
   product_subcategories_category_slug_key: 'A subcategory with this name or URL slug already exists under the selected category. Please choose a different name or URL slug.',
@@ -13,6 +15,7 @@ const duplicateMessages: Readonly<Record<string, string>> = {
   roles_name_key: 'This role name is already in use. Choose a different name.',
   user_profiles_email_key: 'This email address is already in use.',
   users_email_key: 'This email address is already in use.',
+  users_verified_phone_unique: linkedMobileMessage,
   users_phone_key: 'This phone number is already in use.',
   service_appointment_cancellation_pending_idx: 'A cancellation request is already under staff review.',
   roles_slug_key: 'This role identifier is already in use. Choose a different name.',
@@ -20,6 +23,8 @@ const duplicateMessages: Readonly<Record<string, string>> = {
 
 // These exact business-rule messages are safe to show when an order RPC rejects a request.
 const orderRejections = new Set([
+  'Enter a valid Philippine mobile number.',
+  'Verify this mobile number before placing your order.',
   'A cart item is no longer available.',
   'A recipient is only valid when a payment is due online.',
   'A sale item is no longer available.',
@@ -245,6 +250,7 @@ export function toUserFriendlyError(error: unknown, fallbackMessage: string): st
   const message = typeof fields?.message === 'string' ? fields.message
     : typeof error === 'string' ? error : '';
 
+  if (code === '23505' && message === linkedMobileMessage) return linkedMobileMessage;
   if (code === '23505' || /duplicate key value|violates unique constraint/i.test(message)) {
     const constraint = typeof fields?.constraint === 'string' ? fields.constraint
       : /unique constraint\s+"([^"]+)"/i.exec(message)?.[1];

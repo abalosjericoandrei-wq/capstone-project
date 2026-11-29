@@ -1,7 +1,8 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getCustomerProfileAction } from '@/data/actions/profile';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { getCustomerProfileAction, type CustomerProfile } from '@/data/actions/profile';
+import { checkoutOptions } from '@/data/commerce/checkout-options-client';
 import { customerProfileQueryKey } from '@/data/commerce/customer-query-keys';
 
 export class CustomerProfileQueryError extends Error {}
@@ -27,4 +28,21 @@ export function useInvalidateCustomerProfileQuery(userId: string) {
     queryClient.invalidateQueries({
       queryKey: [...customerProfileQueryKey, userId],
     });
+}
+
+export async function syncCustomerPhoneCache(queryClient: QueryClient, userId: string, phoneNumber: string | null, verifiedAt: string | null) {
+  const profileKey = [...customerProfileQueryKey, userId];
+  const checkoutKey = checkoutOptions(userId).queryKey;
+  await Promise.all([
+    queryClient.cancelQueries({ queryKey: profileKey, exact: true }),
+    queryClient.cancelQueries({ queryKey: checkoutKey, exact: true }),
+  ]);
+  queryClient.setQueryData<CustomerProfile>(profileKey, (current) => current && ({
+    ...current, phone_number: phoneNumber, phone_verified_at: verifiedAt,
+  }));
+  queryClient.setQueryData(checkoutKey, (current) => current && ({
+    ...current, customerPhoneNumber: phoneNumber, customerPhoneVerified: Boolean(verifiedAt),
+  }));
+  void queryClient.invalidateQueries({ queryKey: profileKey });
+  void queryClient.invalidateQueries({ queryKey: checkoutKey });
 }

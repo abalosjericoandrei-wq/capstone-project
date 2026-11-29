@@ -14,6 +14,7 @@ import { PasswordStrength } from "@/components/auth/PasswordStrength";
 import { AuthOptions } from "@/components/auth/AuthOptions";
 import { rememberVerificationEmail, startVerificationCooldown } from "@/data/auth/verification-email";
 import Link from "next/link";
+import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
 
 export function RegisterForm() {
   const router = useRouter();
@@ -176,6 +177,7 @@ export function RegisterForm() {
             "Create account"
           )}
         </button>
+        <LegalAgreementNotice />
       </form>
 
       <div className="relative my-6">

@@ -10,7 +10,7 @@ import {
 } from "@/components/admin/commerce/PhilippineAddressFields";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { CheckoutPhoneVerification } from "@/components/checkout/CheckoutPhoneVerification";
+import { CustomerPhoneVerification } from "@/components/auth/CustomerPhoneVerification";
 import type { CheckoutOptions } from "@/data/commerce/checkout-options";
 import type {
   Fulfillment,
@@ -97,14 +97,21 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             required
             leadingIcon={<UserRound className="h-4 w-4" />}
           />
-          <CheckoutPhoneVerification
+          <CustomerPhoneVerification
             fieldError={errorFor("contactNumber")}
             initialPhoneNumber={props.initialPhoneNumber}
             initialVerifiedPhoneNumber={props.initialVerifiedPhoneNumber}
-            verificationRequired={props.phoneVerificationRequired}
+            verificationEnabled={props.phoneVerificationRequired}
+            required
+            helperText={props.phoneVerificationRequired
+              ? "Verify your mobile number to place your order."
+              : "Staff will manually verify this number before confirming your order."}
             onVerificationChange={props.onPhoneVerificationChange}
           />
         </div>
+      </section>
+
+      <section aria-label="Address" className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
         <PhilippineAddressFields
           values={address}
           fieldErrors={props.fieldErrors}

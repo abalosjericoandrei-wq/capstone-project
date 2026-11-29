@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ActionResult } from '@/data/actions/auth';
 import { getAuthContext, requirePermission } from '@/data/auth/guards';
+import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
 import { createServiceClient } from '@/data/supabase/service';
 import { sendPhoneVerificationSms } from '@/data/sms-gateway/phone-verification-sms';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
@@ -36,6 +37,13 @@ async function getCustomerContext() {
   return context;
 }
 
+async function isSmsVerificationEnabled(context: NonNullable<Awaited<ReturnType<typeof getCustomerContext>>>) {
+  const { data, error } = await context.supabase
+    .from('business_settings').select('phone_verification_required').eq('id', 1).single();
+  if (error) throw error;
+  return data.phone_verification_required;
+}
+
 export async function requestPhoneVerificationAction(
   payload: unknown
 ): Promise<ActionResult<{ challengeId: string }>> {
@@ -59,6 +67,9 @@ export async function requestPhoneVerificationAction(
   const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
   let challengeCreated = false;
   try {
+    if (!await isSmsVerificationEnabled(context)) {
+      return { success: false, error: 'SMS verification is currently turned off.' };
+    }
     const serviceClient = createServiceClient();
     const { data: accepted, error } = await serviceClient.rpc(
       'create_phone_verification_challenge',
@@ -95,7 +106,7 @@ export async function requestPhoneVerificationAction(
     console.error('Could not send a phone verification code.', error);
     return {
       success: false,
-      error: 'A verification code could not be sent. Please try again later.',
+      error: toUserFriendlyError(error, 'A verification code could not be sent. Please try again later.'),
     };
   }
 }
@@ -113,6 +124,9 @@ export async function verifyPhoneVerificationAction(
   }
 
   try {
+    if (!await isSmsVerificationEnabled(context)) {
+      return { success: false, error: 'SMS verification is currently turned off.' };
+    }
     const serviceClient = createServiceClient();
     const { data: result, error } = await serviceClient.rpc(
       'verify_phone_verification_challenge',
@@ -155,7 +169,7 @@ export async function verifyPhoneVerificationAction(
     console.error('Could not verify the customer phone number.', error);
     return {
       success: false,
-      error: 'Phone verification is temporarily unavailable. Please try again.',
+      error: toUserFriendlyError(error, 'Phone verification is temporarily unavailable. Please try again.'),
     };
   }
 }
@@ -180,7 +194,7 @@ export async function markOrderPhoneManuallyVerifiedAction(
     console.error('Could not manually verify an order contact number.', error);
     return {
       success: false,
-      error: 'Could not verify this order contact number.',
+      error: toUserFriendlyError(error, 'Could not verify this order contact number.'),
     };
   }
 }
