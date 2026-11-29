@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,17 +8,17 @@ import { useRouter } from 'next/navigation';
 import { Link2, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { updateProfileSchema, type UpdateProfileInput } from '@/lib/validations/auth';
+import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
 import { ProfileContactFields } from '@/components/auth/ProfileContactFields';
 import { Button } from '@/components/ui/Button';
 import { resolveCheckoutAddress } from '@/data/commerce/checkout-address';
-import { useInvalidateCheckoutOptionsQuery } from '@/data/commerce/checkout-options-client';
-import { formatSavedPhilippineMobileNumber } from '@/lib/phone-number';
+import { formatSavedPhilippineMobileNumber, toPhilippineMobileE164 } from '@/lib/phone-number';
 import { philippineMobileSchema } from '@/lib/validations/philippine-mobile';
 import { updateCustomerProfileAction, updateProfileAction, type CustomerProfile } from '@/data/actions/profile';
 import type { UserProfile } from '@/types/database';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Input } from '@/components/ui/Input';
-import { useInvalidateCustomerProfileQuery } from '@/data/auth/customer-profile-client';
+import { syncCustomerPhoneCache } from '@/data/auth/customer-profile-client';
 
 export function ProfileForm({ profile, contact }: {
   profile: Pick<UserProfile, 'id' | 'full_name' | 'avatar_url'>;
@@ -25,9 +26,9 @@ export function ProfileForm({ profile, contact }: {
 }) {
   const router = useRouter();
   const { refreshUser } = useAuth();
-  const invalidateProfile = useInvalidateCustomerProfileQuery(profile.id);
-  const invalidateCheckout = useInvalidateCheckoutOptionsQuery();
-  const [phoneNumber, setPhoneNumber] = useState(() => formatSavedPhilippineMobileNumber(contact?.phone_number));
+  const queryClient = useQueryClient();
+  const [phoneEdit, setPhoneNumber] = useState<string>();
+  const phoneNumber = phoneEdit ?? formatSavedPhilippineMobileNumber(contact?.phone_number);
   const [address, setAddress] = useState(() => resolveCheckoutAddress(contact));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -69,7 +70,13 @@ export function ProfileForm({ profile, contact }: {
         return;
       }
 
-      await Promise.all([refreshUser(), invalidateProfile(), invalidateCheckout()]);
+      if (contact) {
+        const savedNumber = phoneNumber ? toPhilippineMobileE164(phoneNumber) : null;
+        const verifiedAt = savedNumber === contact.phone_number ? contact.phone_verified_at : null;
+        await syncCustomerPhoneCache(queryClient, profile.id, savedNumber, verifiedAt);
+      }
+      await refreshUser();
+      setPhoneNumber(undefined);
       toast.success('Profile updated.');
       router.refresh();
     } catch {
@@ -106,8 +113,8 @@ export function ProfileForm({ profile, contact }: {
         <ProfileContactFields
           phoneNumber={phoneNumber}
           address={address}
-          verified={Boolean(contact.phone_number && contact.phone_verified_at
-            && phoneNumber === formatSavedPhilippineMobileNumber(contact.phone_number))}
+          verifiedPhoneNumber={contact.phone_verified_at ? contact.phone_number : null}
+          verificationEnabled={contact.phoneVerificationEnabled}
           fieldErrors={fieldErrors}
           saving={isSubmitting}
           onPhoneChange={setPhoneNumber}
@@ -138,6 +145,7 @@ export function ProfileForm({ profile, contact }: {
           </Button>
         )}
       </div>
+      {contact && <LegalAgreementNotice />}
     </form>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCustomerSessionId } from '@/components/dashboard/CustomerSession';
@@ -12,7 +13,8 @@ import { RealtimeStatus } from '@/components/realtime/RealtimeStatus';
 import { useServiceAvailabilityRealtime } from '@/components/realtime/useServiceAvailabilityRealtime';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
-import { PhilippineMobileInput } from '@/components/ui/PhilippineMobileInput';
+import { CustomerPhoneVerification } from '@/components/auth/CustomerPhoneVerification';
+import { useCustomerProfileQuery } from '@/data/auth/customer-profile-client';
 import { CustomerAppointmentAvailabilityPanel } from '@/components/dashboard/CustomerAppointmentAvailabilityPanel';
 import { CustomerAppointmentDateTimeFields } from '@/components/dashboard/CustomerAppointmentDateTimeFields';
 import { CustomerServiceAppointmentFormSkeleton } from '@/components/dashboard/CustomerServiceAppointmentFormSkeleton';
@@ -56,6 +58,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
 
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: contact } = useCustomerProfileQuery(userId);
   const branchesQuery = useCustomerServiceAppointmentBranchesQuery(userId);
   const invalidate = useInvalidateServiceAppointmentsQuery();
   const [serviceMode, setServiceMode] = useState<'branch_visit' | 'home_service'>('branch_visit');
@@ -229,12 +232,14 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
                 onRetry={() => { void slotsQuery.refetch(); }}
                 dateError={fieldError(fieldErrors, 'preferredStartAt')}
               />
-              <PhilippineMobileInput
+              <CustomerPhoneVerification
                 name="contactNumber"
-                label="Contact number" defaultValue={initialPhoneNumber}
+                initialPhoneNumber={contact ? contact.phone_number : initialPhoneNumber}
+                initialVerifiedPhoneNumber={contact?.phone_verified_at ? contact.phone_number : null}
+                verificationEnabled={contact?.phoneVerificationEnabled ?? false}
                 helperText="Staff will use this mobile number to confirm your request."
                 required
-                error={fieldError(fieldErrors, 'contactNumber')}
+                fieldError={fieldError(fieldErrors, 'contactNumber')}
               />
               <CustomerAppointmentBikeFields previousBikes={previousBikes} errors={fieldErrors} />
             </div>
@@ -269,6 +274,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
             <Button type="submit" loading={submitting}>Send appointment request</Button>
             <Button asChild type="button" variant="outline"><Link href="/appointments" prefetch={true}>Cancel</Link></Button>
           </div>
+          <LegalAgreementNotice className="mt-3 text-left" />
         </div>
         <CustomerAppointmentAvailabilityPanel
           userId={userId}

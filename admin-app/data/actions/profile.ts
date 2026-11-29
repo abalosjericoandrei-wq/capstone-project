@@ -18,17 +18,20 @@ type CustomerContact = Pick<Database['public']['Tables']['users']['Row'],
 export type CustomerProfile = Pick<
   UserProfile,
   'id' | 'email' | 'full_name' | 'avatar_url' | 'role_name'
-> & CustomerContact;
+> & CustomerContact & { phoneVerificationEnabled: boolean };
 
 export async function getCustomerProfileAction(): Promise<
   ActionResult<CustomerProfile>
 > {
   const { profile, supabase } = await requireCustomer('/profile');
-  const { data: contact, error } = await supabase
-    .from('users')
+  const [contactResult, settingsResult] = await Promise.all([
+    supabase.from('users')
     .select('phone_number, phone_verified_at, street_address, province_code, province_name, city_code, city_name, barangay_code, barangay_name, postal_code')
     .eq('id', profile.id)
-    .single();
+    .single(),
+    supabase.from('business_settings').select('phone_verification_required').eq('id', 1).single(),
+  ]);
+  const { data: contact, error } = contactResult;
   if (error) {
     return { success: false, error: toUserFriendlyError(error, 'Could not load your saved profile details.') };
   }
@@ -36,6 +39,7 @@ export async function getCustomerProfileAction(): Promise<
     success: true,
     data: {
       ...contact,
+      phoneVerificationEnabled: settingsResult.data?.phone_verification_required ?? false,
       id: profile.id,
       email: profile.email,
       full_name: profile.full_name,

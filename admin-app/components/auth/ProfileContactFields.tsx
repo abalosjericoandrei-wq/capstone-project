@@ -1,12 +1,13 @@
 'use client';
 
-import { PhilippineMobileInput } from '@/components/ui/PhilippineMobileInput';
+import { CustomerPhoneVerification } from '@/components/auth/CustomerPhoneVerification';
 import { PhilippineAddressFields, type PhilippineAddressValues } from '@/components/admin/commerce/PhilippineAddressFields';
 
 export function ProfileContactFields({
   phoneNumber,
   address,
-  verified,
+  verifiedPhoneNumber,
+  verificationEnabled,
   fieldErrors,
   saving,
   onPhoneChange,
@@ -14,7 +15,8 @@ export function ProfileContactFields({
 }: {
   phoneNumber: string;
   address: PhilippineAddressValues;
-  verified: boolean;
+  verifiedPhoneNumber: string | null;
+  verificationEnabled: boolean;
   fieldErrors?: Record<string, string[]>;
   saving: boolean;
   onPhoneChange: (phone: string) => void;
@@ -23,22 +25,16 @@ export function ProfileContactFields({
   return (
     <section className="space-y-4 border-t pt-5">
       <h3 className="text-lg font-semibold">Contact information</h3>
-      <PhilippineMobileInput
+      <CustomerPhoneVerification
         name="phoneNumber"
-        label="Mobile number"
         value={phoneNumber}
-        onValueChange={onPhoneChange}
-        error={fieldErrors?.phoneNumber?.[0]}
+        initialPhoneNumber={null}
+        initialVerifiedPhoneNumber={verifiedPhoneNumber}
+        verificationEnabled={verificationEnabled}
+        onPhoneChange={onPhoneChange}
+        fieldError={fieldErrors?.phoneNumber?.[0]}
         disabled={saving}
-        helperText="Changing your number clears its verification. You can verify it at checkout when required."
-        rightAdornment={
-          <span
-            role="status"
-            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${verified ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}
-          >
-            {verified ? 'Verified' : 'Unverified'}
-          </span>
-        }
+        helperText="Saving a different number clears its verification."
       />
       <PhilippineAddressFields
         title="Saved address"
