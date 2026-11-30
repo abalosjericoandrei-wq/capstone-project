@@ -1,4 +1,16 @@
 export type DatabaseCoreFunctions = {
+  begin_password_login: {
+    Args: { p_email: string; p_ip: string | null };
+    Returns: string | null;
+  };
+  finish_password_login: {
+    Args: { p_attempt_id: string; p_outcome: "success" | "failed" | "ignored" };
+    Returns: undefined;
+  };
+  reserve_password_reset: {
+    Args: { p_email: string };
+    Returns: boolean;
+  };
   customer_recent_service_bikes: {
     Args: Record<PropertyKey, never>;
     Returns: { make: string; model: string; serial: string | null }[];

@@ -60,6 +60,7 @@ export type SupportChatTables = {
     Row: {
       id: string;
       external_message_id: string | null;
+      image_paths: string[];
       thread_id: string;
       sender_role: 'customer' | 'staff';
       sender_user_id: string | null;
@@ -72,6 +73,7 @@ export type SupportChatTables = {
     Insert: {
       id?: string;
       external_message_id?: string | null;
+      image_paths?: string[];
       thread_id: string;
       sender_role: 'customer' | 'staff';
       sender_user_id?: string | null;
@@ -84,6 +86,7 @@ export type SupportChatTables = {
     Update: {
       id?: string;
       external_message_id?: string | null;
+      image_paths?: string[];
       thread_id?: string;
       sender_role?: 'customer' | 'staff';
       sender_user_id?: string | null;

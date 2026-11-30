@@ -12,7 +12,7 @@ import {
   useStaffServiceAppointmentOptionsQuery,
   useStaffServiceAppointmentsQuery,
 } from "@/data/appointments/client";
-import { RealtimeStatus } from "@/components/realtime/RealtimeStatus";
+import { LiveUpdatesStatus } from "@/components/realtime/LiveUpdatesStatus";
 import { useRealtimeChanges } from "@/components/realtime/useRealtimeChanges";
 import { StaffAppointmentQueueFilters } from "./StaffAppointmentQueueFilters";
 import { StaffServiceAppointmentCard } from "@/components/admin/appointments/StaffServiceAppointmentCard";
@@ -110,9 +110,7 @@ export function StaffServiceAppointments({
             Review customer requests, confirm schedules, and track service work.
           </p>
         </div>
-        {!isInitialAppointmentsLoad && (
-          <RealtimeStatus state={realtimeState} />
-        )}
+        <LiveUpdatesStatus connected={realtimeState === "connected"} />
       </header>
       <StaffServiceAppointmentTabList
         canManage={canManage}
@@ -151,25 +149,27 @@ export function StaffServiceAppointments({
               leadingIcon={<Search className="h-4 w-4" />}
               onChange={(event) => setSearchValue(event.currentTarget.value)}
             />
-            <Select
-              label="Status"
-              helperText="Show appointments in a specific status."
-              value={filters.status}
-              onValueChange={(value) => {
-                const status =
-                  SERVICE_APPOINTMENT_STATUSES.find(
-                    (item) => item === value,
-                  ) ?? "";
-                updateFilter("status", status);
-              }}
-            >
-              <option value="">All statuses</option>
-              {SERVICE_APPOINTMENT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status.replaceAll("_", " ")}
-                </option>
-              ))}
-            </Select>
+            {filters.view !== "upcoming" && (
+              <Select
+                label="Status"
+                helperText="Show appointments in a specific status."
+                value={filters.status}
+                onValueChange={(value) => {
+                  const status =
+                    SERVICE_APPOINTMENT_STATUSES.find(
+                      (item) => item === value,
+                    ) ?? "";
+                  updateFilter("status", status);
+                }}
+              >
+                <option value="">All statuses</option>
+                {SERVICE_APPOINTMENT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </Select>
+            )}
             <Select
               label="Branch"
               helperText="Limit results to a branch you can access."

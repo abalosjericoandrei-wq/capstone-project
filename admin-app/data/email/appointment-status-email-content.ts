@@ -1,6 +1,6 @@
 import { escapeEmailHtml } from './brevo-email.mjs';
 
-export type AppointmentEmailEvent = 'confirmed' | 'rescheduled' | 'approved' | 'rejected';
+export type AppointmentEmailEvent = 'confirmed' | 'rescheduled' | 'approved' | 'rejected' | 'cancelled' | 'completed';
 
 export type AppointmentEmailDetails = {
   email: string;
@@ -14,6 +14,9 @@ export type AppointmentEmailDetails = {
   bike_make: string;
   bike_model: string;
   bike_serial_number: string | null;
+  branch_address?: string | null;
+  cancellation_reason?: string | null;
+  final_total_minor?: number | null;
   response_note?: string | null;
 };
 
@@ -22,6 +25,8 @@ const headings = {
   rescheduled: 'Service appointment rescheduled',
   approved: 'Appointment cancellation approved',
   rejected: 'Appointment cancellation rejected',
+  cancelled: 'Service appointment cancelled',
+  completed: 'Service appointment completed',
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-PH', {
@@ -32,21 +37,34 @@ const timeFormat = new Intl.DateTimeFormat('en-PH', {
 });
 
 function appointmentMessage(event: AppointmentEmailEvent, details: AppointmentEmailDetails, bikeName: string) {
-  if (event === 'approved' || event === 'rejected') {
+  const branch = 'Branch: ' + [details.branch_name, details.branch_address].filter(Boolean).join(', ');
+  const reason = details.cancellation_reason?.trim();
+  if (event === 'cancelled' || event === 'approved') {
+    return [event === 'approved'
+      ? 'Your request was approved. Your appointment has been cancelled.'
+      : 'Your appointment has been cancelled.',
+      branch, ...(reason ? ['Cancellation reason: ' + reason] : [])];
+  }
+  if (event === 'rejected') {
     const note = details.response_note?.trim();
     return [
-      event === 'approved'
-        ? 'Your request was approved. Your appointment has been cancelled.'
-        : 'Your request was rejected. Please keep your appointment as scheduled and check the appointment details for its latest status.',
+      'Your request was rejected. Please keep your appointment as scheduled and check the appointment details for its latest status.',
       ...(note ? ['Staff response: ' + note] : []),
     ];
   }
 
+  const service = details.service_type.charAt(0).toUpperCase() + details.service_type.slice(1);
+  if (event === 'completed') {
+    const total = details.final_total_minor == null ? null : new Intl.NumberFormat('en-PH', {
+      style: 'currency', currency: 'PHP',
+    }).format(details.final_total_minor / 100);
+    return [branch, 'Service: ' + service, 'Product / E-bike: ' + bikeName,
+      ...(total ? ['Final total: ' + total] : [])];
+  }
   const start = new Date(details.scheduled_at ?? '');
   const end = new Date(start.getTime() + 30 * 60_000);
-  const service = details.service_type.charAt(0).toUpperCase() + details.service_type.slice(1);
   return [
-    'Branch: ' + details.branch_name,
+    branch,
     'Scheduled slot: ' + dateFormat.format(start) + ', ' +
       timeFormat.format(start) + ' to ' + timeFormat.format(end) + ' (Philippine time)',
     'Service: ' + service + ' (' + (details.service_mode === 'home_service' ? 'Home service' : 'Branch visit') + ')',
@@ -63,7 +81,10 @@ export function buildAppointmentStatusEmail(
   siteOrigin: string,
 ) {
   const heading = headings[event];
-  const href = new URL('/appointments/' + encodeURIComponent(details.appointment_id), siteOrigin).href;
+  const rebook = event === 'cancelled' || event === 'approved';
+  const linkLabel = rebook ? 'View appointments to rebook' : 'View appointment details';
+  const path = rebook ? '/appointments' : '/appointments/' + encodeURIComponent(details.appointment_id);
+  const href = new URL(path, siteOrigin).href;
   const lines = [
     'Hi ' + (details.customer_name.trim() || 'Valued Customer') + ',',
     'Appointment ' + details.appointment_number,
@@ -73,13 +94,13 @@ export function buildAppointmentStatusEmail(
     sender: { email: sender, name: 'NJET' },
     to: [{ email: details.email }],
     subject: heading + ' - ' + details.appointment_number,
-    textContent: [heading, ...lines, 'View appointment details: ' + href].join('\n\n'),
+    textContent: [heading, ...lines, linkLabel + ': ' + href].join('\n\n'),
     htmlContent: [
       '<div style="max-width:520px;margin:auto;padding:20px;font:16px/1.6 Arial,sans-serif;color:#17242c">',
       '<h1 style="font-size:26px;color:#07634e">' + heading + '</h1>',
       ...lines.map((line) => '<p>' + escapeEmailHtml(line) + '</p>'),
       '<p><a style="display:inline-block;padding:12px 18px;border-radius:8px;background:#07634e;color:#fff" href="' +
-        escapeEmailHtml(href) + '">View appointment details</a></p>',
+        escapeEmailHtml(href) + '">' + linkLabel + '</a></p>',
       '</div>',
     ].join(''),
   };

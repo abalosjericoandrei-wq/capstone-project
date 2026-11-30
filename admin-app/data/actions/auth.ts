@@ -1,7 +1,8 @@
 "use server";
 
 import { authenticatorVerificationPath, getPasswordResetStatus } from '@/data/auth/mfa';
-import { isVerificationRateLimited } from '@/data/auth/verification-email';
+import { mapPasswordRateLimit, passwordRateLimitError } from '@/data/auth/password-auth-errors';
+import { beginPasswordLogin, finishPasswordLogin, reservePasswordReset } from '@/data/auth/password-auth-rate-limit';
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/data/supabase/server";
 import { queueWelcomeEmail } from "@/data/email/welcome-email";
@@ -43,12 +44,27 @@ export async function loginAction(
   }
 
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: validation.data.email,
-      password: validation.data.password,
-    });
+    const attempt = await beginPasswordLogin(validation.data.email);
+    if (!attempt) return {
+      success: false,
+      error: 'Too many failed login attempts. Please try again in 15 minutes.',
+      rateLimited: true,
+    };
+    let outcome: 'success' | 'failed' | 'ignored' = 'ignored';
+    const { data, error } = await (async () => {
+      try {
+        const result = await supabase.auth.signInWithPassword(validation.data);
+        if (!result.error) outcome = 'success';
+        else if (result.error.code === 'invalid_credentials') outcome = 'failed';
+        return result;
+      } finally {
+        await finishPasswordLogin(attempt, outcome);
+      }
+    })();
 
     if (error) {
+      const limit = mapPasswordRateLimit(error, "login");
+      if (limit) return limit;
       if (error.code === "email_not_confirmed") {
         return {
           success: false,
@@ -117,6 +133,9 @@ export async function registerAction(
       },
     });
 
+    const limit = error && mapPasswordRateLimit(error, "signup");
+    if (limit) return limit;
+
     if (
       error?.code === "email_exists" ||
       error?.code === "user_already_exists" ||
@@ -128,15 +147,7 @@ export async function registerAction(
       };
     }
 
-    if (error) {
-      return {
-        success: false,
-        error: isVerificationRateLimited(error)
-          ? "Too many verification requests. Please wait before trying again."
-          : "Unable to create your account. Please try again.",
-        rateLimited: isVerificationRateLimited(error),
-      };
-    }
+    if (error) return { success: false, error: "Unable to create your account. Please try again." };
 
     if (data.session && data.user) queueWelcomeEmail(data.user);
     return { success: true, data: { otpSent: !data.session } };
@@ -163,6 +174,7 @@ export async function forgotPasswordAction(
   }
 
   try {
+    if (!await reservePasswordReset(validation.data.email)) return passwordRateLimitError("reset");
     const { error } = await supabase.auth.resetPasswordForEmail(
       validation.data.email,
       {
@@ -171,7 +183,7 @@ export async function forgotPasswordAction(
     );
 
     if (error) {
-      return { success: false, error: error.message };
+      return mapPasswordRateLimit(error, "reset") ?? { success: false, error: "Could not send a password reset link. Please try again." };
     }
 
     return { success: true, data: undefined };

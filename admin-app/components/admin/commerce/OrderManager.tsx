@@ -1,5 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { CancellationReason } from "@/components/commerce/CancellationReason";
+import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
@@ -39,6 +42,7 @@ export function OrderManager({
   isUpdating: boolean;
   onDataChanged: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [pendingAction, setPendingAction] = useState<{
     orderId: string;
     mutation: OrderMutationAction;
@@ -50,24 +54,30 @@ export function OrderManager({
     orderId: string,
     action: OrderAction,
     mutation: OrderMutationAction,
+    reason?: string,
   ) => {
     setPendingAction({ orderId, mutation });
     setError(null);
     try {
-      const result = await action({ orderId });
+      const result = await action({ orderId, reason });
       if (!result.success) {
         const message = result.error ?? "Could not update this order.";
         setError(message);
         toast.error(message);
-        return;
+        return message;
       }
       toast.success("Order status updated.");
       onDataChanged();
+      if (mutation === "cancel") {
+        void queryClient.invalidateQueries({ queryKey: customerOrdersQueryKey });
+        void queryClient.invalidateQueries({ queryKey: customerOrderPaymentQueryKey });
+      }
     } catch (actionError) {
       console.error("Could not update order status.", actionError);
       const message = "Could not update this order. Please try again.";
       setError(message);
       toast.error(message);
+      return message;
     } finally {
       setPendingAction(null);
     }
@@ -164,6 +174,9 @@ export function OrderManager({
                   </Button>
                 </div>
               </header>
+              {order.status === "cancelled" && order.cancellation_reason && (
+                <div className="mt-3"><CancellationReason reason={order.cancellation_reason} /></div>
+              )}
               {isExpanded && (
                 <OrderDetailsPanel
                   order={order}
@@ -175,9 +188,7 @@ export function OrderManager({
                       : null
                   }
                   isAnyOrderBusy={pendingAction !== null}
-                  onUpdateOrder={(action, mutation) => {
-                    void updateOrder(order.id, action, mutation);
-                  }}
+                  onUpdateOrder={(action, mutation, reason) => updateOrder(order.id, action, mutation, reason)}
                   onDataChanged={onDataChanged}
                 />
               )}

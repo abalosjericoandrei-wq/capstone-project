@@ -63,6 +63,14 @@ export type DatabaseSupportChatFunctions = {
     };
     Returns: boolean;
   };
+  support_chat_staff_history: {
+    Args: { p_thread_id: string; p_before_created_at: string | null; p_before_id: string | null };
+    Returns: import('./support-chat').SupportChatMessage[];
+  };
+  support_chat_staff_delete: {
+    Args: { p_message_id: string; p_staff_id: string };
+    Returns: string[];
+  };
   support_chat_set_status: {
     Args: { p_thread_id: string; p_status: string };
     Returns: undefined;
@@ -90,6 +98,13 @@ export type DatabaseSupportChatFunctions = {
       last_sender_role: 'customer' | 'staff' | null;
       last_sender_name: string | null;
     }[];
+  };
+  support_chat_store_messenger_message: {
+    Args: {
+      p_psid: string; p_mid: string; p_body: string; p_name: string; p_avatar: string | null;
+      p_sender_role: "customer" | "staff"; p_image_paths: string[]; p_staff_id?: string; p_staff_name?: string;
+    };
+    Returns: { message_id: string; image_paths: string[] }[];
   };
   support_chat_receive_messenger: {
     Args: { p_psid: string; p_mid: string; p_body: string; p_name: string; p_avatar: string | null };

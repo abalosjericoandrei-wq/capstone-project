@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { parseMessengerEvent } from '@/lib/support-chat/messenger-event';
 import { receiveMessengerMessage } from '@/data/support-chat/messenger';
 
 const envelopeSchema = z.object({
@@ -10,14 +11,7 @@ const envelopeSchema = z.object({
   })),
 });
 
-const textEventSchema = z.object({
-  sender: z.object({ id: z.string().regex(/^\d{1,32}$/) }),
-  message: z.object({
-    mid: z.string().min(1).max(512),
-    text: z.string().trim().min(1).max(4000).refine((text) => !text.includes('\0')),
-    is_echo: z.boolean().optional(),
-  }),
-});
+export const maxDuration = 60;
 
 export function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -60,10 +54,8 @@ export async function POST(request: Request) {
     for (const entry of envelope.data.entry) {
       if (pageId && entry.id !== pageId) continue;
       for (const event of entry.messaging ?? []) {
-        const parsed = textEventSchema.safeParse(event);
-        if (!parsed.success || parsed.data.message.is_echo) continue;
-        const { sender, message } = parsed.data;
-        await receiveMessengerMessage(sender.id, message.mid, message.text);
+        const message = parseMessengerEvent(event, entry.id);
+        if (message) await receiveMessengerMessage(message);
       }
     }
     return new Response(null, { status: 200 });

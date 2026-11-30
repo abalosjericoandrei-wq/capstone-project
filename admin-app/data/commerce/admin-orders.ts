@@ -17,7 +17,7 @@ export type StaffOrder = Pick<
   | 'branch_name' | 'delivery_zone_name' | 'address_line1' | 'barangay'
   | 'city' | 'province' | 'postal_code' | 'payment_method' | 'payment_provider'
   | 'payment_recipient_id'
-  | 'payment_reference' | 'status' | 'total_minor' | 'discount_total_minor'
+  | 'payment_reference' | 'status' | 'cancellation_reason' | 'total_minor' | 'discount_total_minor'
   | 'applied_coupon_code' | 'delivery_fee_minor'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
   | 'home_credit_downpayment_due_minor' | 'created_at'
@@ -35,7 +35,7 @@ export type StaffOrder = Pick<
     termsMonths: number;
     monthlyPaymentMinor: number;
   } | null;
-  documents: Pick<OrderDocumentRow, 'id' | 'order_id' | 'kind' | 'content_type' | 'file_size' | 'created_at'>[];
+  documents: Pick<OrderDocumentRow, 'id' | 'order_id' | 'kind' | 'content_type' | 'file_size' | 'created_at' | 'verification_status' | 'rejection_reason'>[];
   invoiceNo: string | null;
 };
 
@@ -62,7 +62,7 @@ export async function getCommerceOrders(
         phone_verified_at, phone_verified_by, fulfillment, order_source,
         cash_tendered_minor, branch_id, branch_name,
         delivery_zone_name, address_line1, barangay, city, province, postal_code,
-        payment_method, payment_provider, payment_recipient_id, payment_reference, status, total_minor,
+        payment_method, payment_provider, payment_recipient_id, payment_reference, status, cancellation_reason, total_minor,
         discount_total_minor, applied_coupon_code,
         delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
         home_credit_downpayment_due_minor,
@@ -77,7 +77,7 @@ export async function getCommerceOrders(
     const view = getOrderView(filters);
     const viewStatuses = ORDER_VIEW_STATUSES[view];
     if (viewStatuses.length) orderQuery = orderQuery.in('status', viewStatuses);
-    if (view === 'attention') orderQuery = orderQuery.order('status');
+    if (view === 'attention') orderQuery = orderQuery.order('status').order('updated_at', { ascending: false });
     if (view === 'today') {
       const today = getManilaToday();
       orderQuery = orderQuery.gte('created_at', today + 'T00:00:00+08:00')
@@ -138,7 +138,7 @@ export async function getCommerceOrders(
           .limit(1500),
         supabase
           .from('order_documents')
-          .select('id, order_id, kind, content_type, file_size, created_at')
+          .select('id, order_id, kind, content_type, file_size, created_at, verification_status, rejection_reason')
           .in('order_id', orderIds)
           .order('created_at')
           .limit(300),

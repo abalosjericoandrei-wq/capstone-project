@@ -23,7 +23,8 @@ export function getOrderNextStep(order: OrderNextStepFields) {
     case 'awaiting_payment': return 'Awaiting payment proof';
     case 'awaiting_confirmation':
       if (order.phone_verification_status === 'manual_pending') return 'Verify phone';
-      if (order.documents.some((document) => document.kind === 'payment_proof')) return 'Review payment proof';
+      if (order.documents.some((document) => document.verification_status === 'rejected')) return 'Awaiting replacement documents';
+      if (order.documents.some((document) => document.kind === 'payment_proof' && document.verification_status !== 'approved')) return 'Review payment proof';
       return 'Review order';
     case 'confirmed': return 'Ready to complete';
     default: return null;

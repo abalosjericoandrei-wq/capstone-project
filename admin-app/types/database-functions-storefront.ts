@@ -104,6 +104,7 @@ export type DatabaseStorefrontFunctions = {
     Args: { p_appointment_id: string };
     Returns: (DatabaseStorefrontFunctions['customer_service_appointments']['Returns'][number] & {
       bike_serial_number: string | null;
+      cancellation_reason: string | null;
     })[];
   };
   customer_service_appointments: {
@@ -192,6 +193,6 @@ export type DatabaseStorefrontFunctions = {
   };
   set_assigned_service_appointment_status: {
     Args: { p_appointment_id: string; p_status: string };
-    Returns: undefined;
+    Returns: boolean;
   };
 };

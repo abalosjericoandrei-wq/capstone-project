@@ -4,80 +4,109 @@ import {
   useCallback,
   useEffect,
   useState,
-  type FormEvent,
-  type KeyboardEvent,
+  useRef,
 } from 'react';
-import { AlertCircle, Check, LoaderCircle, Send } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Check, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { createClient } from '@/data/supabase/client';
 import {
   deleteSupportChatMessageAction,
   loadSupportChatMessagesAction,
-  sendSupportChatMessageAction,
   setSupportChatStatusAction,
 } from '@/data/actions/support-chat';
+import { ChatComposer } from '@/components/support-chat/ChatComposer';
 import { ChatMessageList } from '@/components/support-chat/ChatMessageList';
 import { useStaffChatRead } from '@/components/support-chat/useStaffChatRead';
 import { messengerUrl } from '@/lib/support-chat/messenger-link';
 import type { SupportChatMessage } from '@/types/support-chat';
 
+function compareMessages(a: SupportChatMessage, b: SupportChatMessage) {
+  return a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+}
+
 interface ChatConversationProps {
   threadId: string;
   mode: 'customer' | 'staff';
+  channel?: 'web' | 'messenger';
   userId: string | null;
   realtimeKey?: string;
   status?: 'open' | 'resolved';
   onStatusChange?: (status: 'open' | 'resolved') => void;
   fillHeight?: boolean;
+  onMessageRemoval?: (removed: SupportChatMessage, placeholder: SupportChatMessage) => (() => void) | undefined;
 }
 
 export function ChatConversation({
   threadId,
   mode,
+  channel = "web",
   userId,
   realtimeKey,
   status = 'open',
   onStatusChange,
   fillHeight = false,
+  onMessageRemoval,
 }: ChatConversationProps) {
-  const [messages, setMessages] = useState<SupportChatMessage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const client = useQueryClient();
+  const cacheKey = ['staff-chat-messages', userId, threadId] as const;
+  const { data: cachedMessages } = useQuery<SupportChatMessage[]>({ queryKey: cacheKey, enabled: false, staleTime: Infinity,
+    queryFn: () => client.getQueryData<SupportChatMessage[]>(cacheKey) ?? [] });
+  const [customerMessages, setCustomerMessages] = useState<SupportChatMessage[]>([]);
+  const messages = mode === 'staff' ? cachedMessages ?? [] : customerMessages;
+  const [loading, setLoading] = useState(!cachedMessages);
+  const removedIds = useRef(new Map<string, SupportChatMessage>());
+  const requestId = useRef(0);
+  const refreshLoadedHistory = useRef(false);
+  const setMessages = useCallback((update: (current: SupportChatMessage[]) => SupportChatMessage[]) => {
+    if (mode === 'staff') {
+      client.setQueryData<SupportChatMessage[]>(['staff-chat-messages', userId, threadId], (current) => update(current ?? []));
+    } else setCustomerMessages(update);
+  }, [client, mode, threadId, userId]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
-  const [sending, setSending] = useState(false);
   const [sentMessageId, setSentMessageId] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
 
   const conversationRef = useStaffChatRead(threadId, mode === 'staff' ? messages.at(-1)?.id : undefined);
 
-  const loadLatest = useCallback(async () => {
-    const result = await loadSupportChatMessagesAction({ threadId });
+  const loadLatest = useCallback(async (refreshHistory = false) => {
+    const request = ++requestId.current;
+    refreshLoadedHistory.current ||= refreshHistory;
+    const oldest = refreshLoadedHistory.current && mode === 'staff'
+      ? client.getQueryData<SupportChatMessage[]>(['staff-chat-messages', userId, threadId])?.[0]
+      : undefined;
+    let result = await loadSupportChatMessagesAction({ staffHistory: mode === 'staff', threadId });
+    const latest: SupportChatMessage[] = [];
+    let hasMore = false;
+    while (result.success) {
+      latest.push(...result.data);
+      hasMore = result.data.length === 50;
+      const last = result.data.at(-1);
+      if (!hasMore || !oldest || !last || compareMessages(last, oldest) <= 0) break;
+      result = await loadSupportChatMessagesAction({ staffHistory: mode === 'staff', threadId, beforeCreatedAt: last.created_at, beforeId: last.id });
+    }
+    if (request !== requestId.current) return;
     if (!result.success) {
       setError(result.error);
       setLoading(false);
       return;
     }
-
-    const latest = [...result.data].reverse();
+    refreshLoadedHistory.current = false;
+    const boundary = latest.at(-1);
+    latest.reverse();
     setMessages((current) => {
-      const byId = new Map(current.map((message) => [message.id, message]));
-      for (const message of latest) byId.set(message.id, message);
-      return [...byId.values()].sort(
-        (a, b) =>
-          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
-      );
+      const older = current.filter((message) =>
+        hasMore && boundary && compareMessages(message, boundary) < 0);
+      return [...older, ...latest].map((message) => removedIds.current.get(message.id) ?? message);
     });
-    setHasOlder(result.data.length === 50);
-    setError(null);
+    setHasOlder((current) => oldest || !hasMore ? hasMore : current || hasMore);
     setLoading(false);
-  }, [threadId]);
-
+  }, [client, mode, setMessages, threadId, userId]);
   useEffect(() => {
-    const timer = setTimeout(() => void loadLatest(), 0);
+    const timer = setTimeout(() => void loadLatest(true), 0);
     return () => clearTimeout(timer);
   }, [loadLatest]);
 
@@ -89,21 +118,26 @@ export function ChatConversation({
     const supabase = createClient();
     let active = true;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRefresh = () => {
+    let refreshHistory = false;
+    const scheduleRefresh = (removed = false) => {
+      refreshHistory ||= removed;
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
-        if (active) void loadLatest();
+        const refresh = refreshHistory;
+        refreshHistory = false;
+        if (active) void loadLatest(refresh);
       }, 200);
     };
 
     const channel = supabase
       .channel(topic, { config: { private: true } })
-      .on('broadcast', { event: 'chat_changed' }, scheduleRefresh)
+      .on('broadcast', { event: 'chat_changed' }, () => scheduleRefresh())
+      .on('broadcast', { event: 'chat_removed' }, () => scheduleRefresh(true))
       .subscribe((state) => {
         if (!active) return;
         if (state === 'SUBSCRIBED') {
           setRealtimeState('connected');
-          scheduleRefresh();
+          scheduleRefresh(true);
         }
         else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
           setRealtimeState('offline');
@@ -119,7 +153,7 @@ export function ChatConversation({
 
   useEffect(() => {
     if (realtimeState === 'connected') return;
-    const timer = setInterval(() => void loadLatest(), 30_000);
+    const timer = setInterval(() => void loadLatest(true), 30_000);
     return () => clearInterval(timer);
   }, [loadLatest, realtimeState]);
 
@@ -129,6 +163,7 @@ export function ChatConversation({
     setLoadingOlder(true);
     const result = await loadSupportChatMessagesAction({
       threadId,
+      staffHistory: mode === 'staff',
       beforeCreatedAt: first.created_at,
       beforeId: first.id,
     });
@@ -136,50 +171,49 @@ export function ChatConversation({
       setError(result.error);
     } else {
       const older = [...result.data].reverse();
-      setMessages((current) => [...older, ...current]);
+      setMessages((current) => {
+        const firstCurrent = current[0];
+        return [...older.filter((message) =>
+          (!firstCurrent || compareMessages(message, firstCurrent) < 0)).map((message) => removedIds.current.get(message.id) ?? message),
+          ...current];
+      });
       setHasOlder(result.data.length === 50);
     }
     setLoadingOlder(false);
-  };
-
-  const send = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!body.trim() || sending) return;
-    setSending(true);
-    const result = await sendSupportChatMessageAction({ threadId, body });
-    if (!result.success) {
-      setError(result.error);
-    } else {
-      setBody('');
-      setSentMessageId(result.data.messageId);
-      await loadLatest();
-    }
-    setSending(false);
-  };
-
-  const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing ||
-      !body.trim() ||
-      sending ||
-      !window.matchMedia('(min-width: 1024px)').matches
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    event.currentTarget.form?.requestSubmit();
   };
 
   const deleteMessage = async (
     messageId: string,
     scope: 'for_you' | 'for_everyone',
   ) => {
-    const result = await deleteSupportChatMessageAction({ messageId, scope });
-    if (!result.success) setError(result.error);
-    else await loadLatest();
+    setError(null);
+    const removed = messages.find((message) => message.id === messageId);
+    if (!removed || removed.deleted_at || removedIds.current.has(messageId)) return;
+    const optimistic = mode === 'staff';
+    let rollbackPreview: (() => void) | undefined;
+    if (optimistic) {
+      const placeholder = { ...removed, body: null, image_paths: [], deleted_at: new Date().toISOString() };
+      removedIds.current.set(messageId, placeholder);
+      setMessages((current) => current.map((message) => message.id === messageId ? placeholder : message));
+      if (messages.at(-1)?.id === messageId) rollbackPreview = onMessageRemoval?.(removed, placeholder);
+    }
+
+    const result = await deleteSupportChatMessageAction({ messageId, scope }).catch(
+      () => ({ success: false as const, error: 'Message could not be deleted. Please try again.' }),
+    );
+    if (!result.success) {
+      removedIds.current.delete(messageId);
+      if (optimistic) {
+        setMessages((current) => [...current.filter((message) => message.id !== messageId), removed].sort(compareMessages));
+        rollbackPreview?.();
+      }
+      setError(result.error);
+    } else if (optimistic) {
+      ++requestId.current;
+      removedIds.current.delete(messageId);
+      void client.invalidateQueries({ queryKey: ['staff-chat-inbox', userId] });
+    }
+    if (result.success) await loadLatest();
   };
 
   const toggleStatus = async () => {
@@ -232,7 +266,7 @@ export function ChatConversation({
         <div role="alert" className="flex items-start gap-2 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive">
           <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
-          <Button variant={null} size={null} type="button" className="ml-auto self-start text-inherit underline" onClick={() => void loadLatest()}>
+          <Button variant={null} size={null} type="button" className="ml-auto self-start text-inherit underline" onClick={() => { setError(null); void loadLatest(true); }}>
             Retry
           </Button>
         </div>
@@ -255,27 +289,11 @@ export function ChatConversation({
         />
       )}
 
-      <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t bg-card/60 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:px-4 sm:pt-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <label className="sr-only" htmlFor={`chat-message-${threadId}`}>Write a message</label>
-        <Textarea containerClassName="flex-1"
-          id={`chat-message-${threadId}`}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          onKeyDown={handleComposerKeyDown}
-          maxLength={4000}
-          rows={2}
-          placeholder="Write a message…"
-          className="max-h-40 min-h-11! resize-y rounded-xl! bg-background! py-2.5!"
-        />
-        <Button size={null}
-          type="submit"
-          disabled={sending || !body.trim()}
-          className="size-11 shrink-0 rounded-xl"
-          aria-label="Send message"
-        >
-          {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-        </Button>
-      </form>
+      <ChatComposer threadId={threadId} userId={userId} canSendPhoto={mode === "staff" && channel === "messenger" && Boolean(userId)}
+        onError={setError} onSent={async (messageId) => {
+          setSentMessageId(messageId);
+          await loadLatest();
+        }} />
     </section>
   );
 }

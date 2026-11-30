@@ -13,6 +13,7 @@ import {
   useInvalidateCustomerOrderPaymentQuery,
 } from '@/data/commerce/customer-order-payment-client';
 import { useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
+import type { OrderDocument } from '@/types/commerce-order-tables';
 import type { RealtimeTable } from '@/types/realtime';
 
 const CUSTOMER_ORDER_PAYMENT_REALTIME_TABLES: readonly RealtimeTable[] = [
@@ -24,9 +25,11 @@ const CUSTOMER_ORDER_PAYMENT_REALTIME_TABLES: readonly RealtimeTable[] = [
 export function CustomerOrderPaymentQuery({
   userId,
   orderId,
+  proof,
 }: {
   userId: string;
   orderId: string;
+  proof?: Pick<OrderDocument, "verification_status" | "rejection_reason">;
 }) {
   const query = useCustomerOrderPaymentQuery(userId, orderId);
   const invalidatePayment = useInvalidateCustomerOrderPaymentQuery(userId, orderId);
@@ -90,6 +93,7 @@ export function CustomerOrderPaymentQuery({
         serverClockOffsetMs={query.data.serverNow - query.dataUpdatedAt}
         userId={userId}
         orderId={orderId}
+        proofReview={proof}
       />
     </div>
   );

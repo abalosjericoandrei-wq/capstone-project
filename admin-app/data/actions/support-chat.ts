@@ -3,13 +3,14 @@
 import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
 
 import { createClient } from '@/data/supabase/server';
+import { createServiceClient } from '@/data/supabase/service';
 import {
   createGuestChatToken,
   getGuestChatTokenHash,
   setGuestChatToken,
 } from '@/data/support-chat/guest-session';
 import { getAuthContext } from '@/data/auth/guards';
-import { sendMessengerReply } from '@/data/support-chat/messenger';
+import { deleteMessengerImages, sendMessengerReply } from '@/data/support-chat/messenger';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import {
   startGuestPhoneChatSchema,
@@ -100,11 +101,21 @@ export async function loadSupportChatMessagesAction(
 
     let query = supabase
       .from('support_chat_messages')
-      .select('id, sender_role, sender_user_id, sender_name, body, deleted_at, created_at, external_message_id')
+      .select('id, sender_role, sender_user_id, sender_name, body, deleted_at, created_at, external_message_id, image_paths')
       .eq('thread_id', validation.data.threadId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(50);
+
+    if (validation.data.staffHistory) {
+      const { data, error } = await supabase.rpc('support_chat_staff_history', {
+        p_thread_id: validation.data.threadId,
+        p_before_created_at: validation.data.beforeCreatedAt ?? null,
+        p_before_id: validation.data.beforeId ?? null,
+      });
+      return error ? { success: false, error: 'Chat history could not be loaded.' }
+        : { success: true, data: data ?? [] };
+    }
 
     if (validation.data.beforeCreatedAt && validation.data.beforeId) {
       query = query.or(
@@ -182,6 +193,19 @@ export async function deleteSupportChatMessageAction(
     const guestTokenHash = authData.user ? null : await getGuestChatTokenHash();
     if (!authData.user && !guestTokenHash) {
       return { success: false, error: 'Start a chat or recover guest access first.' };
+    }
+
+    if (authData.user && validation.data.scope === 'for_everyone') {
+      const context = await getAuthContext();
+      if (context && hasPermission(context.profile, PERMISSIONS.supportChatManage)) {
+        const { data, error } = await createServiceClient().rpc('support_chat_staff_delete', {
+          p_staff_id: context.user.id,
+          p_message_id: validation.data.messageId,
+        });
+        if (error) return { success: false, error: toUserFriendlyError(error, 'Message could not be deleted.') };
+        await deleteMessengerImages(data ?? []);
+        return { success: true, data: undefined };
+      }
     }
 
     const { error } = await supabase.rpc('support_chat_delete_message', {

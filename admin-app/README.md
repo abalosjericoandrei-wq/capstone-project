@@ -215,3 +215,21 @@ create trigger audit_my_table_changes
 The GitHub CI workflow reports skipped credentialed Playwright tests on normal PRs and pushes.
 On staging pushes or a manual workflow run, the authenticated release job starts disposable Supabase, replays the migration chain, and seeds separate customer, staff, and admin accounts.
 It exercises the warranty exchange, return disposition, and access checks, and fails if the release scenario skips.
+
+## Private order document cleanup
+
+Apply migration `202401000155_purge_terminal_order_documents.sql`. Order cancellation and expiry remove document links in the same transaction. The cleanup worker uses the existing server-only Supabase service role to delete the underlying files through the Storage API. Failed deletions remain queued for retry.
+
+- Set a strong, random `ORDER_DOCUMENT_CLEANUP_SECRET` in the app's server environment.
+- In Supabase Vault, set `order_document_cleanup_secret` to the same value and `order_document_cleanup_origin` to the deployed app's reachable HTTPS origin. Use deployment-specific values for each Supabase project.
+- The migration schedules the `purge-terminal-order-documents` job every minute. It calls the authenticated worker when there are pending files, including documents from orders that were already cancelled or expired before the migration.
+
+## Password auth rate limits
+
+Apply migration `20240101000156_password_auth_rate_limits.sql` before deploying the password auth actions. They use the existing server-only Supabase service role for attempt tracking. On self-hosted deployments, the reverse proxy must overwrite `X-Real-IP` and sanitize `X-Forwarded-For`, with direct access to the app blocked. On Vercel the app prefers the platform-supplied `X-Vercel-Forwarded-For` header.
+
+## Messenger echo and photo sync
+
+Apply `20240101000157_messenger_echoes_and_images.sql` before deploying the chat code. Keep the Page ID and access token pointed at the same Page and configure the webhook app secret. In the Meta Developer App's Messenger webhook settings, verify the Page is subscribed to `messages` and `message_echoes`.
+
+Images are stored in the private `messenger-chat-images` bucket. The app accepts JPG, PNG, and WebP up to 5 MB and re-encodes supported images for delivery and previews. Staff can send one photo per message. Text drafts stay in the composer when sending a photo.

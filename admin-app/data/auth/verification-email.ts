@@ -1,23 +1,25 @@
 const VERIFICATION_EMAIL_KEY = 'njet:signup-email';
 
-function cooldownKey(email: string) {
-  return VERIFICATION_EMAIL_KEY + ':cooldown:' + email.trim().toLowerCase();
+type CooldownScope = "signup" | "password-reset";
+
+function cooldownKey(email: string, scope: CooldownScope) {
+  return (scope === "signup" ? VERIFICATION_EMAIL_KEY : "njet:password-reset") + ':cooldown:' + email.trim().toLowerCase();
 }
 
-export function getVerificationCooldown(email: string) {
+export function getVerificationCooldown(email: string, scope: CooldownScope = "signup") {
   if (!email) return 0;
   try {
-    const expiresAt = Number(window.sessionStorage.getItem(cooldownKey(email)));
+    const expiresAt = Number(window.sessionStorage.getItem(cooldownKey(email, scope)));
     return Number.isFinite(expiresAt) ? expiresAt : 0;
   } catch {
     return 0;
   }
 }
 
-export function startVerificationCooldown(email: string) {
+export function startVerificationCooldown(email: string, scope: CooldownScope = "signup") {
   const expiresAt = Date.now() + 60_000;
   try {
-    window.sessionStorage.setItem(cooldownKey(email), String(expiresAt));
+    window.sessionStorage.setItem(cooldownKey(email, scope), String(expiresAt));
   } catch {
     // The current screen still uses the returned cooldown.
   }

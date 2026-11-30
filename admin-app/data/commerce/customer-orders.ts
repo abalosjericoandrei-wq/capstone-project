@@ -3,12 +3,13 @@ import type { Database } from '@/types/database';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 type OrderRow = Database['public']['Tables']['orders']['Row'];
+type OrderDocument = Database['public']['Tables']['order_documents']['Row'];
 type OrderItemRow = Database['public']['Tables']['order_items']['Row'];
 
 export type CustomerOrder = Pick<
   OrderRow,
   | 'id' | 'order_number' | 'customer_name' | 'fulfillment' | 'branch_name'
-  | 'delivery_zone_name' | 'payment_method' | 'status' | 'total_minor'
+  | 'delivery_zone_name' | 'payment_method' | 'status' | 'cancellation_reason' | 'total_minor'
   | 'discount_total_minor' | 'applied_coupon_code'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
   | 'home_credit_downpayment_due_minor' | 'created_at'
@@ -23,6 +24,7 @@ export type CustomerOrder = Pick<
     > & { productId: string | null }
   )[];
   invoiceNo: string | null;
+  documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason'>[];
 };
 
 export type CustomerOrdersCursor = {
@@ -88,7 +90,7 @@ export async function getCustomerOrders(
       .from('orders')
       .select(`
         id, order_number, customer_name, fulfillment, branch_name, delivery_zone_name,
-        payment_method, status, total_minor, discount_total_minor, applied_coupon_code,
+        payment_method, status, cancellation_reason, total_minor, discount_total_minor, applied_coupon_code,
         reservation_due_minor, balance_due_minor,
         online_due_minor, home_credit_downpayment_due_minor, created_at
       `)
@@ -114,19 +116,24 @@ export async function getCustomerOrders(
       ? { createdAt: lastOrder.created_at, id: lastOrder.id }
       : null;
     const orderIds = orders.map((order) => order.id);
-    const [itemsByOrder, invoicesResult] = await Promise.all([
+    const [itemsByOrder, invoicesResult, documentsResult] = await Promise.all([
       loadOrderItems(supabase, orderIds),
       supabase
         .from('order_invoices')
         .select('order_id, invoice_no')
         .in('order_id', orderIds),
+      orderId ? supabase.from('order_documents')
+        .select('id, kind, verification_status, rejection_reason').eq('order_id', orderId)
+        .order('created_at') : null,
     ]);
     if (invoicesResult.error) throw invoicesResult.error;
+    if (documentsResult?.error) throw documentsResult.error;
 
     return {
       data: {
         orders: orders.map((order) => ({
           ...order,
+          ...(documentsResult ? { documents: documentsResult.data } : {}),
           items: itemsByOrder.get(order.id) ?? [],
           invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,
         })),

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { OrderManager } from '@/components/admin/commerce/OrderManager';
 import { OrdersFilters } from '@/components/admin/commerce/OrdersFilters';
 import { OrdersLoadingSkeleton } from '@/components/admin/commerce/OrdersLoadingSkeleton';
-import { RealtimeStatus } from '@/components/realtime/RealtimeStatus';
+import { OrdersPageHeader } from '@/components/admin/commerce/OrdersPageHeader';
 import { Button } from '@/components/ui/Button';
 import {
   AdminOrdersQueryError,
@@ -37,13 +37,15 @@ function OrdersHeaderAction({
   realtimeState: ReturnType<typeof useRealtimeChanges>;
 }) {
   return (
-    <div className="flex justify-end">
-      {canManage ? (
+    <div className="space-y-6">
+      <OrdersPageHeader connected={realtimeState === 'connected'} />
+      {canManage && (
+        <div className="flex justify-end">
         <Button type="button" asChild>
           <Link prefetch={true} href="/admin/orders/new">Create walk-in sale</Link>
         </Button>
-      ) : (
-        <RealtimeStatus state={realtimeState} />
+        </div>
+
       )}
     </div>
   );

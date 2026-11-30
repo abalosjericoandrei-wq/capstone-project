@@ -1,4 +1,5 @@
 'use client';
+import { LiveUpdatesStatus } from '@/components/realtime/LiveUpdatesStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, MessageCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -6,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { subscribeStaffChatInbox } from '@/data/support-chat/staff-inbox-realtime';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { isCompleteInbox, staffInboxOptions, type InboxCursor, type InboxStatus } from '@/data/support-chat/staff-inbox-client';
+import { updateStaffChatPreview } from '@/data/support-chat/staff-inbox-preview';
 import { MessengerBadge } from '@/components/support-chat/MessengerBadge';
 import { ChatConversation } from '@/components/support-chat/ChatConversation';
 import { StaffChatEmptyState } from '@/components/support-chat/StaffChatEmptyState';
@@ -133,9 +135,7 @@ export function StaffChatInbox({ userId }: { userId: string }) {
             Every permitted staff member can read the full conversation history.
           </p>
         </div>
-        <p className="text-xs text-muted-foreground" role="status">
-          {realtime === 'connected' ? 'Live updates on' : 'Reconnecting to live updates…'}
-        </p>
+        <LiveUpdatesStatus connected={realtime === 'connected'} />
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.5fr)] max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col">
@@ -224,8 +224,10 @@ export function StaffChatInbox({ userId }: { userId: string }) {
                       <p className="mt-2 flex items-center gap-1.5 truncate text-sm text-muted-foreground">
                         <MessageCircle className="size-3.5 shrink-0" aria-hidden="true" />
                         {thread.last_message_deleted
-                          ? 'Message deleted'
-                          : thread.last_message_body || 'No messages yet'}
+                          ? (thread.last_sender_role === 'staff' ? 'You: ' : '') + 'Message deleted'
+                          : thread.last_message_body
+                            ? (thread.last_sender_role === 'staff' ? 'You: ' : '') + thread.last_message_body
+                            : 'No messages yet'}
                       </p>
                       <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${thread.status === 'open' ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground'}`}>
                         {thread.status}
@@ -271,9 +273,11 @@ export function StaffChatInbox({ userId }: { userId: string }) {
                 key={selectedThread.id}
                 threadId={selectedThread.id}
                 mode="staff"
+                channel={selectedThread.channel}
                 userId={userId}
                 status={selectedThread.status}
-                onStatusChange={selectedThread.last_sender_role ? updateStatus : undefined}
+                onStatusChange={updateStatus}
+                onMessageRemoval={(removed, previous) => updateStaffChatPreview(client, scope, selectedThread.id, removed, previous)}
                 fillHeight
               />
             </>

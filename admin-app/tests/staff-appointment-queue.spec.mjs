@@ -14,7 +14,7 @@ const hooks = registerHooks({
 const { getStaffServiceAppointments } = await import('../data/appointments/queries.ts');
 hooks.deregister();
 
-async function captureQueueQuery(view, { canManage = true, search = '', assignedTask } = {}) {
+async function captureQueueQuery(view, { canManage = true, search = '', status = '', branchId = '', date = '', assignedTask } = {}) {
   const urls = [];
   const client = createClient('https://example.test', 'test-key', {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -24,7 +24,7 @@ async function captureQueueQuery(view, { canManage = true, search = '', assigned
     } },
   });
   assert.deepEqual(await getStaffServiceAppointments(client, {
-    view, status: '', branchId: '', date: '', search,
+    view, status, branchId, date, search,
   }, canManage, assignedTask), { data: [], error: null });
   assert.equal(urls.length, 1);
   return urls[0].searchParams;
@@ -41,21 +41,38 @@ test('attention combines the queue and search predicates before applying the row
   assert.doesNotMatch(readOnly.get('or'), /pending_cancellations/);
 });
 
-test('today and upcoming divide scheduled work at midnight in Philippine time', async () => {
+test('today filters only by update time within the Manila day', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T17:30:00Z') });
   const today = await captureQueueQuery('today');
-  const [start, end] = today.getAll('scheduled_at');
-  assert.match(start, /^gte\..*T16:00:00\.000Z$/);
-  assert.match(end, /^lt\..*T16:00:00\.000Z$/);
-  assert.equal(Date.parse(end.slice(3)) - Date.parse(start.slice(4)), 86_400_000);
-  assert.equal(today.get('status'), 'in.(confirmed,in_service,ready_for_pickup)');
+  const start = '2026-11-29T16:00:00.000Z';
+  const end = '2026-11-30T16:00:00.000Z';
+  assert.deepEqual(today.getAll('updated_at'), ['gte.' + start, 'lt.' + end]);
+  assert.equal(today.has('created_at'), false);
+  assert.equal(today.has('scheduled_at'), false);
+  assert.equal(today.has('or'), false);
+  assert.equal(today.get('order'), 'updated_at.desc,created_at.desc,id.asc');
+  assert.equal(today.has('status'), false);
+
+  const branchId = '00000000-0000-4000-8000-000000000001';
+  const filtered = await captureQueueQuery('today', { status: 'cancelled', branchId, date: '2026-12-01', search: 'SVC-001' });
+  assert.equal(filtered.get('status'), 'eq.cancelled');
+  assert.equal(filtered.get('branch_id'), 'eq.' + branchId);
+  assert.deepEqual(filtered.getAll('scheduled_at'), ['gte.' + end, 'lt.2026-12-01T16:00:00.000Z']);
+  assert.deepEqual(filtered.getAll('updated_at'), ['gte.' + start, 'lt.' + end]);
+  assert.ok(filtered.get('or').startsWith('(appointment_number.ilike.%SVC-001%'));
+});
+
+test('upcoming shows all confirmed appointments in FIFO order and history uses newest created first', async () => {
 
   const upcoming = await captureQueueQuery('upcoming');
-  assert.match(upcoming.get('scheduled_at'), /^gte\..*T16:00:00\.000Z$/);
+  assert.equal(upcoming.has('scheduled_at'), false);
+  assert.equal(upcoming.get('status'), 'eq.confirmed');
+  assert.match(upcoming.get('order'), /^scheduled_at\.asc\.nullslast,created_at\.asc,id\.asc$/);
 
   const history = await captureQueueQuery('history');
   assert.equal(history.has('status'), false);
   assert.equal(history.has('scheduled_at'), false);
-  assert.match(history.get('order'), /^scheduled_at\.desc/);
+  assert.equal(history.get('order'), 'created_at.desc,id.asc');
 });
 
 test('assigned active work and recent completions use separate bounded queries', async () => {

@@ -249,6 +249,7 @@ export type CommerceTables = {
   >;
   order_payment_transactions: Table<OrderPaymentTransaction>;
   order_documents: Table<OrderDocument>;
+  order_document_cleanup: Table<{ id: string; order_id: string; object_path: string; next_attempt_at: string }>;
   order_invoices: Table<OrderInvoice>;
   order_certificates: Table<OrderCertificate>;
   order_home_credit_details: Table<OrderHomeCreditDetails>;

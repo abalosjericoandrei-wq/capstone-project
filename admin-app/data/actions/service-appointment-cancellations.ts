@@ -1,5 +1,8 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { cancellationReasonError, cancellationReasonSchema } from '@/lib/validations/cancellation-reason';
 import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
 
 import { queueAppointmentStatusEmail } from '@/data/email/appointment-status-email';
@@ -68,16 +71,20 @@ export async function reviewServiceAppointmentCancellationAction(
 
 export async function cancelStaffServiceAppointmentAction(input: unknown): Promise<ActionResult> {
   const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsManage, '/admin/appointments');
-  const parsed = serviceAppointmentIdSchema.safeParse(input);
-  if (!parsed.success) return { success: false, error: 'Choose a valid appointment.' };
+  const parsed = z.object({ appointmentId: serviceAppointmentIdSchema, reason: cancellationReasonSchema }).safeParse(input);
+  if (!parsed.success) return { success: false, error: cancellationReasonError };
 
   const { data, error } = await supabase.from('service_appointments')
-    .update({ status: 'cancelled' })
-    .eq('id', parsed.data)
+    .update({ status: 'cancelled', cancellation_reason: parsed.data.reason })
+    .eq('id', parsed.data.appointmentId)
     .in('status', ['requested', 'confirmed'])
     .select('id')
     .maybeSingle();
   if (error) return { success: false, error: toUserFriendlyError(error, 'Could not cancel the appointment.') };
   if (!data) return { success: false, error: 'The appointment is no longer eligible for cancellation.' };
+  queueAppointmentStatusEmail({ id: data.id, event: 'cancelled' });
+  revalidatePath('/admin/appointments');
+  revalidatePath('/appointments');
+  revalidatePath('/appointments/' + parsed.data.appointmentId);
   return { success: true, data: undefined };
 }

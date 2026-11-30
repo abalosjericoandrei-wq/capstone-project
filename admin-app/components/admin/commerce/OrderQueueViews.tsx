@@ -2,8 +2,8 @@ import type { OrderView } from '@/lib/order-queue';
 
 const views: { id: OrderView; label: string }[] = [
   { id: 'attention', label: 'Needs attention' },
-  { id: 'today', label: 'Today' },
   { id: 'upcoming', label: 'Upcoming' },
+  { id: 'today', label: 'Today' },
   { id: 'history', label: 'History' },
 ];
 
