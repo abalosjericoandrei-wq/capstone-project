@@ -100,7 +100,7 @@ export async function loadSupportChatMessagesAction(
 
     let query = supabase
       .from('support_chat_messages')
-      .select('id, sender_role, sender_user_id, sender_name, body, deleted_at, created_at, external_message_id')
+      .select('id, sender_role, sender_user_id, sender_name, body, deleted_at, created_at, external_message_id, image_paths')
       .eq('thread_id', validation.data.threadId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })

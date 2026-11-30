@@ -91,6 +91,13 @@ export type DatabaseSupportChatFunctions = {
       last_sender_name: string | null;
     }[];
   };
+  support_chat_store_messenger_message: {
+    Args: {
+      p_psid: string; p_mid: string; p_body: string; p_name: string; p_avatar: string | null;
+      p_sender_role: "customer" | "staff"; p_image_paths: string[]; p_staff_id?: string; p_staff_name?: string;
+    };
+    Returns: { message_id: string; image_paths: string[] }[];
+  };
   support_chat_receive_messenger: {
     Args: { p_psid: string; p_mid: string; p_body: string; p_name: string; p_avatar: string | null };
     Returns: undefined;

@@ -28,7 +28,7 @@ export const supportChatMessageSchema = z.object({
 
 export const supportChatMessagesSchema = z.object({
   threadId: z.string().uuid(),
-  beforeCreatedAt: z.string().datetime().optional(),
+  beforeCreatedAt: z.string().datetime({ offset: true }).optional(),
   beforeId: z.string().uuid().optional(),
 }).refine(
   (value) => Boolean(value.beforeCreatedAt) === Boolean(value.beforeId),

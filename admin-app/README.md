@@ -227,3 +227,9 @@ Apply migration `202401000155_purge_terminal_order_documents.sql`. Order cancell
 ## Password auth rate limits
 
 Apply migration `20240101000156_password_auth_rate_limits.sql` before deploying the password auth actions. They use the existing server-only Supabase service role for attempt tracking. On self-hosted deployments, the reverse proxy must overwrite `X-Real-IP` and sanitize `X-Forwarded-For`, with direct access to the app blocked. On Vercel the app prefers the platform-supplied `X-Vercel-Forwarded-For` header.
+
+## Messenger echo and photo sync
+
+Apply `20240101000157_messenger_echoes_and_images.sql` before deploying the chat code. Keep the Page ID and access token pointed at the same Page and configure the webhook app secret. In the Meta Developer App's Messenger webhook settings, verify the Page is subscribed to `messages` and `message_echoes`.
+
+Images are stored in the private `messenger-chat-images` bucket. The app accepts JPG, PNG, and WebP up to 5 MB and re-encodes supported images for delivery and previews. Staff can send one photo per message. Text drafts stay in the composer when sending a photo.

@@ -271,6 +271,7 @@ export function StaffChatInbox({ userId }: { userId: string }) {
                 key={selectedThread.id}
                 threadId={selectedThread.id}
                 mode="staff"
+                channel={selectedThread.channel}
                 userId={userId}
                 status={selectedThread.status}
                 onStatusChange={selectedThread.last_sender_role ? updateStatus : undefined}

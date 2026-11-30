@@ -4,19 +4,16 @@ import {
   useCallback,
   useEffect,
   useState,
-  type FormEvent,
-  type KeyboardEvent,
 } from 'react';
-import { AlertCircle, Check, LoaderCircle, Send } from 'lucide-react';
+import { AlertCircle, Check, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { createClient } from '@/data/supabase/client';
 import {
   deleteSupportChatMessageAction,
   loadSupportChatMessagesAction,
-  sendSupportChatMessageAction,
   setSupportChatStatusAction,
 } from '@/data/actions/support-chat';
+import { ChatComposer } from '@/components/support-chat/ChatComposer';
 import { ChatMessageList } from '@/components/support-chat/ChatMessageList';
 import { useStaffChatRead } from '@/components/support-chat/useStaffChatRead';
 import { messengerUrl } from '@/lib/support-chat/messenger-link';
@@ -25,6 +22,7 @@ import type { SupportChatMessage } from '@/types/support-chat';
 interface ChatConversationProps {
   threadId: string;
   mode: 'customer' | 'staff';
+  channel?: 'web' | 'messenger';
   userId: string | null;
   realtimeKey?: string;
   status?: 'open' | 'resolved';
@@ -35,6 +33,7 @@ interface ChatConversationProps {
 export function ChatConversation({
   threadId,
   mode,
+  channel = "web",
   userId,
   realtimeKey,
   status = 'open',
@@ -45,10 +44,8 @@ export function ChatConversation({
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
-  const [sending, setSending] = useState(false);
   const [sentMessageId, setSentMessageId] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [body, setBody] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
 
@@ -142,37 +139,6 @@ export function ChatConversation({
     setLoadingOlder(false);
   };
 
-  const send = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!body.trim() || sending) return;
-    setSending(true);
-    const result = await sendSupportChatMessageAction({ threadId, body });
-    if (!result.success) {
-      setError(result.error);
-    } else {
-      setBody('');
-      setSentMessageId(result.data.messageId);
-      await loadLatest();
-    }
-    setSending(false);
-  };
-
-  const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key !== 'Enter' ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing ||
-      !body.trim() ||
-      sending ||
-      !window.matchMedia('(min-width: 1024px)').matches
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    event.currentTarget.form?.requestSubmit();
-  };
-
   const deleteMessage = async (
     messageId: string,
     scope: 'for_you' | 'for_everyone',
@@ -255,27 +221,11 @@ export function ChatConversation({
         />
       )}
 
-      <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t bg-card/60 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3 sm:px-4 sm:pt-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <label className="sr-only" htmlFor={`chat-message-${threadId}`}>Write a message</label>
-        <Textarea containerClassName="flex-1"
-          id={`chat-message-${threadId}`}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          onKeyDown={handleComposerKeyDown}
-          maxLength={4000}
-          rows={2}
-          placeholder="Write a message…"
-          className="max-h-40 min-h-11! resize-y rounded-xl! bg-background! py-2.5!"
-        />
-        <Button size={null}
-          type="submit"
-          disabled={sending || !body.trim()}
-          className="size-11 shrink-0 rounded-xl"
-          aria-label="Send message"
-        >
-          {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-        </Button>
-      </form>
+      <ChatComposer threadId={threadId} userId={userId} canSendPhoto={mode === "staff" && channel === "messenger" && Boolean(userId)}
+        onError={setError} onSent={async (messageId) => {
+          setSentMessageId(messageId);
+          await loadLatest();
+        }} />
     </section>
   );
 }

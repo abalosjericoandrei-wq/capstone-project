@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChatMessageImages } from '@/components/support-chat/ChatMessageImages';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import {
@@ -151,6 +152,8 @@ export function ChatMessageList({
                 ? message.sender_role === 'customer'
                 : message.sender_role === 'staff' &&
                   message.sender_user_id === userId;
+            const outbound = mine || (mode === "staff" && message.sender_role === "staff" && Boolean(message.external_message_id));
+            const imageCount = mode === "staff" && !message.deleted_at ? (message.image_paths?.length ?? 0) : 0;
             const previous = messages[index - 1];
             const showSenderLabel =
               !previous ||
@@ -176,7 +179,7 @@ export function ChatMessageList({
                     <MoreVertical className="size-4" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align={mine ? 'end' : 'start'} sideOffset={4}>
+                <DropdownMenuContent align={outbound ? 'end' : 'start'} sideOffset={4}>
                   <DropdownMenuItem className="min-h-11" onSelect={() => showUnsendDialog(message, mine)}>
                     Unsend
                   </DropdownMenuItem>
@@ -199,15 +202,17 @@ export function ChatMessageList({
                     </time>
                   </p>
                 )}
-                <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                <div className={`flex ${outbound ? 'justify-end' : 'justify-start'}`}>
                   <article className="group min-w-0 max-w-[calc(88vw-2.5rem)] sm:max-w-[min(76vw,38rem)]">
                     {showSenderLabel && (
-                      <p className={`mb-1 px-1 text-xs font-medium ${mine ? 'text-right text-muted-foreground' : 'text-muted-foreground'}`}>
+                      <p className={`mb-1 px-1 text-xs font-medium ${outbound ? 'text-right text-muted-foreground' : 'text-muted-foreground'}`}>
                         {mine ? 'You' : message.sender_name}
                       </p>
                     )}
-                    <div className={`flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`}>
-                      {mine && menu}
+                    <div className={`flex items-center gap-1 ${outbound ? 'justify-end' : 'justify-start'}`}>
+                      {outbound && menu}
+                      <div className={imageCount > 0 ? 'min-w-0 rounded-2xl border bg-card p-2' : 'min-w-0'}>
+                      {imageCount > 0 && <ChatMessageImages messageId={message.id} count={imageCount} />}
                       <Button variant={null} size={null}
                         type="button"
                         aria-label={shownTimestampId === message.id ? 'Hide message timestamp' : 'Show message timestamp'}
@@ -229,7 +234,7 @@ export function ChatMessageList({
                             setOpenMenuId(message.id);
                           }
                         }}
-                        className={`block w-fit min-w-0 max-w-full select-none whitespace-normal rounded-2xl px-4 py-3 text-left font-normal ${mine ? 'rounded-br-sm bg-accent text-accent-foreground' : 'rounded-bl-sm border bg-card text-card-foreground'}`}
+                        className={`block w-fit min-w-0 max-w-full select-none whitespace-normal rounded-2xl px-4 py-3 text-left font-normal ${outbound ? 'rounded-br-sm bg-accent text-accent-foreground' : 'rounded-bl-sm border bg-card text-card-foreground'}`}
                       >
                         {message.deleted_at ? (
                           <span className="block text-sm italic opacity-75">Message deleted</span>
@@ -239,10 +244,11 @@ export function ChatMessageList({
                           </span>
                         )}
                       </Button>
-                      {!mine && menu}
+                      </div>
+                      {!outbound && menu}
                     </div>
                     {shownTimestampId === message.id && (
-                      <div className={`mt-1 px-1 text-[11px] text-muted-foreground ${mine ? 'text-right' : ''}`}>
+                      <div className={`mt-1 px-1 text-[11px] text-muted-foreground ${outbound ? 'text-right' : ''}`}>
                         <time dateTime={message.created_at} title={new Date(message.created_at).toLocaleString()}>
                           {new Date(message.created_at).toLocaleTimeString([], {
                             hour: 'numeric',

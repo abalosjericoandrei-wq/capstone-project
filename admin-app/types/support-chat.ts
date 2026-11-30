@@ -1,6 +1,7 @@
 export type SupportChatMessage = {
   id: string;
   external_message_id?: string | null;
+  image_paths?: string[];
   sender_role: 'customer' | 'staff';
   sender_user_id: string | null;
   sender_name: string;
