@@ -215,7 +215,7 @@ export type DatabaseCommerceFunctions = {
     Returns: undefined;
   };
   cancel_commerce_order: {
-    Args: { p_order_id: string };
+    Args: { p_order_id: string; p_reason: string };
     Returns: undefined;
   };
   complete_commerce_order: {

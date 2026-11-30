@@ -49,6 +49,7 @@ export async function updateStaffServiceAppointment(
       updated_by: profile.id,
     })
     .eq('id', update.id)
+    .eq('status', prior.status)
     .select('id, scheduled_at')
     .maybeSingle();
   if (error) {
@@ -56,7 +57,9 @@ export async function updateStaffServiceAppointment(
     return { success: false, error: toUserFriendlyError(error, 'Could not update the service appointment.') };
   }
   if (!data) return { success: false, error: 'Appointment was not found or is outside your branch access.' };
-  if (data.scheduled_at && activeStatuses.includes(update.status)) {
+  if (update.status === 'completed' && prior.status !== 'completed') {
+    queueAppointmentStatusEmail({ id: data.id, event: 'completed' });
+  } else if (data.scheduled_at && activeStatuses.includes(update.status)) {
     if (!activeStatuses.includes(prior.status) || !prior.scheduled_at) {
       queueAppointmentStatusEmail({ id: data.id, event: 'confirmed', scheduledAt: data.scheduled_at });
     } else if (!sameAppointmentSlot(prior.scheduled_at, data.scheduled_at)) {

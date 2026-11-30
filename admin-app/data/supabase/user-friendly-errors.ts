@@ -23,6 +23,7 @@ const duplicateMessages: Readonly<Record<string, string>> = {
 
 // These exact business-rule messages are safe to show when an order RPC rejects a request.
 const orderRejections = new Set([
+  'Enter a cancellation reason between 3 and 1500 characters.',
   'Enter a valid Philippine mobile number.',
   'Verify this mobile number before placing your order.',
   'A cart item is no longer available.',

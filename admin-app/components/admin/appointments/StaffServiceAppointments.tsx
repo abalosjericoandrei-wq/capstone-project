@@ -151,25 +151,27 @@ export function StaffServiceAppointments({
               leadingIcon={<Search className="h-4 w-4" />}
               onChange={(event) => setSearchValue(event.currentTarget.value)}
             />
-            <Select
-              label="Status"
-              helperText="Show appointments in a specific status."
-              value={filters.status}
-              onValueChange={(value) => {
-                const status =
-                  SERVICE_APPOINTMENT_STATUSES.find(
-                    (item) => item === value,
-                  ) ?? "";
-                updateFilter("status", status);
-              }}
-            >
-              <option value="">All statuses</option>
-              {SERVICE_APPOINTMENT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status.replaceAll("_", " ")}
-                </option>
-              ))}
-            </Select>
+            {filters.view !== "upcoming" && (
+              <Select
+                label="Status"
+                helperText="Show appointments in a specific status."
+                value={filters.status}
+                onValueChange={(value) => {
+                  const status =
+                    SERVICE_APPOINTMENT_STATUSES.find(
+                      (item) => item === value,
+                    ) ?? "";
+                  updateFilter("status", status);
+                }}
+              >
+                <option value="">All statuses</option>
+                {SERVICE_APPOINTMENT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </Select>
+            )}
             <Select
               label="Branch"
               helperText="Limit results to a branch you can access."

@@ -35,6 +35,9 @@ export type ServiceAppointment = {
   preferred_start_at: string;
   scheduled_at: string | null;
   status: ServiceAppointmentStatus;
+  cancellation_reason: string | null;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
   assigned_technician_id: string | null;
   estimate_minor: number | null;
   final_total_minor: number | null;

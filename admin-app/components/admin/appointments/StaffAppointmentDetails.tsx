@@ -43,6 +43,9 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
               <time dateTime={appointment.preferred_start_at}>{formatStaffAppointmentDate(appointment.preferred_start_at)}</time>
             </Fact>
           )}
+          <Fact label="Last updated (Philippine time)">
+            <time dateTime={appointment.updated_at}>{formatStaffAppointmentDate(appointment.updated_at)}</time>
+          </Fact>
         </dl>
       </section>
       <section className="space-y-3 rounded-lg border p-4 lg:col-span-2">

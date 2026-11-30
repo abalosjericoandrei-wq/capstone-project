@@ -10,6 +10,7 @@ import { commerceActionFailure as failure } from '@/data/commerce/action-failure
 import { PERMISSIONS } from '@/lib/permissions';
 import { completeHomeCreditOrderSchema } from '@/lib/validations/home-credit-processing';
 import { z } from 'zod';
+import { cancellationReasonError, cancellationReasonSchema } from '@/lib/validations/cancellation-reason';
 import {
   branchAdminSchema,
   deliveryZoneAdminSchema,
@@ -27,13 +28,19 @@ async function updateCommerceOrderStatus(
 ): Promise<ActionResult> {
   const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
   const parsed = orderIdSchema.safeParse(payload);
+  const reason = orderIdSchema.extend({ reason: cancellationReasonSchema }).safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Select a valid order.' };
+  if (rpc === 'cancel_commerce_order' && !reason.success) return { success: false, error: cancellationReasonError };
   try {
-    const { error } = await supabase.rpc(rpc, { p_order_id: parsed.data.orderId });
+    const orderId = parsed.data.orderId;
+    const { error } = rpc === 'cancel_commerce_order' && reason.success
+      ? await supabase.rpc('cancel_commerce_order', { p_order_id: orderId, p_reason: reason.data.reason })
+      : await supabase.rpc('confirm_commerce_order', { p_order_id: orderId });
     if (error) return failure(error, 'Could not update the order status.');
     queueOrderStatusEmail(parsed.data.orderId, rpc === 'confirm_commerce_order' ? 'confirmed' : 'cancelled');
     revalidatePath('/admin/orders');
     revalidatePath('/orders');
+    revalidatePath('/orders/' + parsed.data.orderId);
     revalidateStorefrontCatalog();
     return { success: true, data: undefined };
   } catch (error) {

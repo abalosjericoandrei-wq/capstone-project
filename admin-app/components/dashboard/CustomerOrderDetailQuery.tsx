@@ -1,6 +1,9 @@
 'use client';
 
 import { useRealtimeChanges } from '@/components/realtime/useRealtimeChanges';
+import Link from "next/link";
+import { cancellationRefundNote, requiresCancellationRefundNote } from "@/lib/order-cancellation-refund";
+import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerSessionId } from '@/components/dashboard/CustomerSession';
@@ -11,7 +14,7 @@ import { customerOrdersOptions, customerReceiptOptions, useCustomerOrderDetailsO
 
 export function CustomerOrderDetailQuery({ orderId }: { orderId: string }) {
   const userId = useCustomerSessionId();
-  const query = useQuery({ ...useCustomerOrderDetailsOptions(userId, orderId), enabled: Boolean(userId) });
+  const query = useQuery({ ...useCustomerOrderDetailsOptions(userId, orderId), enabled: Boolean(userId), refetchOnMount: "always" });
   const invalidateOrders = useInvalidateCustomerOrdersQuery();
   useRealtimeChanges(
     'customer-order-detail-' + userId + '-' + orderId,
@@ -47,6 +50,16 @@ export function CustomerOrderDetailQuery({ orderId }: { orderId: string }) {
     && ['awaiting_payment', 'awaiting_confirmation', 'expired'].includes(order.status);
   return (
     <>
+      {order.status === "cancelled" && (
+        <CancellationReason reason={order.cancellation_reason}>
+          {requiresCancellationRefundNote(order) && (
+            <p className="mt-2 text-muted-foreground">
+              {cancellationRefundNote}{" "}
+              <Link href="/#branches" className="underline underline-offset-2">Find branch contact information</Link>.
+            </p>
+          )}
+        </CancellationReason>
+      )}
       {showPayment && <CustomerOrderPaymentQuery userId={userId} orderId={orderId} />}
       <ul aria-label="Order details">
         <CustomerOrderCard order={order} isPlaced={false} showDetailsLink={false} />

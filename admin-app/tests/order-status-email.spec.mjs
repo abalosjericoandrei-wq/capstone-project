@@ -47,7 +47,13 @@ test('cancelled email asks for no further payment and safely includes a recorded
   assert.match(cancelled.subject, /Order cancelled/);
   assert.match(cancelled.textContent, /do not send any further payment/);
   assert.match(cancelled.htmlContent, /Cancellation reason: &lt;Stock issue&gt;/);
-  assert.doesNotMatch(render('cancelled').textContent, /Cancellation reason/);
+  assert.doesNotMatch(render('cancelled').textContent, /Cancellation reason|refund/i);
+  for (const fee of [{ reservation_due_minor: 5000 }, { home_credit_downpayment_due_minor: 5000 }]) {
+    const email = render('cancelled', { ...order, ...fee });
+    assert.match(email.textContent, /If you have already paid.*process your refund/);
+    assert.match(email.htmlContent, /href="https:\/\/shop\.example\.test\/#branches"/);
+    assert.doesNotMatch(render('confirmed', { ...order, ...fee }).textContent, /refund/i);
+  }
 });
 
 test('missing Brevo key skips order lookup and sending', async (t) => {
@@ -71,7 +77,8 @@ test('email lookup is service-only and excludes the financed Home Credit pickup 
     'create table public.orders (id uuid primary key, customer_id uuid, branch_id uuid,',
     'order_number text, customer_name text, fulfillment text, branch_name text,',
     'address_line1 text, barangay text, city text, province text, postal_code text,',
-    'total_minor integer, balance_due_minor integer, status text, payment_method text);',
+    'total_minor integer, balance_due_minor integer, status text, payment_method text,',
+    'cancellation_reason text, reservation_due_minor integer default 0, home_credit_downpayment_due_minor integer default 0);',
     'create table public.order_items (order_id uuid, product_type text);',
   ].join(' '));
   await db.query('insert into auth.users values ($1, $2, now())', [orderId, order.email]);
@@ -82,6 +89,7 @@ test('email lookup is service-only and excludes the financed Home Credit pickup 
 
   const migration = new URL('../supabase/migrations/20240101000115_order_status_email_details.sql', import.meta.url);
   await db.exec(await readFile(migration, 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000152_order_cancellation_email_details.sql', import.meta.url), 'utf8'));
   const query = 'select email, balance_due_minor from public.order_status_email_details($1, $2)';
   await db.exec('set role authenticated');
   await assert.rejects(db.query(query, [orderId, 'confirmed']), /permission denied/);
@@ -90,6 +98,10 @@ test('email lookup is service-only and excludes the financed Home Credit pickup 
     { email: order.email, balance_due_minor: 0 },
   ]);
   assert.deepEqual((await db.query(query, [orderId, 'cancelled'])).rows, []);
+  await db.exec("reset role; update public.orders set status = 'cancelled', customer_name = 'Sam', cancellation_reason = 'No stock', home_credit_downpayment_due_minor = 5000; set role service_role");
+  const { rows } = await db.query("select * from public.order_status_email_details($1, 'cancelled')", [orderId]);
+  assert.equal(rows[0].cancellation_reason, 'No stock');
+  assert.match(render('cancelled', rows[0]).textContent, /process your refund/);
 });
 
 test('customer email links require a public HTTPS origin even during local development', (t) => {

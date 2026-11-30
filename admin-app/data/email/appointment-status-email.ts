@@ -9,7 +9,7 @@ import { buildAppointmentStatusEmail, type AppointmentEmailEvent } from './appoi
 
 type Notification =
   | { id: string; event: 'confirmed' | 'rescheduled'; scheduledAt: string }
-  | { id: string; event: Extract<AppointmentEmailEvent, 'approved' | 'rejected'> };
+  | { id: string; event: Extract<AppointmentEmailEvent, 'approved' | 'rejected' | 'cancelled' | 'completed'> };
 
 export function queueAppointmentStatusEmail(notification: Notification) {
   try {

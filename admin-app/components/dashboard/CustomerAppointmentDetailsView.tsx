@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -17,7 +18,7 @@ export function CustomerAppointmentDetailsView() {
   const userId = useCustomerSessionId();
   const client = useQueryClient();
   const history = customerAppointmentsOptions(userId);
-  const query = useQuery(appointmentDetailOptions(userId, appointmentId));
+  const query = useQuery({ ...appointmentDetailOptions(userId, appointmentId), refetchOnMount: "always" });
   const invalidate = useInvalidateServiceAppointmentsQuery();
   useCustomerServiceAppointmentsRealtime(userId, invalidate);
 
@@ -32,6 +33,9 @@ export function CustomerAppointmentDetailsView() {
     : undefined;
   const details = query.data;
   const appointment = userId ? details?.appointment ?? preview : undefined;
+  const cancellationRequest = details?.appointment.cancellation_request;
+  const cancellationReason = details?.appointment.cancellation_reason
+    ?? (cancellationRequest?.status === "approved" ? cancellationRequest.reason : null);
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -44,6 +48,7 @@ export function CustomerAppointmentDetailsView() {
           <a href={'/appointments/' + appointmentId + '/exchange-record'}>Download exchange record</a>
         </Button>
       )}
+      {appointment?.status === "cancelled" && <CancellationReason reason={cancellationReason} />}
       {appointment && (
         <ul aria-label="Appointment details">
           <CustomerAppointmentCard appointment={appointment} defaultExpanded />

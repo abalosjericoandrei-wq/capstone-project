@@ -53,6 +53,7 @@ export type Order = {
   confirmed_by: string | null;
   confirmed_at: string | null;
   cancelled_by: string | null;
+  cancellation_reason: string | null;
   cancelled_at: string | null;
   completed_at: string | null;
   created_at: string;

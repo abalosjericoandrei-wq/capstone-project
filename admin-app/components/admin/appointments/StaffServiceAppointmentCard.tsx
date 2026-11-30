@@ -1,6 +1,7 @@
 'use client';
 
 import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
+import { CancellationReason } from "@/components/commerce/CancellationReason";
 
 import { useState, type FormEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -136,6 +137,9 @@ export function StaffServiceAppointmentCard({
             formatAppointmentBikeName(appointment.bike_make, appointment.bike_model),
           ].filter(Boolean).join(' / ')}
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Updated <time dateTime={appointment.updated_at}>{formatStaffAppointmentDate(appointment.updated_at)}</time>
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {appointment.warranty_assessment && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Warranty assessment</span>}
@@ -147,10 +151,14 @@ export function StaffServiceAppointmentCard({
           aria-hidden="true"
         />
       </div>
+      {appointment.status === "cancelled" && appointment.cancellation_reason && (
+        <div className="w-full"><CancellationReason reason={appointment.cancellation_reason} /></div>
+      )}
     </summary>
   );
   const cardContent = (
     <div className={hideSummary ? 'space-y-4' : 'mt-4 space-y-4 border-t pt-4'}>
+        {hideSummary && appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
         <StaffAppointmentDetails appointment={appointment} />
         {canManage && (appointment.warranty_assessment || canStartStaffWarrantyReview(appointment.status)) && (
           <StaffWarrantyPanel appointmentId={appointment.id} userId={userId} status={appointment.status}

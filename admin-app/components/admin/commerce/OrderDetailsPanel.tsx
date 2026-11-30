@@ -15,7 +15,7 @@ import { OrderOverviewSections } from "@/components/admin/commerce/OrderOverview
 import { HomeCreditOrderCompletionForm } from "@/components/admin/commerce/HomeCreditOrderCompletionForm";
 import { OrderCompletionPaymentForm } from "@/components/admin/commerce/OrderCompletionPaymentForm";
 import { Button } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CancellationReasonDialog } from "@/components/admin/CancellationReasonDialog";
 import { toast } from "sonner";
 
 type OrderAction = (
@@ -37,7 +37,7 @@ export function OrderDetailsPanel({
   canManage: boolean;
   busyAction: OrderMutationAction | null;
   isAnyOrderBusy: boolean;
-  onUpdateOrder: (action: OrderAction, mutation: OrderMutationAction) => void;
+  onUpdateOrder: (action: OrderAction, mutation: OrderMutationAction, reason?: string) => Promise<string | undefined>;
   onDataChanged: () => void;
 }) {
   const [completingHomeCredit, setCompletingHomeCredit] = useState(false);
@@ -189,19 +189,14 @@ export function OrderDetailsPanel({
         />
       )}
 
-      <ConfirmDialog
-        open={cancelDialogOpen}
-        onOpenChange={setCancelDialogOpen}
-        title={`Cancel ${order.order_number}?`}
-        description="Confirmed stock will be restored."
-        confirmLabel="Yes, cancel order"
-        cancelLabel="No, keep order"
-        onConfirm={() => {
-          setCancelDialogOpen(false);
-          onUpdateOrder(cancelCommerceOrderAction, "cancel");
-        }}
-        destructive
-      />
+      {cancelDialogOpen && (
+        <CancellationReasonDialog
+          title={`Cancel ${order.order_number}?`}
+          description="Confirmed stock will be restored."
+          onClose={() => setCancelDialogOpen(false)}
+          onConfirm={(reason) => onUpdateOrder(cancelCommerceOrderAction, "cancel", reason)}
+        />
+      )}
 
       {order.status === "confirmed" &&
         order.payment_method === "home_credit" &&

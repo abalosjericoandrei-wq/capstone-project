@@ -2,8 +2,8 @@ import type { StaffAppointmentView } from '@/lib/validations/service-appointment
 
 const views: { id: StaffAppointmentView; label: string }[] = [
   { id: 'attention', label: 'Needs attention' },
-  { id: 'today', label: 'Today' },
   { id: 'upcoming', label: 'Upcoming' },
+  { id: 'today', label: 'Today' },
   { id: 'history', label: 'History' },
 ];
 

@@ -31,6 +31,7 @@ export type StaffServiceAppointment = Pick<
   | 'preferred_start_at'
   | 'scheduled_at'
   | 'status'
+  | 'cancellation_reason'
   | 'updated_at'
   | 'assigned_technician_id'
   | 'estimate_minor'
@@ -109,7 +110,7 @@ export async function getStaffServiceAppointments(
         id, appointment_number, customer_name, contact_number, branch_id, branch_name,
         service_mode, service_type, bike_make, bike_model, bike_serial_number,
         issue_description, address_line1, barangay, city, province, postal_code,
-        preferred_start_at, scheduled_at, status, updated_at, assigned_technician_id,
+        preferred_start_at, scheduled_at, status, cancellation_reason, updated_at, assigned_technician_id,
         estimate_minor, final_total_minor,
         pending_cancellations:service_appointment_cancellation_requests()
       `)
@@ -127,9 +128,12 @@ export async function getStaffServiceAppointments(
           .eq('assigned_technician_id', assignedTask.technicianId)
           .in('status', ACTIVE_TASK_STATUSES);
       }
-      query = query
-        .order('scheduled_at', { ascending: filters.view !== 'history', nullsFirst: filters.view !== 'history' })
-        .order('created_at', { ascending: false });
+      if (filters.view === 'today') {
+        query = query.order('updated_at', { ascending: false });
+      } else if (filters.view !== 'history') {
+        query = query.order('scheduled_at', { ascending: true, nullsFirst: filters.view !== 'upcoming' });
+      }
+      query = query.order('created_at', { ascending: filters.view === 'upcoming' });
     }
     query = query.order('id');
     const now = new Date();
@@ -142,16 +146,14 @@ export async function getStaffServiceAppointments(
         'and(status.eq.confirmed,scheduled_at.lt.' + nowIso + ')',
         ...(canManage ? ['pending_cancellations.not.is.null'] : []),
       );
-    } else if (filters.view === 'today' || filters.view === 'upcoming') {
+    } else if (filters.view === 'today') {
       const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(now);
       const midnight = new Date(date + 'T00:00:00+08:00');
       const tomorrow = new Date(midnight.getTime() + 86_400_000).toISOString();
-      query = query.in('status', ['confirmed', 'in_service', 'ready_for_pickup']);
-      query = filters.view === 'today'
-        ? query.gte('scheduled_at', midnight.toISOString()).lt('scheduled_at', tomorrow)
-        : query.gte('scheduled_at', tomorrow);
+      query = query.gte('updated_at', midnight.toISOString()).lt('updated_at', tomorrow);
     }
-    if (filters.status) query = query.eq('status', filters.status);
+    if (filters.view === 'upcoming') query = query.eq('status', 'confirmed');
+    else if (filters.status) query = query.eq('status', filters.status);
     if (filters.branchId) query = query.eq('branch_id', filters.branchId);
     const searchTerm = filters.search.replace(/[%,()_"\\]/g, ' ').trim();
     if (searchTerm) {
