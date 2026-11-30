@@ -2,6 +2,7 @@
 
 import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { useSearchParams } from 'next/navigation';
+import { OrdersPageHeader } from '@/components/admin/commerce/OrdersPageHeader';
 import { OrdersQuery } from '@/components/admin/commerce/OrdersQuery';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import { orderFiltersSchema } from '@/lib/validations/order-filters';
@@ -21,9 +22,12 @@ export function OrdersContent() {
   const assignedBranchId = branchLocked ? profile.branch_id : null;
   if (branchLocked && !assignedBranchId) {
     return (
+      <div className="space-y-6">
+        <OrdersPageHeader />
       <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground" role="status">
         No branch is assigned to your account. Contact an administrator to access orders.
       </p>
+      </div>
     );
   }
   const canManage = hasPermission(profile, PERMISSIONS.ordersManage);

@@ -10,6 +10,7 @@ export type UnsendScope = 'for_you' | 'for_everyone';
 export function UnsendMessageDialog({
   open,
   canUnsendForEveryone,
+  messenger,
   scope,
   onScopeChange,
   onConfirm,
@@ -17,6 +18,7 @@ export function UnsendMessageDialog({
 }: {
   open: boolean;
   canUnsendForEveryone: boolean;
+  messenger: boolean;
   scope: UnsendScope;
   onScopeChange: (scope: UnsendScope) => void;
   onConfirm: () => void;
@@ -42,9 +44,9 @@ export function UnsendMessageDialog({
               className="mt-1 size-4 text-base accent-primary"
             />
             <span>
-              <span className="font-semibold">Unsend for everyone</span>
+              <span className="font-semibold">{messenger ? 'Remove from NJET chat' : 'Unsend for everyone'}</span>
               <span className="mt-1 block text-sm leading-5 text-muted-foreground">
-                This message will be removed for everyone in the chat. Others may have already seen it.
+                {messenger ? 'This removes the message and its stored attachments from NJET. The message remains in Messenger.' : 'This message will be removed for everyone in the chat. Others may have already seen it.'}
               </span>
             </span>
           </label>

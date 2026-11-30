@@ -1,5 +1,6 @@
 'use client';
 
+import { MESSENGER_PHOTO_BODY } from "@/lib/support-chat/messenger-images";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChatMessageImages } from '@/components/support-chat/ChatMessageImages';
 import { MoreVertical } from 'lucide-react';
@@ -49,7 +50,7 @@ export function ChatMessageList({
   const [now, setNow] = useState(() => Date.now());
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [shownTimestampId, setShownTimestampId] = useState<string | null>(null);
-  const [unsendTarget, setUnsendTarget] = useState<{ id: string; canUnsendForEveryone: boolean } | null>(null);
+  const [unsendTarget, setUnsendTarget] = useState<{ id: string; canUnsendForEveryone: boolean; messenger: boolean } | null>(null);
   const [unsendScope, setUnsendScope] = useState<UnsendScope>('for_everyone');
   const listRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
@@ -108,9 +109,9 @@ export function ChatMessageList({
   };
 
   const showUnsendDialog = (message: SupportChatMessage, mine: boolean) => {
-    const canUnsendForEveryone = mine && !message.deleted_at && !message.external_message_id;
+    const canUnsendForEveryone = mine && !message.deleted_at && (!message.external_message_id || mode === 'staff');
     setUnsendScope(canUnsendForEveryone ? 'for_everyone' : 'for_you');
-    setUnsendTarget({ id: message.id, canUnsendForEveryone });
+    setUnsendTarget({ id: message.id, canUnsendForEveryone, messenger: Boolean(message.external_message_id) });
   };
 
   const confirmUnsend = () => {
@@ -154,6 +155,8 @@ export function ChatMessageList({
                   message.sender_user_id === userId;
             const outbound = mine || (mode === "staff" && message.sender_role === "staff" && Boolean(message.external_message_id));
             const imageCount = mode === "staff" && !message.deleted_at ? (message.image_paths?.length ?? 0) : 0;
+            const body = message.body?.trim() ?? '';
+            const showBody = imageCount === 0 || (body && body !== MESSENGER_PHOTO_BODY && body !== '\u{1F4F7} Photo');
             const previous = messages[index - 1];
             const showSenderLabel =
               !previous ||
@@ -164,7 +167,7 @@ export function ChatMessageList({
               previous?.created_at ?? null,
               index === 0 && !hasOlder,
             );
-            const menu = (
+            const menu = !message.deleted_at && (
               <DropdownMenu
                 open={openMenuId === message.id}
                 onOpenChange={(open) => setOpenMenuId(open ? message.id : null)}
@@ -213,11 +216,11 @@ export function ChatMessageList({
                       {outbound && menu}
                       <div className={imageCount > 0 ? 'min-w-0 rounded-2xl border bg-card p-2' : 'min-w-0'}>
                       {imageCount > 0 && <ChatMessageImages messageId={message.id} count={imageCount} />}
-                      <Button variant={null} size={null}
+                      {showBody && <Button variant={null} size={null}
                         type="button"
                         aria-label={shownTimestampId === message.id ? 'Hide message timestamp' : 'Show message timestamp'}
                         aria-expanded={shownTimestampId === message.id}
-                        onPointerDown={(event) => beginHold(message.id, event.pointerType)}
+                        onPointerDown={(event) => { if (!message.deleted_at) beginHold(message.id, event.pointerType); }}
                         onPointerUp={clearHoldTimer}
                         onPointerCancel={clearHoldTimer}
                         onPointerMove={clearHoldTimer}
@@ -229,7 +232,7 @@ export function ChatMessageList({
                           setShownTimestampId((current) => current === message.id ? null : message.id);
                         }}
                         onContextMenu={(event) => {
-                          if (window.matchMedia('(max-width: 1023px)').matches) {
+                          if (!message.deleted_at && window.matchMedia('(max-width: 1023px)').matches) {
                             event.preventDefault();
                             setOpenMenuId(message.id);
                           }
@@ -243,7 +246,7 @@ export function ChatMessageList({
                             {message.body}
                           </span>
                         )}
-                      </Button>
+                      </Button>}
                       </div>
                       {!outbound && menu}
                     </div>
@@ -269,6 +272,7 @@ export function ChatMessageList({
       <UnsendMessageDialog
         open={unsendTarget !== null}
         canUnsendForEveryone={unsendTarget?.canUnsendForEveryone ?? false}
+        messenger={unsendTarget?.messenger ?? false}
         scope={unsendScope}
         onScopeChange={setUnsendScope}
         onConfirm={confirmUnsend}

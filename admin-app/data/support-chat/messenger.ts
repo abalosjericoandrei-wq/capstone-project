@@ -53,6 +53,15 @@ async function removeImages(supabase: ServiceClient, paths: string[]) {
   }
 }
 
+export async function deleteMessengerImages(paths: string[]) {
+  if (!paths.length) return;
+  try {
+    await removeImages(createServiceClient(), paths);
+  } catch {
+    console.warn('Deleted Messenger image cleanup failed.');
+  }
+}
+
 async function storeMessage(supabase: ServiceClient, args: StoreMessage) {
   const { data, error } = await supabase.rpc('support_chat_store_messenger_message', args).single();
   if (error || !data) throw error ?? new Error('Messenger message could not be recorded.');

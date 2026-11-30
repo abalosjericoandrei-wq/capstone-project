@@ -92,6 +92,7 @@ test('Messenger migration deduplicates echoes, retains staff attribution, and pr
     '20240101000137_messenger_support_chat.sql',
     '20240101000138_support_chat_read_tracking.sql',
     '20240101000157_messenger_echoes_and_images.sql',
+    '20240101000158_support_chat_visible_previews.sql',
   ]) {
     await db.exec(await readFile(new URL(file, migrations), 'utf8'));
   }
@@ -139,6 +140,25 @@ test('Messenger migration deduplicates echoes, retains staff attribution, and pr
   assert.equal(reopened.is_unread, true);
   assert.equal(reopened.last_message_body, 'Sent a photo');
 
+  const customerPhoto = (await db.query("select id from support_chat_messages where external_message_id = 'customer-photo'")).rows[0].id;
+  await db.query("select public.support_chat_delete_message($1, 'for_you')", [customerPhoto]);
+  assert.equal((await list()).rows[0].last_message_body, 'Page reply');
+  await db.exec('reset role');
+  const localReply = (await db.query(
+    "insert into support_chat_messages (thread_id, sender_role, sender_user_id, sender_name, body) values ($1, 'staff', $2, 'Sam', 'Local reply') returning id",
+    [thread.id, staff],
+  )).rows[0];
+  await db.exec('set role authenticated');
+  assert.equal((await list()).rows[0].last_message_body, 'Local reply');
+  await db.query("select public.support_chat_delete_message($1, 'for_everyone')", [localReply.id]);
+  assert.equal((await list()).rows[0].last_message_body, 'Page reply');
+  await db.exec('reset role');
+  await db.exec("delete from support_chat_messages where external_message_id = 'page-after-resolution'");
+  const removal = await db.query("select count(*)::int as count from realtime.sent where event = 'chat_removed' and topic = $1 and private", ['support-chat:thread:' + thread.id]);
+  assert.equal(removal.rows[0].count, 3);
+  await db.exec('set role authenticated');
+  assert.equal((await list()).rows[0].last_message_body, 'Sent a photo');
+
   await db.exec('set role service_role');
   await db.query("select public.support_chat_receive_messenger('7777', 'legacy-mid', 'Old ingress', 'Messenger customer', null)");
   await db.exec('reset role');
@@ -147,4 +167,25 @@ test('Messenger migration deduplicates echoes, retains staff attribution, and pr
   assert.ok(topics.some(({ topic }) => topic === 'support-chat:thread:' + thread.id));
   assert.deepEqual((await db.query("select public, file_size_limit from storage.buckets where id = 'messenger-chat-images'")).rows,
     [{ public: false, file_size_limit: MESSENGER_MAX_IMAGE_BYTES }]);
+
+  await db.exec(await readFile(new URL('20240101000159_support_chat_deleted_placeholders.sql', migrations), 'utf8'));
+  await db.exec('set role service_role');
+  const removedImage = (await store('removed-attachment', 'staff', ['sent/remove.jpg'], staff)).rows[0];
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query('select public.support_chat_staff_delete($1, $2)', [removedImage.message_id, staff]), { code: '42501' });
+  const history = () => db.query('select * from public.support_chat_staff_history($1, null, null)', [thread.id]);
+  assert.equal((await history()).rows.find((message) => message.id === customerPhoto).body, null);
+  assert.ok((await history()).rows.find((message) => message.id === customerPhoto).deleted_at);
+  await db.exec('set role service_role');
+  const removed = await db.query('select public.support_chat_staff_delete($1, $2) as paths', [removedImage.message_id, staff]);
+  assert.deepEqual(removed.rows[0].paths, ['sent/remove.jpg']);
+  assert.deepEqual((await store('removed-attachment', 'staff', ['received/retry.jpg'])).rows[0].image_paths, []);
+  await db.exec('set role authenticated');
+  const placeholder = (await history()).rows[0];
+  assert.equal(placeholder.id, removedImage.message_id);
+  assert.ok(placeholder.deleted_at);
+  assert.equal(placeholder.body, null);
+  assert.deepEqual(placeholder.image_paths, []);
+  const preview = await db.query('select last_message_deleted, last_sender_role from public.support_chat_list_threads() where id = $1', [thread.id]);
+  assert.deepEqual(preview.rows, [{ last_message_deleted: true, last_sender_role: 'staff' }]);
 });

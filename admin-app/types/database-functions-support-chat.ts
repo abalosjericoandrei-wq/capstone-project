@@ -63,6 +63,14 @@ export type DatabaseSupportChatFunctions = {
     };
     Returns: boolean;
   };
+  support_chat_staff_history: {
+    Args: { p_thread_id: string; p_before_created_at: string | null; p_before_id: string | null };
+    Returns: import('./support-chat').SupportChatMessage[];
+  };
+  support_chat_staff_delete: {
+    Args: { p_message_id: string; p_staff_id: string };
+    Returns: string[];
+  };
   support_chat_set_status: {
     Args: { p_thread_id: string; p_status: string };
     Returns: undefined;

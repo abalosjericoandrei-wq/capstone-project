@@ -12,7 +12,7 @@ import {
   useStaffServiceAppointmentOptionsQuery,
   useStaffServiceAppointmentsQuery,
 } from "@/data/appointments/client";
-import { RealtimeStatus } from "@/components/realtime/RealtimeStatus";
+import { LiveUpdatesStatus } from "@/components/realtime/LiveUpdatesStatus";
 import { useRealtimeChanges } from "@/components/realtime/useRealtimeChanges";
 import { StaffAppointmentQueueFilters } from "./StaffAppointmentQueueFilters";
 import { StaffServiceAppointmentCard } from "@/components/admin/appointments/StaffServiceAppointmentCard";
@@ -110,9 +110,7 @@ export function StaffServiceAppointments({
             Review customer requests, confirm schedules, and track service work.
           </p>
         </div>
-        {!isInitialAppointmentsLoad && (
-          <RealtimeStatus state={realtimeState} />
-        )}
+        <LiveUpdatesStatus connected={realtimeState === "connected"} />
       </header>
       <StaffServiceAppointmentTabList
         canManage={canManage}
