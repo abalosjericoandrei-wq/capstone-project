@@ -8,7 +8,7 @@ import {
   confirmCommerceOrderAction,
 } from "@/data/actions/commerce-admin";
 import { markOrderPhoneManuallyVerifiedAction } from "@/data/actions/phone-verification";
-import { OrderWarrantyHandover } from '@/components/admin/commerce/OrderWarrantyHandover';
+import { OrderWarrantyHandover } from "@/components/admin/commerce/OrderWarrantyHandover";
 import { CompletedOrderDocuments } from "@/components/admin/commerce/CompletedOrderDocuments";
 import { OrderPrivateDocuments } from "@/components/admin/commerce/OrderPrivateDocuments";
 import { OrderOverviewSections } from "@/components/admin/commerce/OrderOverviewSections";
@@ -37,30 +37,69 @@ export function OrderDetailsPanel({
   canManage: boolean;
   busyAction: OrderMutationAction | null;
   isAnyOrderBusy: boolean;
-  onUpdateOrder: (action: OrderAction, mutation: OrderMutationAction, reason?: string) => Promise<string | undefined>;
+  onUpdateOrder: (
+    action: OrderAction,
+    mutation: OrderMutationAction,
+    reason?: string,
+  ) => Promise<string | undefined>;
   onDataChanged: () => void;
 }) {
   const [completingHomeCredit, setCompletingHomeCredit] = useState(false);
   const [completingSale, setCompletingSale] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [verifyingPhone, setVerifyingPhone] = useState(false);
-  const [phoneVerificationError, setPhoneVerificationError] = useState<string | null>(null);
+  const [phoneVerificationError, setPhoneVerificationError] = useState<
+    string | null
+  >(null);
+
+  const documentsRemoved =
+    order.status === "cancelled" || order.status === "expired";
+  const activeReview =
+    order.status === "awaiting_payment" ||
+    order.status === "awaiting_confirmation";
+  const ids = order.documents.filter(({ kind }) => kind === "identity");
+  const needsId = order.items.some(
+    ({ product_type }) => product_type === "ebike",
+  );
+  const needsProof =
+    order.payment_method === "online" ||
+    order.home_credit_downpayment_due_minor > 0;
+  const documentsApproved =
+    order.order_source !== "online" ||
+    ((!needsId ||
+      (ids.length > 0 &&
+        ids.every(
+          ({ verification_status }) => verification_status === "approved",
+        ))) &&
+      (!needsProof ||
+        order.documents.some(
+          ({ kind, verification_status }) =>
+            kind === "payment_proof" && verification_status === "approved",
+        )));
 
   const markPhoneVerified = async () => {
     setVerifyingPhone(true);
     setPhoneVerificationError(null);
     try {
-      const result = await markOrderPhoneManuallyVerifiedAction({ orderId: order.id });
+      const result = await markOrderPhoneManuallyVerifiedAction({
+        orderId: order.id,
+      });
       if (!result.success) {
-        throw new Error(result.error ?? "Could not verify this order contact number.");
+        throw new Error(
+          result.error ?? "Could not verify this order contact number.",
+        );
       }
       toast.success("Order contact number marked as verified.");
       onDataChanged();
     } catch (error) {
-      console.error("Could not manually verify an order contact number.", error);
-      const message = error instanceof Error
-        ? error.message
-        : "Could not verify this order contact number.";
+      console.error(
+        "Could not manually verify an order contact number.",
+        error,
+      );
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Could not verify this order contact number.";
       setPhoneVerificationError(message);
       toast.error(message);
     } finally {
@@ -75,11 +114,19 @@ export function OrderDetailsPanel({
     >
       <OrderOverviewSections order={order} storeDue={storeDue} />
 
-      <div className={order.order_source === "online" && order.documents.length ? "grid grid-cols-1 gap-4 md:grid-cols-2" : undefined}>
+      <div
+        className={
+          order.order_source === "online" && order.documents.length
+            ? "grid grid-cols-1 gap-4 md:grid-cols-2"
+            : undefined
+        }
+      >
         {order.order_source === "online" && (
           <section className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-background/60 p-4">
             <div>
-              <h3 className="text-sm font-semibold">Phone number verification</h3>
+              <h3 className="text-sm font-semibold">
+                Phone number verification
+              </h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 {order.phone_verification_status === "manual_pending"
                   ? "Pending staff verification"
@@ -111,7 +158,18 @@ export function OrderDetailsPanel({
             )}
           </section>
         )}
-        <OrderPrivateDocuments documents={order.documents} />
+        {documentsRemoved ? (
+          <p className="mt-3 px-4 text-sm text-muted-foreground">
+            Private documents automatically removed upon{" "}
+            {order.status === "expired" ? "expiration" : "cancellation"}.
+          </p>
+        ) : (
+          <OrderPrivateDocuments
+            documents={order.documents}
+            canReview={canManage && activeReview}
+            onReviewed={onDataChanged}
+          />
+        )}
       </div>
 
       {order.status === "completed" && (
@@ -124,66 +182,82 @@ export function OrderDetailsPanel({
         />
       )}
 
-      {canManage && ["awaiting_payment", "awaiting_confirmation", "confirmed"].includes(order.status) && (
-        <footer className="mt-4 flex flex-col-reverse gap-2.5 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
-            loading={busyAction === "cancel"}
-            disabled={isAnyOrderBusy || verifyingPhone}
-            onClick={() => setCancelDialogOpen(true)}
-          >
-            Cancel order
-          </Button>
-          {order.status === "awaiting_confirmation" && (
+      {canManage &&
+        order.status === "awaiting_confirmation" &&
+        !documentsApproved && (
+          <p className="text-sm text-muted-foreground">
+            Approve all required documents before confirming this order.
+          </p>
+        )}
+      {canManage &&
+        ["awaiting_payment", "awaiting_confirmation", "confirmed"].includes(
+          order.status,
+        ) && (
+          <footer className="mt-4 flex flex-col-reverse gap-2.5 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-end">
             <Button
               type="button"
-              className="w-full sm:w-auto"
-              loading={busyAction === "confirm"}
-              disabled={
-                isAnyOrderBusy ||
-                order.phone_verification_status === "manual_pending"
-              }
-              onClick={() =>
-                onUpdateOrder(confirmCommerceOrderAction, "confirm")
-              }
+              variant="outline"
+              className="w-full border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+              loading={busyAction === "cancel"}
+              disabled={isAnyOrderBusy || verifyingPhone}
+              onClick={() => setCancelDialogOpen(true)}
             >
-              Confirm and reserve stock
+              Cancel order
             </Button>
-          )}
-          {order.status === "confirmed" &&
-            (order.payment_method === "home_credit" ? (
+            {order.status === "awaiting_confirmation" && (
               <Button
                 type="button"
-                variant="secondary"
                 className="w-full sm:w-auto"
-                disabled={isAnyOrderBusy}
-                onClick={() => setCompletingHomeCredit(true)}
+                loading={busyAction === "confirm"}
+                disabled={
+                  isAnyOrderBusy ||
+                  !documentsApproved ||
+                  order.phone_verification_status === "manual_pending"
+                }
+                onClick={() =>
+                  onUpdateOrder(confirmCommerceOrderAction, "confirm")
+                }
               >
-                Enter Home Credit details
+                Confirm and reserve stock
               </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full sm:w-auto"
-                disabled={isAnyOrderBusy}
-                onClick={() => setCompletingSale(true)}
-              >
-                Record payment
-              </Button>
-            ))}
-        </footer>
-      )}
+            )}
+            {order.status === "confirmed" &&
+              (order.payment_method === "home_credit" ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  disabled={isAnyOrderBusy}
+                  onClick={() => setCompletingHomeCredit(true)}
+                >
+                  Enter Home Credit details
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  disabled={isAnyOrderBusy}
+                  onClick={() => setCompletingSale(true)}
+                >
+                  Record payment
+                </Button>
+              ))}
+          </footer>
+        )}
 
       {order.status === "completed" && (
         <OrderWarrantyHandover
           orderId={order.id}
-          showHandover={canManage && order.items.some((item) => item.product_type === "ebike")}
+          showHandover={
+            canManage &&
+            order.items.some((item) => item.product_type === "ebike")
+          }
           receiptAction={
             <Button asChild className="w-full sm:ml-auto sm:w-auto">
-              <Link href={`/admin/orders/${order.id}/receipt`} prefetch={true}>Print Receipt</Link>
+              <Link href={`/admin/orders/${order.id}/receipt`} prefetch={true}>
+                Print Receipt
+              </Link>
             </Button>
           }
         />
@@ -194,7 +268,9 @@ export function OrderDetailsPanel({
           title={`Cancel ${order.order_number}?`}
           description="Confirmed stock will be restored."
           onClose={() => setCancelDialogOpen(false)}
-          onConfirm={(reason) => onUpdateOrder(cancelCommerceOrderAction, "cancel", reason)}
+          onConfirm={(reason) =>
+            onUpdateOrder(cancelCommerceOrderAction, "cancel", reason)
+          }
         />
       )}
 

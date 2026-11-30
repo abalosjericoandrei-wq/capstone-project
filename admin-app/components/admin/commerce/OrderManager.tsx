@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { CancellationReason } from "@/components/commerce/CancellationReason";
-import { customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
+import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
@@ -68,7 +68,10 @@ export function OrderManager({
       }
       toast.success("Order status updated.");
       onDataChanged();
-      if (mutation === "cancel") void queryClient.invalidateQueries({ queryKey: customerOrdersQueryKey });
+      if (mutation === "cancel") {
+        void queryClient.invalidateQueries({ queryKey: customerOrdersQueryKey });
+        void queryClient.invalidateQueries({ queryKey: customerOrderPaymentQueryKey });
+      }
     } catch (actionError) {
       console.error("Could not update order status.", actionError);
       const message = "Could not update this order. Please try again.";

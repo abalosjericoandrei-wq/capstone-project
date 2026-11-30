@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { OrderDocumentReview } from "./OrderDocumentReview";
 import { Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -17,28 +18,35 @@ const OrderDocumentPreview = dynamic(() =>
 type OrderDocument = StaffOrder["documents"][number];
 
 export function OrderPrivateDocuments({
-  documents,
+  documents, canReview, onReviewed,
 }: {
   documents: OrderDocument[];
+  canReview: boolean;
+  onReviewed: () => void;
 }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
+    documentId: string;
+    uploadedAt: string;
     title: string;
     url: string;
     contentType: string | null;
   } | null>(null);
 
+  const previewDocument = documents.find((document) => document.id === preview?.documentId && document.created_at === preview.uploadedAt);
   if (!documents.length) return null;
 
   async function openDocument(document: OrderDocument, title: string) {
     setPendingId(document.id);
     try {
-      const result = await getOrderDocumentPreviewAction(document.id);
+      const result = await getOrderDocumentPreviewAction(document.id, document.created_at);
       if (!result.success) {
         toast.error(result.error);
         return;
       }
       setPreview({
+        documentId: document.id,
+        uploadedAt: document.created_at,
         title,
         url: result.data,
         contentType: document.content_type,
@@ -53,11 +61,11 @@ export function OrderPrivateDocuments({
   return (
     <section className="min-w-0 space-y-2 rounded-xl border border-border/60 bg-background/60 p-4">
       <h3 className="text-sm font-semibold">Private documents</h3>
-      <ul className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+      <ul className="space-y-2">
         {documents.map((document) => {
           const title = document.kind === "identity" ? "ID" : "Payment proof";
           return (
-            <li key={document.id}>
+            <li key={document.id} className="space-y-2 rounded-lg border p-2">
               <Button
                 type="button"
                 variant="outline"
@@ -74,6 +82,7 @@ export function OrderPrivateDocuments({
                   ? "View ID"
                   : "View payment proof"}
               </Button>
+              <OrderDocumentReview key={document.created_at} document={document} canReview={canReview} onReviewed={onReviewed} />
             </li>
           );
         })}
@@ -81,8 +90,9 @@ export function OrderPrivateDocuments({
       <p className="text-xs text-muted-foreground">
         Verify required IDs and payment proof before confirming.
       </p>
-      {preview && (
-        <OrderDocumentPreview {...preview} onClose={() => setPreview(null)} />
+      {preview && previewDocument && (
+        <OrderDocumentPreview {...preview} onClose={() => setPreview(null)}
+          review={<OrderDocumentReview document={previewDocument} canReview={canReview} onReviewed={onReviewed} />} />
       )}
     </section>
   );

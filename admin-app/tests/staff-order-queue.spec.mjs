@@ -34,7 +34,7 @@ test('needs-attention filters and prioritizes eligible orders before applying th
   assert.deepEqual(result.data, []);
   const orders = urls.find((url) => url.pathname.endsWith('/orders')).searchParams;
   assert.equal(orders.get('status'), 'in.(awaiting_confirmation,awaiting_payment)');
-  assert.equal(orders.get('order'), 'status.asc,created_at.desc,id.desc');
+  assert.equal(orders.get('order'), 'status.asc,updated_at.desc,created_at.desc,id.desc');
   assert.equal(orders.get('branch_id'), 'eq.branch-a');
   assert.match(orders.get('or'), /contact_number\.ilike/);
   assert.equal(orders.get('limit'), '50');

@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { queueOrderDocumentRejectionEmail } from '@/data/email/order-document-rejection-email';
 import { revalidatePath } from 'next/cache';
 import type { ActionResult } from '@/data/actions/auth';
 import { requirePermission } from '@/data/auth/guards';
@@ -62,7 +63,7 @@ export async function saveOrderInvoiceAction(
   }
 }
 
-export async function getOrderDocumentPreviewAction(documentId: string): Promise<ActionResult<string>> {
+export async function getOrderDocumentPreviewAction(documentId: string, uploadedAt: string): Promise<ActionResult<string>> {
   const { supabase } = await requirePermission(PERMISSIONS.ordersRead, '/admin/orders');
   const parsed = z.string().uuid().safeParse(documentId);
   const unavailable = { success: false as const, error: 'This private document is unavailable.' };
@@ -72,6 +73,7 @@ export async function getOrderDocumentPreviewAction(documentId: string): Promise
     .from('order_documents')
     .select('object_path')
     .eq('id', parsed.data)
+    .eq('created_at', uploadedAt)
     .maybeSingle();
   if (error || !document) return unavailable;
 
@@ -80,4 +82,29 @@ export async function getOrderDocumentPreviewAction(documentId: string): Promise
     .createSignedUrl(document.object_path, 60);
   if (signingError || !data?.signedUrl) return unavailable;
   return { success: true, data: data.signedUrl };
+}
+
+const documentReviewSchema = z.object({
+  documentId: z.string().uuid(),
+  uploadedAt: z.iso.datetime({ offset: true }),
+  decision: z.discriminatedUnion('status', [
+    z.object({ status: z.literal('approved') }),
+    z.object({ status: z.literal('rejected'), reason: z.string().trim().min(3).max(1500) }),
+  ]),
+});
+
+export async function reviewOrderDocumentAction(payload: unknown): Promise<ActionResult> {
+  const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
+  const parsed = documentReviewSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: 'Enter a valid document decision and rejection reason.' };
+  const { documentId, uploadedAt, decision } = parsed.data;
+  const reason = decision.status === 'rejected' ? decision.reason : null;
+  const { data, error } = await supabase.rpc('review_order_document', {
+    p_document_id: documentId, p_uploaded_at: uploadedAt, p_status: decision.status, p_reason: reason,
+  }).single();
+  if (error || !data) return { success: false, error: error?.code === 'P0001' ? error.message : 'Could not review this document.' };
+  if (reason) queueOrderDocumentRejectionEmail(documentId, uploadedAt, reason);
+  revalidatePath('/admin/orders');
+  revalidatePath('/orders/' + data.order_id);
+  return { success: true, data: undefined };
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useEffect, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Loader2, Mail, MailCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,15 +10,19 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordInput,
 } from '@/lib/validations/auth';
+import { getVerificationCooldown, startVerificationCooldown } from '@/data/auth/verification-email';
 import { forgotPasswordAction } from '@/data/actions/auth';
 import { Input } from '@/components/ui/Input';
 
 export function ForgotPasswordForm() {
   const [sent, setSent] = useState(false);
+  const [remaining, setRemaining] = useState(0);
+  const [cooldown, setCooldown] = useState<{ email: string; expiresAt: number }>();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordInput>({
@@ -26,13 +30,35 @@ export function ForgotPasswordForm() {
     defaultValues: { email: '' },
   });
 
+  const email = useWatch({ control, name: 'email' }).trim().toLowerCase();
+  useEffect(() => {
+    const deadline = cooldown?.email === email ? cooldown.expiresAt : getVerificationCooldown(email, 'password-reset');
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) window.clearInterval(interval);
+    };
+    const interval = window.setInterval(tick, 250);
+    const initial = window.setTimeout(tick, 0);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(initial);
+    };
+  }, [email, cooldown]);
+
   const onSubmit = async (data: ForgotPasswordInput) => {
+    if (remaining > 0) return;
     setServerError(null);
 
     const formData = new FormData();
     formData.set('email', data.email);
 
     const result = await forgotPasswordAction(formData);
+
+    if (result.success || result.rateLimited) {
+      setCooldown({ email: data.email, expiresAt: startVerificationCooldown(data.email, "password-reset") });
+      setRemaining(60);
+    }
 
     if (result.success) {
       setSent(true);
@@ -102,7 +128,7 @@ export function ForgotPasswordForm() {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || remaining > 0}
           className="flex h-10 w-full items-center justify-center rounded-md bg-primary-action px-8 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
         >
           {isSubmitting ? (
@@ -111,7 +137,7 @@ export function ForgotPasswordForm() {
               Sending...
             </>
           ) : (
-            'Send reset link'
+            remaining > 0 ? 'Try again in ' + remaining + 's' : 'Send reset link'
           )}
         </button>
       </form>

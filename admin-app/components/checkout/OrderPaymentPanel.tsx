@@ -16,6 +16,7 @@ import {
 import { useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
 import { uploadOrderDocuments } from '@/data/commerce/documents-client';
 import { getPaymentProviderLabel } from '@/data/commerce/payment-recipients';
+import type { OrderDocument } from '@/types/commerce-order-tables';
 import type { CustomerOrderPayment } from '@/data/commerce/customer-payment';
 import { formatPhp } from '@/lib/commerce';
 import { Input } from '@/components/ui/Input';
@@ -26,11 +27,13 @@ export function OrderPaymentPanel({
   serverClockOffsetMs,
   userId,
   orderId,
+  proofReview,
 }: {
   details: CustomerOrderPayment;
   serverClockOffsetMs: number;
   userId: string;
   orderId: string;
+  proofReview?: Pick<OrderDocument, "verification_status" | "rejection_reason">;
 }) {
   const queryClient = useQueryClient();
   const invalidateCustomerOrders = useInvalidateCustomerOrdersQuery();
@@ -61,7 +64,9 @@ export function OrderPaymentPanel({
   const awaitingPayment = details.status === 'awaiting_payment';
   const expired = details.status === 'expired' ||
     (awaitingPayment && (deadlineMs === null || secondsLeft === 0));
-  const canSubmit = !expired && (
+  const proofApproved = proofReview?.verification_status === "approved";
+  const proofRejected = proofReview?.verification_status === "rejected";
+  const canSubmit = !proofApproved && !expired && (
     (awaitingPayment && secondsLeft > 0) ||
     details.status === 'awaiting_confirmation'
   );
@@ -155,6 +160,14 @@ export function OrderPaymentPanel({
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="status">
           The one-hour payment window has expired. This order can no longer accept payment.
         </p>
+      ) : canSubmit && proofRejected ? (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
+          <p className="font-semibold text-destructive">Payment proof rejected</p>
+          <p className="mt-1 whitespace-pre-wrap break-words">{proofReview.rejection_reason}</p>
+          <p className="mt-2">Upload a corrected payment proof below.</p>
+        </div>
+      ) : proofApproved ? (
+        <p className="rounded-lg border bg-accent p-4 text-sm" role="status">Payment proof approved.</p>
       ) : details.status === 'awaiting_confirmation' && details.has_payment_proof ? (
         <p className="rounded-lg border border-border bg-accent p-4 text-sm" role="status">
           Your payment proof is submitted and awaiting staff review. You can replace it below until the order is confirmed.

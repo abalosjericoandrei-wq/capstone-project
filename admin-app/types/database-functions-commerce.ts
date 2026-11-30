@@ -147,6 +147,22 @@ export type DatabaseCommerceFunctions = {
       has_payment_proof: boolean;
     }[];
   };
+  claim_order_document_cleanup: {
+    Args: { p_order_id?: string };
+    Returns: { id: string; object_path: string }[];
+  };
+  review_order_document: {
+    Args: { p_document_id: string; p_uploaded_at: string; p_status: string; p_reason: string | null };
+    Returns: { order_id: string; document_kind: string }[];
+  };
+  replace_rejected_order_id: {
+    Args: { p_document_id: string; p_object_path: string };
+    Returns: string;
+  };
+  order_document_rejection_email: {
+    Args: { p_document_id: string; p_uploaded_at: string; p_reason: string };
+    Returns: { email: string; order_id: string; order_number: string; document_kind: string; rejection_reason: string }[];
+  };
   attach_order_payment_proof: {
     Args: {
       p_order_id: string;

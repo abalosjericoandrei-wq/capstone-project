@@ -100,6 +100,8 @@ export type OrderDocument = {
   id: string;
   order_id: string;
   kind: 'payment_proof' | 'identity';
+  verification_status: 'pending' | 'approved' | 'rejected';
+  rejection_reason: string | null;
   object_path: string;
   content_type: string;
   file_size: number;

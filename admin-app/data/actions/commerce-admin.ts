@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { revalidateStorefrontCatalog } from '@/data/commerce/revalidate-storefront';
+import { queueOrderDocumentCleanup } from '@/data/commerce/order-document-cleanup';
 import { queueOrderStatusEmail } from '@/data/email/order-status-email';
 import * as stockActions from './commerce-stock-admin';
 import type { ActionResult } from '@/data/actions/auth';
@@ -37,6 +38,7 @@ async function updateCommerceOrderStatus(
       ? await supabase.rpc('cancel_commerce_order', { p_order_id: orderId, p_reason: reason.data.reason })
       : await supabase.rpc('confirm_commerce_order', { p_order_id: orderId });
     if (error) return failure(error, 'Could not update the order status.');
+    if (rpc === 'cancel_commerce_order') queueOrderDocumentCleanup(orderId);
     queueOrderStatusEmail(parsed.data.orderId, rpc === 'confirm_commerce_order' ? 'confirmed' : 'cancelled');
     revalidatePath('/admin/orders');
     revalidatePath('/orders');

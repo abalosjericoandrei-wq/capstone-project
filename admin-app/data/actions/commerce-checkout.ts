@@ -1,6 +1,8 @@
 'use server';
 
+import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
+import { queueOrderDocumentCleanup } from '@/data/commerce/order-document-cleanup';
 import { revalidateStorefrontCatalog } from '@/data/commerce/revalidate-storefront';
 import type { ActionResult } from '@/data/actions/auth';
 import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
@@ -191,6 +193,8 @@ export async function submitOrderPaymentProofAction(
     };
   }
   if (result.expired) {
+    queueOrderDocumentCleanup(orderId);
+    revalidatePath('/admin/orders');
     const cleanupSucceeded = await removeUnlinkedDocuments(supabase, [objectPath]);
     revalidateStorefrontCatalog();
     revalidatePath('/orders');
@@ -215,4 +219,26 @@ export async function submitOrderPaymentProofAction(
   revalidatePath(`/orders/${orderId}`);
   revalidatePath('/admin/orders');
   return { success: true, data: { orderId, warning } };
+}
+
+const replacementIdSchema = z.object({
+  orderId: z.string().uuid(), documentId: z.string().uuid(), objectPath: z.string().min(1).max(160),
+});
+
+export async function replaceRejectedOrderIdAction(payload: unknown): Promise<ActionResult<{ warning: string | null }>> {
+  const { supabase } = await requireCustomer('/orders');
+  const parsed = replacementIdSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: 'Choose a valid replacement ID.' };
+  const { orderId, documentId, objectPath } = parsed.data;
+  const { data, error } = await supabase.rpc('replace_rejected_order_id', {
+    p_document_id: documentId, p_object_path: objectPath,
+  });
+  if (error || !data) {
+    await removeUnlinkedDocuments(supabase, [objectPath]);
+    return { success: false, error: error?.code === 'P0001' ? error.message : 'The replacement ID could not be saved.' };
+  }
+  const cleaned = await removeUnlinkedDocuments(supabase, [data]);
+  revalidatePath('/orders/' + orderId);
+  revalidatePath('/admin/orders');
+  return { success: true, data: { warning: cleaned ? null : 'Your replacement was saved, but the old private file could not be removed.' } };
 }

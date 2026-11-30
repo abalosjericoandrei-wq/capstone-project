@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 
-export function OrderDocumentPreview({ title, url, contentType, onClose }: {
+export function OrderDocumentPreview({ title, url, contentType, onClose, review }: {
   title: string;
   url: string;
   contentType: string | null;
   onClose: () => void;
+  review: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -19,9 +20,12 @@ export function OrderDocumentPreview({ title, url, contentType, onClose }: {
       onClose={onClose}
       size="wide"
       footer={
-        <Button asChild variant="outline">
-          <a href={url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
-        </Button>
+        <div className="space-y-3">
+          {review}
+          <Button asChild variant="outline">
+            <a href={url} target="_blank" rel="noopener noreferrer">Open in new tab</a>
+          </Button>
+        </div>
       }
     >
       {failed ? (
