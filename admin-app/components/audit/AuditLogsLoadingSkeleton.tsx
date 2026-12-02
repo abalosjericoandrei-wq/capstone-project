@@ -1,18 +1,32 @@
 function AuditRowSkeleton({ canClear }: { canClear: boolean }) {
   return (
-    <tr className="border-t">
+    <tr className="border-t bg-card">
       {canClear && (
         <td className="px-4 py-3">
           <div className="h-4 w-4 animate-pulse rounded border bg-muted/40" />
         </td>
       )}
-      <td className="px-4 py-3"><div className="h-4 w-32 animate-pulse rounded bg-muted" /></td>
-      <td className="px-4 py-3"><div className="h-4 w-36 animate-pulse rounded bg-muted" /></td>
-      <td className="px-4 py-3"><div className="h-6 w-16 animate-pulse rounded-full bg-muted" /></td>
-      <td className="px-4 py-3"><div className="h-4 w-28 animate-pulse rounded bg-muted" /></td>
-      <td className="px-4 py-3"><div className="h-4 w-20 animate-pulse rounded bg-muted" /></td>
-      <td className="px-4 py-3"><div className="h-4 w-16 animate-pulse rounded bg-muted" /></td>
-      <td className="px-4 py-3 text-right"><div className="ml-auto h-4 w-10 animate-pulse rounded bg-muted" /></td>
+      <td className="px-4 py-3">
+        <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+      </td>
+      <td className="px-4 py-3">
+        <div className="h-4 w-36 animate-pulse rounded bg-muted" />
+      </td>
+      <td className="px-4 py-3">
+        <div className="h-6 w-16 animate-pulse rounded-full bg-muted" />
+      </td>
+      <td className="px-4 py-3">
+        <div className="h-4 w-28 animate-pulse rounded bg-muted" />
+      </td>
+      <td className="px-4 py-3">
+        <div className="h-4 w-20 animate-pulse rounded bg-muted" />
+      </td>
+      <td className="px-4 py-3">
+        <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+      </td>
+      <td className="px-4 py-3 text-right">
+        <div className="ml-auto h-4 w-10 animate-pulse rounded bg-muted" />
+      </td>
     </tr>
   );
 }
@@ -46,7 +60,9 @@ export function AuditLogsLoadingSkeleton({
 }) {
   return (
     <div className="space-y-6" aria-busy="true">
-      <p className="sr-only" role="status">Loading audit logs</p>
+      <p className="sr-only" role="status">
+        Loading audit logs
+      </p>
 
       <div
         className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
@@ -78,18 +94,30 @@ export function AuditLogsLoadingSkeleton({
         </div>
       )}
 
-      <div className="hidden overflow-hidden rounded-xl border md:block" aria-hidden="true">
+      <div
+        className="hidden overflow-hidden rounded-xl border md:block"
+        aria-hidden="true"
+      >
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
               {canClear && <th className="w-10 px-4 py-3" />}
-              {['When', 'Actor', 'Action', 'Entity', 'Record', 'Changes', ''].map(
-                (heading, index) => (
-                  <th key={`${heading}-${index}`} className="px-4 py-3 font-medium">
-                    {heading || <span className="sr-only">Details</span>}
-                  </th>
-                ),
-              )}
+              {[
+                "When",
+                "Actor",
+                "Action",
+                "Entity",
+                "Record",
+                "Changes",
+                "",
+              ].map((heading, index) => (
+                <th
+                  key={`${heading}-${index}`}
+                  className="px-4 py-3 font-medium"
+                >
+                  {heading || <span className="sr-only">Details</span>}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>

@@ -120,7 +120,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
     name: "Customers & Support",
     items: [
       {
-        name: "Customer CRM",
+        name: "CRM",
         href: "/admin/crm",
         icon: Users,
         permission: PERMISSIONS.crmRead,
@@ -188,12 +188,12 @@ const ADMIN_NAVIGATION: NavGroup[] = [
         icon: CircleHelp,
         permission: PERMISSIONS.adminAccess,
       },
-      {
-        name: "Storefront preview",
-        href: "/",
-        icon: ShoppingBag,
-        permission: PERMISSIONS.storefrontAccess,
-      },
+      // {
+      //   name: "Storefront preview",
+      //   href: "/",
+      //   icon: ShoppingBag,
+      //   permission: PERMISSIONS.storefrontAccess,
+      // },
     ],
   },
 ];
@@ -209,7 +209,9 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
       (item) =>
         (!item.permission || hasPermission(user, item.permission)) &&
         (!item.additionalPermissions ||
-          item.additionalPermissions.every((permission) => hasPermission(user, permission))) &&
+          item.additionalPermissions.every((permission) =>
+            hasPermission(user, permission),
+          )) &&
         (!item.fullAccessOnly || user?.is_full_access === true) &&
         (!item.role || user?.role === item.role) &&
         (!item.excludedRole || user?.role !== item.excludedRole),
@@ -225,7 +227,8 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
 
     return (
       <li key={item.name}>
-        <SmartLink prefetch={true}
+        <SmartLink
+          prefetch={true}
           href={item.href}
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}
@@ -243,7 +246,10 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
           <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
           {!collapsed && <span>{item.name}</span>}
           {isCustomerChats && (
-            <SupportChatUnreadCount userId={user?.id ?? null} compact={collapsed} />
+            <SupportChatUnreadCount
+              userId={user?.id ?? null}
+              compact={collapsed}
+            />
           )}
         </SmartLink>
       </li>

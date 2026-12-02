@@ -1,10 +1,10 @@
-import type { ManagedUser, UserListActor } from '@/types/rbac';
-import type { RoleOption } from '@/data/rbac/queries';
-import type { UserBranchOption } from '@/data/rbac/branch-options';
-import { formatRbacDate } from '@/lib/rbac';
-import { RoleBadges } from '@/components/rbac/RoleBadges';
-import { UserBranchForm } from '@/components/rbac/UserBranchForm';
-import { UserRoleForm } from '@/components/rbac/UserRoleForm';
+import type { ManagedUser, UserListActor } from "@/types/rbac";
+import type { RoleOption } from "@/data/rbac/queries";
+import type { UserBranchOption } from "@/data/rbac/branch-options";
+import { formatRbacDate } from "@/lib/rbac";
+import { RoleBadges } from "@/components/rbac/RoleBadges";
+import { UserBranchForm } from "@/components/rbac/UserBranchForm";
+import { UserRoleForm } from "@/components/rbac/UserRoleForm";
 
 interface UsersTableProps {
   users: ManagedUser[];
@@ -51,7 +51,10 @@ export function UsersTable({
           </thead>
           <tbody className="divide-y">
             {users.map((user) => (
-              <tr key={user.id} className="transition-colors hover:bg-muted/30">
+              <tr
+                key={user.id}
+                className="transition-colors hover:bg-muted/30 bg-card"
+              >
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
@@ -59,7 +62,7 @@ export function UsersTable({
                     </span>
                     <div className="min-w-0">
                       <p className="truncate font-medium">
-                        {user.full_name ?? 'Unnamed user'}
+                        {user.full_name ?? "Unnamed user"}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
                         {user.email}
@@ -82,13 +85,13 @@ export function UsersTable({
                 <td className="px-3 py-3">
                   {canManage ? (
                     <UserBranchForm
-                      key={`${user.id}-${user.branch_id ?? ''}`}
+                      key={`${user.id}-${user.branch_id ?? ""}`}
                       user={user}
                       branches={branches}
                     />
                   ) : (
                     <span className="text-sm text-muted-foreground">
-                      {user.branch_name ?? '—'}
+                      {user.branch_name ?? "—"}
                     </span>
                   )}
                 </td>
@@ -122,33 +125,43 @@ export function UsersTable({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
-                    {user.full_name ?? 'Unnamed user'}
+                    {user.full_name ?? "Unnamed user"}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {user.email}
                   </p>
                 </div>
               </div>
-              <RoleBadges scope={user.scope} isFullAccess={user.is_full_access} roleName={user.role_name} />
+              <RoleBadges
+                scope={user.scope}
+                isFullAccess={user.is_full_access}
+                roleName={user.role_name}
+              />
             </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border/60 bg-background/60 p-3 sm:grid-cols-2">
               <div>
-                <p className="mb-1 text-xs font-medium text-muted-foreground">Joined</p>
-                <time className="text-sm" dateTime={user.created_at}>{formatRbacDate(user.created_at)}</time>
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  Joined
+                </p>
+                <time className="text-sm" dateTime={user.created_at}>
+                  {formatRbacDate(user.created_at)}
+                </time>
               </div>
               <div className="min-w-0">
-                <p className="mb-1 text-xs font-medium text-muted-foreground">Branch</p>
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  Branch
+                </p>
                 {canManage ? (
                   <UserBranchForm
-                    key={`${user.id}-${user.branch_id ?? ''}`}
+                    key={`${user.id}-${user.branch_id ?? ""}`}
                     user={user}
                     branches={branches}
                     compact
                   />
                 ) : (
                   <span className="text-sm text-muted-foreground">
-                    {user.branch_name ?? '—'}
+                    {user.branch_name ?? "—"}
                   </span>
                 )}
               </div>

@@ -6,7 +6,10 @@ import { ProductsContent } from '@/components/admin/commerce/ProductsContent';
 
 export function AdminProductsView() {
   const profile = useVerifiedAdminProfile();
-  if (!profile || !(hasPermission(profile, PERMISSIONS.productsRead))) return null;
+  if (!profile) return null;
+  if (!hasPermission(profile, PERMISSIONS.productsRead)) {
+    return <p role="alert" className="text-sm text-muted-foreground">You do not have permission to view Products &amp; stock.</p>;
+  }
   return (
     <div className="space-y-6">
       <header>

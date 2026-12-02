@@ -1,17 +1,21 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
-import { Trash2 } from 'lucide-react';
-import type { AuditLog } from '@/types/database';
-import { formatAuditDate, getAuditFieldChanges, shortAuditId } from '@/lib/audit';
-import { clearAuditLogsAction } from '@/data/actions/audit';
-import { useInvalidateAdminAuditLogsQuery } from '@/data/audit/admin-audit-logs-client';
-import { AuditActionBadge } from '@/components/audit/AuditActionBadge';
-import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
+import type { AuditLog } from "@/types/database";
+import {
+  formatAuditDate,
+  getAuditFieldChanges,
+  shortAuditId,
+} from "@/lib/audit";
+import { clearAuditLogsAction } from "@/data/actions/audit";
+import { useInvalidateAdminAuditLogsQuery } from "@/data/audit/admin-audit-logs-client";
+import { AuditActionBadge } from "@/components/audit/AuditActionBadge";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface AuditLogsTableProps {
   logs: AuditLog[];
@@ -19,17 +23,17 @@ interface AuditLogsTableProps {
   detailBasePath?: string;
 }
 
-type ClearMode = 'all' | 'selected' | null;
+type ClearMode = "all" | "selected" | null;
 
 export function AuditLogsTable({
   logs,
   canClear = false,
-  detailBasePath = '/admin/audit-logs',
+  detailBasePath = "/admin/audit-logs",
 }: AuditLogsTableProps) {
   const router = useRouter();
   const invalidateAuditLogs = useInvalidateAdminAuditLogsQuery();
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({
-    key: '',
+    key: "",
     ids: [],
   });
   const [clearMode, setClearMode] = useState<ClearMode>(null);
@@ -37,16 +41,13 @@ export function AuditLogsTable({
   const [error, setError] = useState<string | null>(null);
   const detailHref = (id: string) => `${detailBasePath}/${id}`;
   const visibleIds = logs.map((log) => log.id);
-  const selectionKey = visibleIds.join(':');
-  const selectedIds =
-    selection.key === selectionKey ? selection.ids : [];
-  const allSelected =
-    logs.length > 0 && selectedIds.length === logs.length;
+  const selectionKey = visibleIds.join(":");
+  const selectedIds = selection.key === selectionKey ? selection.ids : [];
+  const allSelected = logs.length > 0 && selectedIds.length === logs.length;
 
   const toggleOne = (id: string, checked: boolean) => {
     setSelection((current) => {
-      const currentIds =
-        current.key === selectionKey ? current.ids : [];
+      const currentIds = current.key === selectionKey ? current.ids : [];
       return {
         key: selectionKey,
         ids: checked
@@ -67,7 +68,7 @@ export function AuditLogsTable({
     setLoading(true);
     try {
       const result = await clearAuditLogsAction(
-        clearMode === 'all' ? null : selectedIds
+        clearMode === "all" ? null : selectedIds,
       );
 
       if (!result.success) {
@@ -79,17 +80,17 @@ export function AuditLogsTable({
       const count = result.data.deletedCount;
       if (count > 0) {
         toast.success(
-          `${count} audit record${count === 1 ? '' : 's'} deleted.`
+          `${count} audit record${count === 1 ? "" : "s"} deleted.`,
         );
       } else {
-        toast.info('No matching audit records were found.');
+        toast.info("No matching audit records were found.");
       }
       setSelection({ key: selectionKey, ids: [] });
       setClearMode(null);
       await invalidateAuditLogs();
       router.refresh();
     } catch {
-      const message = 'Could not clear the audit logs. Please try again.';
+      const message = "Could not clear the audit logs. Please try again.";
       setError(message);
       toast.error(message);
     } finally {
@@ -112,7 +113,7 @@ export function AuditLogsTable({
               disabled={selectedIds.length === 0 || loading}
               onClick={() => {
                 setError(null);
-                setClearMode('selected');
+                setClearMode("selected");
               }}
             >
               <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -124,7 +125,7 @@ export function AuditLogsTable({
               disabled={loading}
               onClick={() => {
                 setError(null);
-                setClearMode('all');
+                setClearMode("all");
               }}
             >
               Clear all logs
@@ -150,12 +151,24 @@ export function AuditLogsTable({
                       />
                     </th>
                   )}
-                  <th scope="col" className="px-4 py-3 font-medium">When</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Actor</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Action</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Entity</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Record</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Changes</th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    When
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Actor
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Action
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Entity
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Record
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Changes
+                  </th>
                   <th scope="col" className="px-4 py-3 text-right font-medium">
                     <span className="sr-only">Details</span>
                   </th>
@@ -166,27 +179,34 @@ export function AuditLogsTable({
                   const changeCount = getAuditFieldChanges(
                     log.old_data,
                     log.new_data,
-                    log.action
+                    log.action,
                   ).length;
 
                   return (
-                    <tr key={log.id} className="transition-colors hover:bg-muted/30">
+                    <tr
+                      key={log.id}
+                      className="transition-colors bg-card hover:bg-muted/30"
+                    >
                       {canClear && (
                         <td className="px-4 py-3">
                           <input
                             type="checkbox"
                             aria-label={`Select audit record ${shortAuditId(log.id)}`}
                             checked={selectedIds.includes(log.id)}
-                            onChange={(event) => toggleOne(log.id, event.target.checked)}
+                            onChange={(event) =>
+                              toggleOne(log.id, event.target.checked)
+                            }
                             className="h-4 w-4 rounded border-input accent-primary"
                           />
                         </td>
                       )}
                       <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                        <time dateTime={log.created_at}>{formatAuditDate(log.created_at)}</time>
+                        <time dateTime={log.created_at}>
+                          {formatAuditDate(log.created_at)}
+                        </time>
                       </td>
                       <td className="max-w-56 truncate px-4 py-3">
-                        {log.actor_email ?? 'System'}
+                        {log.actor_email ?? "System"}
                       </td>
                       <td className="px-4 py-3">
                         <AuditActionBadge action={log.action} />
@@ -196,10 +216,14 @@ export function AuditLogsTable({
                         {shortAuditId(log.record_id)}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {changeCount} field{changeCount === 1 ? '' : 's'}
+                        {changeCount} field{changeCount === 1 ? "" : "s"}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link prefetch={true} href={detailHref(log.id)} className="font-medium text-primary hover:underline">
+                        <Link
+                          prefetch={true}
+                          href={detailHref(log.id)}
+                          className="font-medium text-primary hover:underline"
+                        >
                           View
                         </Link>
                       </td>
@@ -215,7 +239,7 @@ export function AuditLogsTable({
               const changeCount = getAuditFieldChanges(
                 log.old_data,
                 log.new_data,
-                log.action
+                log.action,
               ).length;
 
               return (
@@ -227,25 +251,38 @@ export function AuditLogsTable({
                           type="checkbox"
                           aria-label={`Select audit record ${shortAuditId(log.id)}`}
                           checked={selectedIds.includes(log.id)}
-                          onChange={(event) => toggleOne(log.id, event.target.checked)}
+                          onChange={(event) =>
+                            toggleOne(log.id, event.target.checked)
+                          }
                           className="h-4 w-4 shrink-0 rounded border-input accent-primary"
                         />
                       )}
                       <AuditActionBadge action={log.action} />
                     </div>
-                    <time dateTime={log.created_at} className="shrink-0 text-xs text-muted-foreground">
+                    <time
+                      dateTime={log.created_at}
+                      className="shrink-0 text-xs text-muted-foreground"
+                    >
                       {formatAuditDate(log.created_at)}
                     </time>
                   </div>
-                  <p className="mt-3 text-sm font-medium capitalize">{log.table_name}</p>
+                  <p className="mt-3 text-sm font-medium capitalize">
+                    {log.table_name}
+                  </p>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
-                    {log.actor_email ?? 'System'} ·{' '}
-                    <span className="font-mono">{shortAuditId(log.record_id)}</span>
+                    {log.actor_email ?? "System"} ·{" "}
+                    <span className="font-mono">
+                      {shortAuditId(log.record_id)}
+                    </span>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {changeCount} field{changeCount === 1 ? '' : 's'} changed
+                    {changeCount} field{changeCount === 1 ? "" : "s"} changed
                   </p>
-                  <Link prefetch={true} href={detailHref(log.id)} className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
+                  <Link
+                    prefetch={true}
+                    href={detailHref(log.id)}
+                    className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
+                  >
                     View changes
                   </Link>
                 </li>
@@ -260,13 +297,19 @@ export function AuditLogsTable({
         onOpenChange={(open) => {
           if (!open && !loading) setClearMode(null);
         }}
-        title={clearMode === 'all' ? 'Clear all audit logs?' : 'Delete selected records?'}
+        title={
+          clearMode === "all"
+            ? "Clear all audit logs?"
+            : "Delete selected records?"
+        }
         description={
-          clearMode === 'all'
-            ? 'This permanently deletes every audit record, including records outside the current filters. This action is not recorded.'
+          clearMode === "all"
+            ? "This permanently deletes every audit record, including records outside the current filters. This action is not recorded."
             : `This permanently deletes ${selectedIds.length} selected records. This action is not recorded.`
         }
-        confirmLabel={clearMode === 'all' ? 'Clear all logs' : 'Delete selected'}
+        confirmLabel={
+          clearMode === "all" ? "Clear all logs" : "Delete selected"
+        }
         onConfirm={clearLogs}
         loading={loading}
         error={error}
