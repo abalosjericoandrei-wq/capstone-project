@@ -1,3 +1,4 @@
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { NewRoleContent } from '@/components/rbac/NewRoleContent';
@@ -15,12 +16,7 @@ export default function NewRolePage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to roles
         </Link>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-          New role
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Create a reusable access level. The slug is permanent after creation.
-        </p>
+        <AdminPageHeader eyebrow="Administration" title="New role" subtitle="Create a reusable access level. The slug is permanent after creation." />
       </div>
 
       <NewRoleContent />

@@ -261,6 +261,7 @@ export function StorefrontShell({
         <ShopFiltersProvider
           value={{
             open: shopFiltersOpen,
+            close: () => setShopFiltersOpen(false),
             popoverRoot: shopFiltersPopoverRoot,
           }}
         >

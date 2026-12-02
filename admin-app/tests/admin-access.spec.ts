@@ -23,7 +23,7 @@ const adminRoutes = [
   { path: "/admin/notifications", heading: "Notifications" },
   { path: "/admin/crm", heading: "Customer CRM" },
   { path: "/admin/crm/follow-ups", heading: "Follow-ups" },
-  { path: "/admin/customer-releases", heading: "Customer Releases" },
+  { path: "/admin/customer-releases", heading: "Customer releases" },
   { path: "/admin/users", heading: "Users" },
   { path: "/admin/roles", heading: "Roles" },
   { path: "/admin/roles/new", heading: "New role" },
@@ -211,4 +211,29 @@ test("admin realtime routes can remount during sidebar navigation", async ({ pag
     await expect(page.getByRole("main").getByRole("heading", { name: "Could not load this admin page" })).toHaveCount(0);
   }
   expect(realtimeErrors).toEqual([]);
+});
+
+test("customer releases reuses the gallery on repeat sidebar navigation", async ({ page }) => {
+  test.skip(!admin, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
+  if (!admin) return;
+  await logIn(page, admin);
+  const main = page.getByRole("main");
+  const releaseLink = page.getByRole("link", { name: "Customer releases", exact: true }).filter({ visible: true }).first();
+  await releaseLink.click();
+  await expect(main.getByRole("heading", { name: "Upload a release photo" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Products & stock", exact: true }).filter({ visible: true }).first().click();
+  await expect(main.getByRole("heading", { name: "Products & stock", exact: true })).toBeVisible();
+
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const statuses = document.querySelectorAll('[role="status"]');
+      if (Array.from(statuses).some((status) => status.textContent === "Loading customer releases")) {
+        document.documentElement.dataset.releaseSkeletonSeen = "true";
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await releaseLink.click();
+  await expect(main.getByRole("heading", { name: "Upload a release photo" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-release-skeleton-seen", "true");
 });

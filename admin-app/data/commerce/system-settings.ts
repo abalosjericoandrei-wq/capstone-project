@@ -43,16 +43,6 @@ export type AdminSystemSettings = {
   checkoutSettings: {
     phoneVerificationRequired: boolean;
   };
-  branchServiceHours: {
-    branches: { id: string; name: string }[];
-    hours: {
-      branchId: string;
-      dayOfWeek: number;
-      isOpen: boolean;
-      opensAt: string | null;
-      closesAt: string | null;
-    }[];
-  };
   legalPolicies: LegalPolicy[];
   paymentRecipients: AdminPaymentRecipient[];
 };
@@ -75,8 +65,6 @@ export async function getAdminSystemSettings(): Promise<{
       businessResult,
       heroImage,
       recipientResult,
-      branchesResult,
-      serviceHoursResult,
       legalPolicies,
     ] = await Promise.all([
       supabase
@@ -91,17 +79,10 @@ export async function getAdminSystemSettings(): Promise<{
         .order('provider')
         .order('created_at')
         .limit(100),
-      supabase.from('branches').select('id, name').order('name').limit(100),
-      supabase
-        .from('branch_service_hours')
-        .select('branch_id, day_of_week, is_open, opens_at, closes_at')
-        .limit(700),
       getCurrentLegalPolicies(supabase),
     ]);
     if (businessResult.error) throw businessResult.error;
     if (recipientResult.error) throw recipientResult.error;
-    if (branchesResult.error) throw branchesResult.error;
-    if (serviceHoursResult.error) throw serviceHoursResult.error;
     if (!businessResult.data) throw new Error('Business settings are not initialized.');
     const branding = supabase.storage.from('njet-storefront-branding');
 
@@ -127,16 +108,6 @@ export async function getAdminSystemSettings(): Promise<{
         checkoutSettings: {
           phoneVerificationRequired:
             businessResult.data.phone_verification_required,
-        },
-        branchServiceHours: {
-          branches: branchesResult.data,
-          hours: serviceHoursResult.data.map((hour) => ({
-            branchId: hour.branch_id,
-            dayOfWeek: hour.day_of_week,
-            isOpen: hour.is_open,
-            opensAt: hour.opens_at,
-            closesAt: hour.closes_at,
-          })),
         },
         legalPolicies,
         paymentRecipients: recipientResult.data.map((recipient) => {

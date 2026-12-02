@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
@@ -21,14 +22,15 @@ export function AdminReceiptView() {
     retry: false,
   });
   if (!allowed) return null;
+  const header = <AdminPageHeader eyebrow="Sales & Inventory" title="Sales Receipt" subtitle="Review and print the receipt for this order." />;
   if (query.data) {
     const href = '/admin/orders?view=history&status=completed&q=' + encodeURIComponent(query.data.receipt.orderNumber);
-    return <PrintableSalesReceipt {...query.data} backLink={<SmartLink className="text-sm font-medium underline" href={href} prefetch={true}>Back to Order</SmartLink>} />;
+    return <PrintableSalesReceipt {...query.data} screenHeader={header} backLink={<SmartLink className="text-sm font-medium underline" href={href} prefetch={true}>Back to Order</SmartLink>} />;
   }
   return (
     <div className="space-y-4">
       <SmartLink href="/admin/orders" prefetch={true} className="text-sm font-medium underline">Back to orders</SmartLink>
-      <h1 className="text-3xl font-semibold tracking-tight">Sales Receipt</h1>
+      {header}
       {query.isPending && <p role="status">Loading receipt…</p>}
       {query.isSuccess && <p>This receipt is unavailable.</p>}
       {query.isError && <div role="alert" className="space-y-2">

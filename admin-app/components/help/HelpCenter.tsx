@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import Link from 'next/link';
 import { ChevronDown, MessageCircle, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -21,6 +22,7 @@ const customerQuickLinks = [
 ];
 
 type HelpCenterProps = {
+  adminEyebrow?: string;
   title?: string;
   description?: string;
   searchPlaceholder?: string;
@@ -30,6 +32,7 @@ type HelpCenterProps = {
 };
 
 export function HelpCenter({
+  adminEyebrow,
   title = 'Help Center',
   description = 'Find step-by-step guides for shopping, paying for an order, and booking service.',
   searchPlaceholder = 'Try payment proof or Home Credit',
@@ -55,10 +58,14 @@ export function HelpCenter({
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 pb-6 sm:space-y-8">
       <header className="rounded-2xl border bg-card p-5 sm:p-8">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-          {description}
-        </p>
+        {adminEyebrow ? (
+          <AdminPageHeader eyebrow={adminEyebrow} title={title} subtitle={description} />
+        ) : (
+          <>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">{description}</p>
+          </>
+        )}
         {quickLinks.length > 0 && (
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             {quickLinks.map(({ href, label }, index) => (

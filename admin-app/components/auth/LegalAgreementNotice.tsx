@@ -3,11 +3,31 @@ import { cn } from "@/lib/utils";
 
 export function LegalAgreementNotice({ className }: { className?: string }) {
   return (
-    <p className={cn("text-center text-xs leading-relaxed text-muted-foreground", className)}>
+    <p
+      className={cn(
+        " text-xs leading-relaxed text-muted-foreground",
+        className,
+      )}
+    >
       By continuing, you agree to our{" "}
-      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Terms &amp; Conditions</Link>
+      <Link
+        href="/terms"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-2"
+      >
+        Terms &amp; Conditions
+      </Link>
       {" and "}
-      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Privacy Policy</Link>.
+      <Link
+        href="/privacy"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline underline-offset-2"
+      >
+        Privacy Policy
+      </Link>
+      .
     </p>
   );
 }

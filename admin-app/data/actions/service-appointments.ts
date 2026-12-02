@@ -190,6 +190,22 @@ export async function createStaffServiceAppointmentAction(
   const branch = branches.find((entry) => entry.id === appointment.branchId);
   if (!branch) return { success: false, error: 'Choose a branch you can access.' };
 
+  const scheduledAt = new Date(appointment.scheduledAt);
+  const manilaDate = scheduledAt.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const { data: slots, error: slotsError } = await supabase.rpc('customer_service_appointment_slots', {
+    p_branch_id: branch.id,
+    p_date: manilaDate,
+  });
+  if (slotsError) {
+    console.error('Could not verify service time before creating an appointment.', slotsError);
+    return { success: false, error: 'The selected service time could not be verified. Please try again.' };
+  }
+  if (!slots?.some(({ slot_time }) =>
+    slot_time && Date.parse(`${manilaDate}T${slot_time}:00+08:00`) === scheduledAt.getTime()
+  )) {
+    return { success: false, error: 'This time is no longer available. Choose an available service time.' };
+  }
+
   const { data, error } = await supabase
     .from('service_appointments')
     .insert({

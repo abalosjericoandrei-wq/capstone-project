@@ -100,9 +100,6 @@ export function PermissionChecklist({
                     <span className="block text-sm font-medium">
                       {permission.name}
                     </span>
-                    <span className="block font-mono text-xs text-muted-foreground">
-                      {permission.key}
-                    </span>
                     {permission.description && (
                       <span className="mt-1 block text-xs text-muted-foreground">
                         {permission.description}

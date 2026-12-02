@@ -5,9 +5,10 @@ import { PrintReceiptButton } from '@/components/commerce/PrintReceiptButton';
 import { formatPhp } from '@/lib/commerce';
 import type { SalesReceiptData } from '@/data/commerce/sales-receipt-data';
 
-export function PrintableSalesReceipt({ receipt, logoUrl, backHref, backLink }: {
-  receipt: SalesReceiptData; logoUrl: string | null; backHref?: string; backLink?: ReactNode;
+export function PrintableSalesReceipt({ receipt, logoUrl, backHref, backLink, screenHeader }: {
+  receipt: SalesReceiptData; logoUrl: string | null; backHref?: string; backLink?: ReactNode; screenHeader?: ReactNode;
 }) {
+  const ReceiptHeading = screenHeader ? "h2" : "h1";
   const { business, homeCredit } = receipt;
   const metadata = [
     ['Receipt number', receipt.receiptNumber],
@@ -45,6 +46,7 @@ export function PrintableSalesReceipt({ receipt, logoUrl, backHref, backLink }: 
           .sales-receipt tr, .receipt-signatures { break-inside: avoid; }
         }
       `}</style>
+      {screenHeader && <div className="mx-auto mb-4 max-w-3xl print:hidden">{screenHeader}</div>}
       <div className="mx-auto mb-4 flex max-w-3xl items-center justify-between gap-3 print:hidden">
         {backLink ?? (backHref && <Link className="text-sm font-medium text-foreground underline" href={backHref}>Back to Order</Link>)}
         <PrintReceiptButton />
@@ -61,7 +63,7 @@ export function PrintableSalesReceipt({ receipt, logoUrl, backHref, backLink }: 
               <p className="text-sm">{[business.phone, business.email].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          <h1 className="text-xl font-bold">Sales Receipt</h1>
+          <ReceiptHeading className="text-xl font-bold">Sales Receipt</ReceiptHeading>
         </header>
 
         <div className="grid gap-4 text-sm sm:grid-cols-2">

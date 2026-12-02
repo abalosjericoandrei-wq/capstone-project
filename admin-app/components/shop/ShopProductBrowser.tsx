@@ -26,8 +26,26 @@ function updateCatalogUrl(changes: Partial<Record<CatalogParam, string | null>>,
   else window.history.pushState(null, '', url);
 }
 
+function CategoryPills({ label, options, selected, onSelect }: {
+  label: string;
+  options: [string | null, string][];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap p-1">
+      {options.map(([id, name]) => (
+        <Button key={id ?? 'all'} type="button" size="sm" variant={selected === id ? 'default' : 'outline'}
+          aria-pressed={selected === id} className="min-h-10 shrink-0 rounded-full" onClick={() => onSelect(id)}>
+          {name}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function ShopProductBrowser({ branches, initialData }: { branches: { id: string; name: string }[]; initialData?: ShopCatalogPage }) {
-  const { open: filtersOpen, popoverRoot: filterPopoverRoot } = useShopFilters();
+  const { open: filtersOpen, popoverRoot: filterPopoverRoot, close: closeFilters } = useShopFilters();
   const params = useSearchParams();
   const committedSearch = params.get('q')?.trim().slice(0, 120) ?? '';
   const [draft, setDraft] = useState({ urlSearch: committedSearch, value: committedSearch });
@@ -53,8 +71,8 @@ export function ShopProductBrowser({ branches, initialData }: { branches: { id: 
   });
   const defaultFilters = !filters.search && !filters.category && !filters.subcategory && !filters.branch && !filters.inStock && filters.sort === "featured" && filters.page === 1;
   const query = useShopCatalogPage(filters, defaultFilters ? initialData : undefined);
-  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
-  const facets = query.data?.facets ?? [];
+  const resultsHeadingRef = useRef<HTMLDivElement>(null);
+  const facets = query.data?.facets ?? initialData?.facets ?? [];
   const categories = [...new Map(facets.map((facet) => [facet.category_id, facet.category_name])).entries()];
   const subcategories = [...new Map(facets
     .filter((facet) => !filters.category || facet.category_id === filters.category)
@@ -65,10 +83,20 @@ export function ShopProductBrowser({ branches, initialData }: { branches: { id: 
   const total = query.data?.total ?? 0;
   const pageCount = Math.ceil(total / shopPageSize);
 
+  function applyFilter(changes: Partial<Record<CatalogParam, string | null>>) {
+    updateCatalogUrl(changes);
+    closeFilters();
+    const heading = resultsHeadingRef.current;
+    heading?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+    heading?.focus({ preventScroll: true });
+  }
+
   function clearFilters() {
     setDraft({ urlSearch: committedSearch, value: '' });
-    updateCatalogUrl({ q: null, category: null, subcategory: null, branch: null, inStock: null, sort: null });
-    resultsHeadingRef.current?.focus();
+    applyFilter({ q: null, category: null, subcategory: null, branch: null, inStock: null, sort: null });
   }
 
   function goToPage(page: number) {
@@ -79,20 +107,15 @@ export function ShopProductBrowser({ branches, initialData }: { branches: { id: 
   const filterPanelProps = {
     branch: filters.branch ?? 'all',
     branches,
-    onBranchChange: (value: string) => updateCatalogUrl({ branch: value === 'all' ? null : value }),
+    onBranchChange: (value: string) => applyFilter({ branch: value === 'all' ? null : value }),
     inStockOnly: filters.inStock,
-    onInStockChange: (value: boolean) => updateCatalogUrl({ inStock: value ? '1' : null }),
+    onInStockChange: (value: boolean) => applyFilter({ inStock: value ? '1' : null }),
     sort: filters.sort,
-    onSortChange: (value: ShopSort) => updateCatalogUrl({ sort: value === 'featured' ? null : value }),
+    onSortChange: (value: ShopSort) => applyFilter({ sort: value === 'featured' ? null : value }),
     search: draft.value,
     onSearchChange: (value: string) => setDraft({ urlSearch: committedSearch, value: value.slice(0, 120) }),
-    category: filters.category ?? 'all',
-    onCategoryChange: (value: string) => updateCatalogUrl({ category: value === 'all' ? null : value, subcategory: null }),
-    subcategory: filters.subcategory ?? 'all',
-    onSubcategoryChange: (value: string) => updateCatalogUrl({ subcategory: value === 'all' ? null : value }),
-    categories,
-    subcategories,
   };
+  const selectedCategory = categories.find(([id]) => id === filters.category);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
@@ -104,15 +127,31 @@ export function ShopProductBrowser({ branches, initialData }: { branches: { id: 
         />
       </div>
 
-      <section aria-label="Products">
-        <div className="mb-4 flex items-end justify-between gap-3">
+      <section aria-label="Products" className="min-w-0">
+        <div ref={resultsHeadingRef} tabIndex={-1} aria-labelledby="catalog-products-heading" className="mb-4 flex scroll-mt-24 items-end justify-between gap-3 focus:outline-none">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">Explore</p>
-            <h2 ref={resultsHeadingRef} tabIndex={-1} className="mt-1 text-2xl font-semibold tracking-tight">Products</h2>
+            <h2 id="catalog-products-heading" className="mt-1 text-2xl font-semibold tracking-tight">Products</h2>
           </div>
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {loading ? 'Loading products...' : query.data && `${total} ${total === 1 ? 'item' : 'items'}`}
           </p>
+        </div>
+        <div className="mb-4 space-y-2">
+          <CategoryPills
+            label="Categories"
+            options={[[null, 'All'], ...categories]}
+            selected={filters.category}
+            onSelect={(category) => applyFilter({ category, subcategory: null })}
+          />
+          {selectedCategory && subcategories.length > 0 && (
+            <CategoryPills
+              label={selectedCategory[1] + ' subcategories'}
+              options={[[null, 'All ' + selectedCategory[1]], ...subcategories]}
+              selected={filters.subcategory}
+              onSelect={(subcategory) => applyFilter({ subcategory })}
+            />
+          )}
         </div>
         {query.isError && (
           <div role="alert" className="mb-4 space-y-2 rounded-xl border border-destructive/30 p-4">

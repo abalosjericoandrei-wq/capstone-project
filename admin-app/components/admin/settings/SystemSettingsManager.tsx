@@ -3,16 +3,14 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Select } from '@/components/ui/Select';
 import { BusinessInfoEditor } from '@/components/admin/settings/BusinessInfoEditor';
-import { BranchServiceHoursSettings } from '@/components/admin/settings/BranchServiceHoursSettings';
 import { PaymentRecipientEditor } from '@/components/admin/settings/PaymentRecipientEditor';
 import { LegalPoliciesSettings } from '@/components/admin/settings/LegalPoliciesSettings';
 import { CheckoutPhoneVerificationSettings } from '@/components/admin/settings/CheckoutPhoneVerificationSettings';
 import type { AdminSystemSettings } from '@/data/commerce/system-settings';
 
-type SettingsTab = 'business' | 'service-hours' | 'checkout' | 'payments' | 'policies';
+type SettingsTab = 'business' | 'checkout' | 'payments' | 'policies';
 const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
   { id: 'business', label: 'Business' },
-  { id: 'service-hours', label: 'Service hours' },
   { id: 'checkout', label: 'Checkout' },
   { id: 'payments', label: 'Payment Accounts' },
   { id: 'policies', label: 'Policies' },
@@ -95,19 +93,6 @@ export function SystemSettingsManager({
         hidden={activeTab !== 'business'}
       >
         <BusinessInfoEditor businessInfo={settings.businessInfo} />
-      </section>
-
-      <section
-        id="settings-service-hours-panel"
-        role="tabpanel"
-        aria-labelledby="settings-service-hours-tab"
-        tabIndex={0}
-        hidden={activeTab !== 'service-hours'}
-      >
-        <BranchServiceHoursSettings
-          branches={settings.branchServiceHours.branches}
-          hours={settings.branchServiceHours.hours}
-        />
       </section>
 
       <section

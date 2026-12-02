@@ -68,6 +68,7 @@ export function DatePicker({
       ? monthNavigation.month
       : monthStart(selectedDate ?? new Date());
   const [open, setOpen] = useState(false);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const calendarRef = useRef<HTMLElement>(null);
@@ -127,6 +128,7 @@ export function DatePicker({
 
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -197,10 +199,11 @@ export function DatePicker({
         }`}
         disabled={disabled}
         id={buttonId}
-        onClick={() => {
+        onClick={(event) => {
           if (open) {
             setOpen(false);
           } else {
+            setPortalTarget(event.currentTarget.closest("dialog") ?? document.body);
             updatePopupPosition();
             setOpen(true);
           }
@@ -230,7 +233,7 @@ export function DatePicker({
       )}
 
       {open &&
-        typeof document !== "undefined" &&
+        portalTarget &&
         createPortal(
           <DatePickerCalendar
             calendarId={calendarId}
@@ -249,7 +252,7 @@ export function DatePicker({
               triggerRef.current?.focus();
             }}
           />,
-          document.body,
+          portalTarget,
         )}
     </div>
   );

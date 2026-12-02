@@ -1,4 +1,5 @@
 'use client';
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { LiveUpdatesStatus } from '@/components/realtime/LiveUpdatesStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
@@ -138,13 +139,7 @@ export function StaffChatInbox({ userId }: { userId: string }) {
     <div ref={viewportRef} className="mx-auto max-w-7xl max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:bottom-[var(--chat-viewport-bottom,0px)] max-lg:max-h-[calc(100dvh-4rem)] max-lg:z-30 max-lg:flex max-lg:flex-col max-lg:overflow-hidden max-lg:bg-background max-lg:p-4">
       <header className={`${mobileConversationOpen ? 'max-lg:hidden' : ''} mb-6 flex shrink-0 flex-col gap-3 border-b pb-5 sm:mb-8 sm:flex-row sm:items-end sm:justify-between`}>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-            Customer support
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Chats</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Every permitted staff member can read the full conversation history.
-          </p>
+          <AdminPageHeader eyebrow="Customers & Support" title="Customer chats" subtitle="Every permitted staff member can read the full conversation history." />
         </div>
         <LiveUpdatesStatus connected={realtime === 'connected'} />
       </header>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useCallback, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -183,27 +184,19 @@ export function StaffLandingPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <header className="flex flex-col gap-5 border-b border-border/80 pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-              {roleName} workspace
-            </span>
-            <DashboardRealtimeRefresh
-              profile={profile}
-              tables={realtimeTables}
-            />
-          </div>
-          <p className="text-sm font-medium text-muted-foreground">
+          <AdminPageHeader
+            eyebrow="Overview"
+            title={`Welcome back, ${profile.full_name?.split(" ")[0] || "there"}.`}
+            subtitle={
+              isSales
+                ? "Keep customer orders moving and stay ahead of the day."
+                : isTechnician
+                  ? "Your service queue, inventory, and schedule at a glance."
+                  : "A clear view of today across sales, service, and operations."
+            }
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
             {today} · Daily overview
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Welcome back, {profile.full_name?.split(" ")[0] || "there"}.
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            {isSales
-              ? "Keep customer orders moving and stay ahead of the day."
-              : isTechnician
-                ? "Your service queue, inventory, and schedule at a glance."
-                : "A clear view of today across sales, service, and operations."}
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 self-start sm:w-auto sm:flex-row sm:items-end sm:self-auto">

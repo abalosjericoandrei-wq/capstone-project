@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { CheckCheck } from 'lucide-react';
 import { useState } from 'react';
 import { NotificationList } from '@/components/admin/notifications/NotificationList';
@@ -76,15 +77,7 @@ export function AdminNotificationsPage({ userId }: { userId: string }) {
     <section className="mx-auto w-full max-w-4xl space-y-6">
       <header className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            Admin portal
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Notifications
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Orders, service assignments, and branch inventory alerts.
-          </p>
+          <AdminPageHeader eyebrow="Overview" title="Notifications" subtitle="Orders, service assignments, and branch inventory alerts." />
         </div>
         {(query.data?.unreadCount ?? 0) > 0 && (
           <button

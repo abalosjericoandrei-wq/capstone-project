@@ -12,19 +12,20 @@ export const serviceAppointmentClosuresQueryKey = [
 
 export function useServiceAppointmentClosuresQuery(
   userId: string,
-  branchId: string
+  branchId: string,
+  month: string,
 ) {
   return useQuery({
-    queryKey: [...serviceAppointmentClosuresQueryKey, userId, branchId],
+    queryKey: [...serviceAppointmentClosuresQueryKey, userId, branchId, month],
     queryFn: async () => {
-      const result = await getServiceAppointmentClosuresAction({ branchId });
+      const result = await getServiceAppointmentClosuresAction({ branchId, month });
       if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
       return result.data;
     },
     enabled: Boolean(userId && branchId),
     retry: false,
     staleTime: 15_000,
-    gcTime: Infinity,
+    gcTime: 30 * 60_000,
   });
 }
 

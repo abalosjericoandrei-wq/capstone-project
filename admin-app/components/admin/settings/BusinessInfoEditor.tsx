@@ -174,7 +174,7 @@ export function BusinessInfoEditor({
           defaultValue={businessInfo.businessHours}
           maxLength={200}
           disabled={busy}
-          helperText="Display-only storefront text. Configure appointment hours in the Service hours tab."
+          helperText="Display-only storefront text. Configure appointment hours under Appointments → Branch Schedule."
         />
         <div className="space-y-3">
           {businessInfo.logoUrl && (

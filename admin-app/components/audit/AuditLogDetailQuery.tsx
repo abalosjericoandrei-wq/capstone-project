@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { AdminDataFallback } from '@/components/admin/AdminDataFallback';
@@ -70,15 +71,12 @@ export function AuditLogDetailQuery({
           Could not refresh this audit entry. The cached record is still shown.
         </p>
       )}
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Audit entry</h1>
-          <AuditActionBadge action={log.action} />
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          <time dateTime={log.created_at}>{formatAuditDate(log.created_at)}</time>
-        </p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Administration"
+        title="Audit entry"
+        subtitle={<time dateTime={log.created_at}>{formatAuditDate(log.created_at)}</time>}
+        titleAside={<AuditActionBadge action={log.action} />}
+      />
 
       <dl className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
         <div>

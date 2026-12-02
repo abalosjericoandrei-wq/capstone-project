@@ -21,6 +21,10 @@ import {
   LayoutDashboard,
   MessageSquareText,
   CircleHelp,
+  Camera,
+  BadgeDollarSign,
+  IdCard,
+  Contact,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
@@ -70,12 +74,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
         icon: ClipboardList,
         permission: PERMISSIONS.ordersRead,
       },
-      {
-        name: "Customer releases",
-        href: "/admin/customer-releases",
-        icon: Package,
-        permission: PERMISSIONS.ordersRead,
-      },
+
       {
         name: "Products & stock",
         href: "/admin/products",
@@ -85,7 +84,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
       {
         name: "Inventory valuation",
         href: "/admin/inventory",
-        icon: Package,
+        icon: BadgeDollarSign,
         permission: PERMISSIONS.productsManage,
       },
       {
@@ -122,8 +121,14 @@ const ADMIN_NAVIGATION: NavGroup[] = [
       {
         name: "CRM",
         href: "/admin/crm",
-        icon: Users,
+        icon: Contact,
         permission: PERMISSIONS.crmRead,
+      },
+      {
+        name: "Customer releases",
+        href: "/admin/customer-releases",
+        icon: Camera,
+        permission: PERMISSIONS.ordersRead,
       },
       {
         name: "Customer chats",
@@ -156,7 +161,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
       {
         name: "Users",
         href: "/admin/users",
-        icon: Users,
+        icon: IdCard,
         permission: PERMISSIONS.usersRead,
       },
       {

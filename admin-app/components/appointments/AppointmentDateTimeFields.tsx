@@ -9,6 +9,10 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, index) => {
   return `${hour}:${minute}`;
 });
 
+const timeLabelFormatter = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true,
+});
+
 function todayInManila() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila',
@@ -74,7 +78,9 @@ export function AppointmentDateTimeFields({
       >
         <option value="">Select a time</option>
         {timeOptions.map((option) => (
-          <option key={option} value={option}>{option}</option>
+          <option key={option} value={option}>
+            {timeLabelFormatter.format(new Date(`2000-01-01T${option}:00+08:00`))}
+          </option>
         ))}
       </Select>
     </>

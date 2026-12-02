@@ -1,5 +1,5 @@
 const PRODUCT_CARDS = ['first', 'second', 'third'] as const;
-const FILTERS = ['search', 'category', 'subcategory'] as const;
+const FILTERS = ['search', 'branch', 'stock', 'sort'] as const;
 
 export function ShopCatalogSkeleton({ showHero = true, showFilters = true }: { showHero?: boolean; showFilters?: boolean }) {
   return (

@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/Button';
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useRouter } from "next/navigation";
-import { CalendarDays, CircleHelp, Package, LogOut, User, Settings, Shield } from "lucide-react";
+import { CalendarDays, CircleHelp, Package, LogOut, User, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
-import { hasPermission, PERMISSIONS } from "@/lib/permissions";
+import { hasPermission, isStaff, PERMISSIONS } from "@/lib/permissions";
 import type { UserProfile } from "@/types/database";
 
 interface UserNavProps {
@@ -53,11 +53,8 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
     return null;
   }
 
-  const canUseAdmin = hasPermission(displayUser, PERMISSIONS.adminAccess);
-  const canUseStorefront = hasPermission(
-    displayUser,
-    PERMISSIONS.storefrontAccess,
-  );
+  const canUseAdmin = isStaff(displayUser);
+  const canUseStorefront = displayUser.scope === 'customer' && hasPermission(displayUser, PERMISSIONS.storefrontAccess);
 
   return (
     <DropdownMenu>
@@ -124,13 +121,15 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
                 </SmartLink>
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem asChild>
-              <SmartLink href="/settings" className="flex items-center gap-2">
-                <Settings className="h-4 w-4" aria-hidden="true" />
-                Settings
-              </SmartLink>
-            </DropdownMenuItem>
           </>
+        )}
+        {canUseAdmin && showHelp && (
+          <DropdownMenuItem asChild>
+            <SmartLink href="/admin/help" className="flex items-center gap-2">
+              <CircleHelp className="size-4" aria-hidden="true" />
+              Help
+            </SmartLink>
+          </DropdownMenuItem>
         )}
         {(canUseAdmin || canUseStorefront) && (
           <DropdownMenuItem asChild>
@@ -139,7 +138,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
               className="flex items-center gap-2"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              Profile
+              {canUseAdmin ? 'Profile' : 'My Account'}
             </SmartLink>
           </DropdownMenuItem>
         )}

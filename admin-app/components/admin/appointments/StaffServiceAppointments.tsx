@@ -1,11 +1,8 @@
 "use client";
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useCallback, useEffect, useState } from "react";
-import { Search } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { DatePicker } from "@/components/ui/DatePicker";
-import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import {
   ServiceAppointmentsQueryError,
   useInvalidateServiceAppointmentsQuery,
@@ -14,6 +11,7 @@ import {
 } from "@/data/appointments/client";
 import { LiveUpdatesStatus } from "@/components/realtime/LiveUpdatesStatus";
 import { useRealtimeChanges } from "@/components/realtime/useRealtimeChanges";
+import { StaffAppointmentFilters } from './StaffAppointmentFilters';
 import { StaffAppointmentQueueFilters } from "./StaffAppointmentQueueFilters";
 import { StaffServiceAppointmentCard } from "@/components/admin/appointments/StaffServiceAppointmentCard";
 import { StaffServiceAppointmentsSkeleton } from "@/components/admin/appointments/StaffServiceAppointmentsSkeleton";
@@ -23,7 +21,6 @@ import {
   type StaffAppointmentsTab,
 } from "@/components/admin/appointments/StaffServiceAppointmentTabList";
 import {
-  SERVICE_APPOINTMENT_STATUSES,
   type ServiceAppointmentFilters,
   type StaffAppointmentView,
 } from "@/lib/validations/service-appointments";
@@ -83,9 +80,9 @@ export function StaffServiceAppointments({
     selectedTab === "appointments" &&
     !appointmentsQuery.data &&
     appointmentsQuery.isPending;
-  function updateFilter(field: Exclude<keyof ServiceAppointmentFilters, "view">, value: string) {
+  function updateFilter(field: 'status' | 'branchId' | 'date', value: string) {
     setOpenAppointmentId(null);
-    setFilters((current) => ({ ...current, [field]: value }));
+    setFilters((current) => ({ ...current, [field]: value, view: field === "date" && value ? "history" : current.view }));
   }
   useEffect(() => {
     const search = searchValue.trim();
@@ -100,15 +97,7 @@ export function StaffServiceAppointments({
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-            Workshop operations
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-            Service appointments
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Review customer requests, confirm schedules, and track service work.
-          </p>
+          <AdminPageHeader eyebrow="Workshop" title="Service appointments" subtitle="Review customer requests, confirm schedules, and track service work." />
         </div>
         <LiveUpdatesStatus connected={realtimeState === "connected"} />
       </header>
@@ -138,64 +127,17 @@ export function StaffServiceAppointments({
               setFilters((current) => ({ ...current, view, status: "", date: "" }));
             }}
           />
-          <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
-            <Input
-              label="Search appointments"
-              helperText="Search by appointment number, customer, contact, bike, or branch."
-              type="search"
-              placeholder="Appointment, customer, phone, or bike"
-              value={searchValue}
-              maxLength={100}
-              leadingIcon={<Search className="h-4 w-4" />}
-              onChange={(event) => setSearchValue(event.currentTarget.value)}
-            />
-            {filters.view !== "upcoming" && (
-              <Select
-                label="Status"
-                helperText="Show appointments in a specific status."
-                value={filters.status}
-                onValueChange={(value) => {
-                  const status =
-                    SERVICE_APPOINTMENT_STATUSES.find(
-                      (item) => item === value,
-                    ) ?? "";
-                  updateFilter("status", status);
-                }}
-              >
-                <option value="">All statuses</option>
-                {SERVICE_APPOINTMENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <Select
-              label="Branch"
-              helperText="Limit results to a branch you can access."
-              value={filters.branchId}
-              onValueChange={(value) =>
-                updateFilter("branchId", value)
-              }
-            >
-              <option value="">All accessible branches</option>
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </Select>
-            <DatePicker
-              label="Scheduled date"
-              name="scheduledDateFilter"
-              helperText="Filter by scheduled date in Philippine time."
-              value={filters.date}
-              onChange={(date) => {
-                setOpenAppointmentId(null);
-                setFilters((current) => ({ ...current, date, view: date ? "history" : current.view }));
-              }}
-            />
-          </div>
+          <StaffAppointmentFilters
+            filters={filters}
+            branches={branches}
+            search={searchValue}
+            onSearchChange={setSearchValue}
+            onChange={updateFilter}
+            onClear={() => {
+              setOpenAppointmentId(null);
+              setFilters((current) => ({ ...current, status: '', branchId: '', date: '' }));
+            }}
+          />
 
           {optionsQuery.isError && (
             <div className="space-y-2" role="alert">

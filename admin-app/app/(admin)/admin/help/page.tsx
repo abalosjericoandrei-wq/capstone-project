@@ -20,6 +20,7 @@ export default async function StaffGuidePage() {
 
   return (
     <HelpCenter
+      adminEyebrow="Resources"
       title="Staff Guide"
       description="Step-by-step guides for sales staff, technicians, and admins. Available actions depend on your role and branch access."
       searchPlaceholder="Try payment proof or technician tasks"

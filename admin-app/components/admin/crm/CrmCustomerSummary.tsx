@@ -1,5 +1,6 @@
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import Link from 'next/link';
-import { Building2, Mail, MapPin, Phone } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import type { CrmCustomer } from '@/types/crm';
 
 export function CrmCustomerSummary({ customer }: { customer: CrmCustomer }) {
@@ -7,13 +8,12 @@ export function CrmCustomerSummary({ customer }: { customer: CrmCustomer }) {
     <section aria-labelledby="customer-name" className="space-y-5 rounded-xl border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Customer support</p>
-          <h1 id="customer-name" className="mt-2 break-words text-3xl font-semibold tracking-tight">{customer.full_name}</h1>
-          {customer.recent_branch_name && (
-            <p className="mt-1 flex items-center gap-2 break-words text-sm text-muted-foreground">
-              <Building2 className="size-4 shrink-0" aria-hidden="true" /> Latest branch: {customer.recent_branch_name}
-            </p>
-          )}
+          <AdminPageHeader
+            eyebrow="Customers & Support"
+            title={customer.full_name}
+            titleId="customer-name"
+            subtitle={customer.recent_branch_name ? `Latest branch: ${customer.recent_branch_name}` : 'Review customer contact details and follow-ups.'}
+          />
         </div>
         {customer.open_follow_ups > 0 && (
           <Link href="#customer-follow-ups" className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-3 text-sm font-semibold text-primary underline-offset-4 hover:underline">
