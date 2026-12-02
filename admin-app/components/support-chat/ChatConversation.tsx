@@ -28,7 +28,7 @@ function compareMessages(a: SupportChatMessage, b: SupportChatMessage) {
 interface ChatConversationProps {
   threadId: string;
   mode: 'customer' | 'staff';
-  channel?: 'web' | 'messenger';
+  channel?: 'web' | 'messenger' | 'staff_group';
   userId: string | null;
   realtimeKey?: string;
   status?: 'open' | 'resolved';
@@ -70,7 +70,7 @@ export function ChatConversation({
   const [error, setError] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
 
-  const conversationRef = useStaffChatRead(threadId, mode === 'staff' ? messages.at(-1)?.id : undefined);
+  const conversationRef = useStaffChatRead(threadId, mode === 'staff' && channel !== 'staff_group' ? messages.at(-1)?.id : undefined);
 
   const loadLatest = useCallback(async (refreshHistory = false) => {
     const request = ++requestId.current;
@@ -279,6 +279,7 @@ export function ChatConversation({
       ) : (
         <ChatMessageList
           messages={messages}
+          showStaffAvatars={channel === 'staff_group'}
           sentMessageId={sentMessageId}
           mode={mode}
           userId={userId}

@@ -23,6 +23,8 @@ export const orderFiltersSchema = z
       .union([z.enum(ORDER_FILTER_STATUSES), z.literal('')])
       .catch(''),
     branch: z.string().uuid().catch(''),
+    startDate: z.iso.date().optional().catch(undefined),
+    endDate: z.iso.date().optional().catch(undefined),
   })
   .strict()
   .transform((filters) => {

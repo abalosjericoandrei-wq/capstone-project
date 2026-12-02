@@ -16,6 +16,8 @@ export function OrdersContent() {
     q: params.get('q') ?? undefined,
     status: params.get('status') ?? (rawView === 'completed' ? 'completed' : undefined),
     branch: params.get('branch') ?? undefined,
+    startDate: params.get('startDate') ?? undefined,
+    endDate: params.get('endDate') ?? undefined,
   });
   const branchLocked =
     profile.scope === 'staff' && !profile.is_full_access;

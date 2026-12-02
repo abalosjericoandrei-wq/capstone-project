@@ -115,11 +115,7 @@ export function UsersLoadingSkeleton({
             <tr>
               {["User", "Role", "Joined", "Branch", "Change role"].map(
                 (heading) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className="px-4 py-3 font-medium"
-                  >
+                  <th key={heading} scope="col" className="px-4 py-3">
                     {heading}
                   </th>
                 ),

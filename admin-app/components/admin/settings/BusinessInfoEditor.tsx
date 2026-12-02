@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import defaultHero from '@/components/shop/njet-storefront-hero.jpg';
@@ -29,6 +30,7 @@ export function BusinessInfoEditor({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -83,6 +85,7 @@ export function BusinessInfoEditor({
       });
       if (!result.success) throw new Error(result.error);
 
+      markSaved();
       uploadedPaths.length = 0;
       const logoInput = form.elements.namedItem('logo');
       if (logoInput instanceof HTMLInputElement) logoInput.value = '';
@@ -131,7 +134,7 @@ export function BusinessInfoEditor({
           These details appear in the storefront header and contact footer.
         </p>
       </header>
-      <form className="space-y-4" onSubmit={submit}>
+      <form data-admin-edit className="space-y-4" onSubmit={submit}>
         <Input
           name="businessName"
           label="Business name"

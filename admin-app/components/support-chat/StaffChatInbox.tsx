@@ -1,7 +1,7 @@
 'use client';
 import { LiveUpdatesStatus } from '@/components/realtime/LiveUpdatesStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowLeft, MessageCircle, Search } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { subscribeStaffChatInbox } from '@/data/support-chat/staff-inbox-realtime';
@@ -10,6 +10,7 @@ import { isCompleteInbox, staffInboxOptions, type InboxCursor, type InboxStatus 
 import { updateStaffChatPreview } from '@/data/support-chat/staff-inbox-preview';
 import { MessengerBadge } from '@/components/support-chat/MessengerBadge';
 import { ChatConversation } from '@/components/support-chat/ChatConversation';
+import { StaffInboxRow } from '@/components/support-chat/StaffInboxRow';
 import { StaffChatEmptyState } from '@/components/support-chat/StaffChatEmptyState';
 import { useChatViewport } from '@/components/support-chat/useChatViewport';
 import type { SupportChatThread } from '@/types/support-chat';
@@ -25,6 +26,8 @@ export function StaffChatInbox({ userId }: { userId: string }) {
   const client = useQueryClient();
   const allKey = staffInboxOptions(userId, search, 'all').queryKey;
   const scope = useMemo(() => ['staff-chat-inbox', userId], [userId]);
+  const staffGroup = useInfiniteQuery(staffInboxOptions(userId, '', 'staff_group'));
+  const groupThread = staffGroup.data?.pages[0]?.[0];
   const query = useInfiniteQuery({
     ...staffInboxOptions(userId, search, status),
     initialData: () => {
@@ -87,20 +90,28 @@ export function StaffChatInbox({ userId }: { userId: string }) {
     }, 30_000);
     return () => clearInterval(timer);
   }, [client, realtime, scope]);
-  const selectedThread = threads.find((thread) => thread.id === selectedId);
+  const selectedThread = selectedId === groupThread?.id ? groupThread : threads.find((thread) => thread.id === selectedId);
+  const selectThread = (thread: SupportChatThread) => {
+    setSelectedId(thread.id);
+    setShowMobileConversation(true);
+  };
   const mobileConversationOpen = showMobileConversation && Boolean(selectedThread);
   const searchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextSearch = searchInput.trim();
     if (nextSearch === search) return;
-    setSelectedId(null);
-    setShowMobileConversation(false);
+    if (selectedId !== groupThread?.id) {
+      setSelectedId(null);
+      setShowMobileConversation(false);
+    }
     setSearch(nextSearch);
   };
   const changeStatus = (next: InboxStatus) => {
     if (next === status) return;
-    setSelectedId(null);
-    setShowMobileConversation(false);
+    if (selectedId !== groupThread?.id) {
+      setSelectedId(null);
+      setShowMobileConversation(false);
+    }
     setStatus(next);
   };
   const warmStatus = (next: InboxStatus) => {
@@ -176,6 +187,18 @@ export function StaffChatInbox({ userId }: { userId: string }) {
             </div>
           </div>
 
+          <div className="border-b p-2">
+            {groupThread ? (
+              <StaffInboxRow thread={groupThread} active={selectedId === groupThread.id} onSelect={() => selectThread(groupThread)} />
+            ) : staffGroup.isError ? (
+              <Button variant="ghost" onClick={() => void staffGroup.refetch()}>Retry Staff Group Chat</Button>
+            ) : (
+              <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
+                {staffGroup.isPending ? 'Loading Staff Group Chat…' : 'Staff Group Chat unavailable'}
+              </p>
+            )}
+          </div>
+
           {error && (
             <div role="alert" className="px-4 py-3 text-sm text-destructive">
               {error}{' '}
@@ -189,53 +212,18 @@ export function StaffChatInbox({ userId }: { userId: string }) {
           {query.isPending ? (
             <div className="space-y-2 p-3" role="status" aria-label="Loading chats">
               {[0, 1, 2, 3].map((item) => (
-                <div key={item} className="h-20 animate-pulse rounded-xl bg-muted" />
+                <div key={item} className="h-12 animate-pulse rounded-xl bg-muted" />
               ))}
             </div>
           ) : threads.length === 0 ? (
             query.isPlaceholderData || error ? null : <StaffChatEmptyState search={search} status={status} />
           ) : (
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-              {threads.map((thread) => {
-                const active = thread.id === selectedId;
-                return (
-                  <li key={thread.id}>
-                    <Button variant={null} size={null}
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(thread.id);
-                        setShowMobileConversation(true);
-                      }}
-                      aria-current={active ? 'true' : undefined}
-                      className={`block w-full whitespace-normal rounded-xl p-3 text-left text-base font-normal ${active ? 'bg-primary/10' : 'hover:bg-muted'}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 font-semibold">{thread.is_unread && <span role="img" aria-label="Unread" className="size-2 shrink-0 rounded-full bg-primary" />}<span className="truncate">{thread.customer_name}</span></span>
-                        <time className="shrink-0 text-[11px] text-muted-foreground" dateTime={thread.last_message_at}>
-                          {new Date(thread.last_message_at).toLocaleDateString([], {
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </time>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {thread.channel === 'messenger' ? <MessengerBadge /> : (thread.guest_email ?? thread.guest_phone ?? (thread.customer_kind === 'account' ? 'Account customer' : 'Guest'))}
-                      </p>
-                      <p className="mt-2 flex items-center gap-1.5 truncate text-sm text-muted-foreground">
-                        <MessageCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                        {thread.last_message_deleted
-                          ? (thread.last_sender_role === 'staff' ? 'You: ' : '') + 'Message deleted'
-                          : thread.last_message_body
-                            ? (thread.last_sender_role === 'staff' ? 'You: ' : '') + thread.last_message_body
-                            : 'No messages yet'}
-                      </p>
-                      <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${thread.status === 'open' ? 'bg-emerald-500/10 text-emerald-700' : 'bg-muted text-muted-foreground'}`}>
-                        {thread.status}
-                      </span>
-                    </Button>
-                  </li>
-                );
-              })}
+              {threads.map((thread) => (
+                <li key={thread.id}>
+                  <StaffInboxRow thread={thread} active={selectedId === thread.id} onSelect={() => selectThread(thread)} />
+                </li>
+              ))}
               {hasMore && (
                 <li className="p-2">
                   <Button variant={null} size={null}
@@ -276,7 +264,7 @@ export function StaffChatInbox({ userId }: { userId: string }) {
                 channel={selectedThread.channel}
                 userId={userId}
                 status={selectedThread.status}
-                onStatusChange={updateStatus}
+                onStatusChange={selectedThread.channel === 'staff_group' ? undefined : updateStatus}
                 onMessageRemoval={(removed, previous) => updateStaffChatPreview(client, scope, selectedThread.id, removed, previous)}
                 fillHeight
               />

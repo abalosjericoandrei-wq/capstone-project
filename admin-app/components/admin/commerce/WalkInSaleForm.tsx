@@ -1,10 +1,12 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import {
   applyWalkInDiscountQuote,
   getWalkInCartPricing,
+  walkInUnitsComplete,
   type WalkInBranchOption,
   type WalkInCartLine,
   type WalkInCatalogItem,
@@ -47,16 +49,18 @@ export function WalkInSaleForm({
   const [cart, setCart] = useState<WalkInCartLine[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
-  const [payment, setPayment] = useState<WalkInSalePaymentValues>({
-    paymentMethod: 'cash',
-    paymentProvider: 'gcash',
-    paymentReference: '',
-    cashTendered: '',
+  const [address, setAddress] = useState<PhilippineAddressValues>({
     addressLine1: '',
     barangay: '',
     city: '',
     province: '',
     postalCode: '',
+  });
+  const [payment, setPayment] = useState<WalkInSalePaymentValues>({
+    paymentMethod: 'cash',
+    paymentProvider: 'gcash',
+    paymentReference: '',
+    cashTendered: '',
     homeCreditDetails: {
       accountNo: '',
       downpayment: '',
@@ -85,6 +89,7 @@ export function WalkInSaleForm({
     try {
       await queryClient.fetchQuery(walkInCatalogQueryOptions(userId, nextBranchId));
       setBranchId(nextBranchId);
+      setCart((current) => current.map(({ variantId, quantity }) => ({ variantId, quantity })));
     } catch (actionError) {
       if (actionError instanceof WalkInCatalogQueryError) {
         setCatalogError(actionError.message);
@@ -121,7 +126,7 @@ export function WalkInSaleForm({
     onCleared();
     setCart((current) =>
       current.map((line) =>
-        line.variantId === variantId ? { ...line, quantity } : line
+        line.variantId === variantId ? { ...line, quantity, unitIds: line.unitIds?.slice(0, quantity) } : line
       )
     );
   };
@@ -129,6 +134,20 @@ export function WalkInSaleForm({
   const removeFromCart = (variantId: string) => {
     onCleared();
     setCart((current) => current.filter((line) => line.variantId !== variantId));
+  };
+
+  const assignUnit = (variantId: string, slot: number, unitId: string) => {
+    clearError();
+    setCart((current) => {
+      if (unitId && current.some((line) => line.unitIds?.some((id, index) =>
+        id === unitId && (line.variantId !== variantId || index !== slot),
+      ))) return current;
+      return current.map((line) => line.variantId !== variantId ? line : {
+        ...line,
+        unitIds: Array.from({ length: line.quantity }, (_, index) =>
+          index === slot ? unitId || null : line.unitIds?.[index] ?? null),
+      });
+    });
   };
 
   const blockingReason = !branchId
@@ -140,12 +159,15 @@ export function WalkInSaleForm({
         ? 'Add at least one product to the sale.'
         : hasUnavailableItems
           ? 'Adjust or remove items that are unavailable at this branch.'
-          : cashIsShort
-            ? 'Enter cash tendered that covers the sale total.'
-            : null;
+          : !walkInUnitsComplete(cart, catalog)
+            ? 'Assign an available physical unit for every e-bike in the processing cart.'
+            : cashIsShort
+              ? 'Enter cash tendered that covers the sale total.'
+              : null;
 
   function submitSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     void submit({
       customerName,
       contactNumber,
@@ -157,18 +179,20 @@ export function WalkInSaleForm({
         payment.paymentMethod === 'online' ? payment.paymentReference : null,
       cashTenderedMinor:
         payment.paymentMethod === 'cash' ? cashTenderedMinor : null,
-      addressLine1: payment.addressLine1.trim() || null,
-      barangay: payment.barangay.trim() || null,
-      city: payment.city.trim() || null,
-      province: payment.province.trim() || null,
-      postalCode: payment.postalCode.trim() || null,
+      addressLine1: address.addressLine1.trim() || null,
+      barangay: address.barangay.trim() || null,
+      city: address.city.trim() || null,
+      province: address.province.trim() || null,
+      postalCode: address.postalCode.trim() || null,
       homeCreditDetails:
         payment.paymentMethod === 'home_credit'
           ? payment.homeCreditDetails
           : null,
-      items: cart,
+      items: cart.map(({ variantId, quantity, unitIds }) => ({
+        variantId, quantity, unitIds: (unitIds ?? []).filter((id) => id !== null),
+      })),
       couponCode: activePreview?.code ?? null,
-    }, totalMinor, blockingReason);
+    }, totalMinor, blockingReason, markSaved);
   }
 
   const changeMinor = payment.paymentMethod === 'cash' && cashTenderedMinor !== null
@@ -176,20 +200,15 @@ export function WalkInSaleForm({
     : null;
 
   return (
-    <form className="space-y-5" onSubmit={submitSale}>
+    <form data-admin-edit className="space-y-5" onSubmit={submitSale}>
+      <span hidden data-admin-edit-value={JSON.stringify(cart)} />
       <WalkInSaleCustomerDetails
         branches={branches}
         branchId={branchId}
         canChooseBranch={canChooseBranch}
         customerName={customerName}
         contactNumber={contactNumber}
-        address={{
-          addressLine1: payment.addressLine1,
-          province: payment.province,
-          city: payment.city,
-          barangay: payment.barangay,
-          postalCode: payment.postalCode,
-        }}
+        address={address}
         disabled={catalogBusy || busy}
         onBranchChange={(id) => void changeBranch(id)}
         onCustomerNameChange={setCustomerName}
@@ -197,9 +216,7 @@ export function WalkInSaleForm({
           setContactNumber(value);
           onCleared();
         }}
-        onAddressChange={(address: PhilippineAddressValues) =>
-          setPayment((current) => ({ ...current, ...address }))
-        }
+        onAddressChange={setAddress}
       />
 
       {(catalogError || catalogQuery.isError) && (
@@ -232,6 +249,7 @@ export function WalkInSaleForm({
           onAdd={addToCart}
           onQuantityChange={updateQuantity}
           onRemove={removeFromCart}
+          onAssignUnit={assignUnit}
           payment={payment}
           onPaymentChange={setPayment}
           cashTenderedMinor={cashTenderedMinor}

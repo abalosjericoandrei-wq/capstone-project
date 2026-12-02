@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useState, type KeyboardEvent } from "react";
 import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
 import { Modal } from "@/components/ui/Modal";
-import { Select } from "@/components/ui/Select";
 import type { ProductDiscountAdminRow } from "@/lib/validations/product-discount";
 import type { Database } from "@/types/database";
 
@@ -137,26 +136,10 @@ export function ProductManager({
 
   return (
     <div className="space-y-6">
-      <Select
-        label="Products section"
-        value={selectedTab}
-        onValueChange={(value) => {
-          const tab = tabs.find((option) => option.id === value);
-          if (tab) setActiveTab(tab.id);
-        }}
-        containerClassName="md:hidden"
-        className="min-h-11"
-      >
-        {tabs.map((tab) => (
-          <option key={tab.id} value={tab.id}>
-            {tab.label}
-          </option>
-        ))}
-      </Select>
       <div
         role="tablist"
         aria-label="Product management"
-        className="hidden flex-wrap gap-2 border-b md:flex"
+        className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b"
       >
         {tabs.map((tab, index) => (
           <button
@@ -169,7 +152,7 @@ export function ProductManager({
             tabIndex={selectedTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
               selectedTab === tab.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"

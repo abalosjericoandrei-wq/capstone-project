@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -157,6 +158,7 @@ export function LegalPolicyEditor({ policy }: { policy: LegalPolicy }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy || isStale || !hasChanges) return;
     setBusy(true);
     setError(null);
@@ -172,6 +174,7 @@ export function LegalPolicyEditor({ policy }: { policy: LegalPolicy }) {
         router.refresh();
         throw new Error(result.error);
       }
+      markSaved();
       await Promise.all([invalidateSettings(), invalidateCheckout()]);
       router.refresh();
       setDraft((current) => ({ ...current, version: result.data.version }));
@@ -189,7 +192,7 @@ export function LegalPolicyEditor({ policy }: { policy: LegalPolicy }) {
   };
 
   return (
-    <form className="max-w-4xl space-y-5" onSubmit={submit}>
+    <form data-admin-edit className="max-w-4xl space-y-5" onSubmit={submit}>
       <header>
         <h3 className="text-xl font-semibold">{policy.title}</h3>
         <p className="mt-1 text-sm text-muted-foreground">

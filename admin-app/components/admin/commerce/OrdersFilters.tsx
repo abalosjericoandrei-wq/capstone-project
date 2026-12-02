@@ -33,7 +33,7 @@ export function OrdersFilters({
   const [branchValue, setBranchValue] = useState(filters.branch);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasFilters = Boolean(
-    searchValue || statusValue || (!branchLocked && branchValue),
+    searchValue || statusValue || (!branchLocked && branchValue) || filters.startDate || filters.endDate,
   );
 
   useEffect(
@@ -50,13 +50,22 @@ export function OrdersFilters({
     setBranchValue(filters.branch);
   }, [filters]);
 
-  const applyFilters = (search: string, status: string, branchId: string, nextView: OrderView) => {
+  const applyFilters = (
+    search: string,
+    status: string,
+    branchId: string,
+    nextView: OrderView,
+    startDate = filters.startDate,
+    endDate = filters.endDate,
+  ) => {
     window.history.replaceState(null, '',
       buildOrdersHref({
         view: nextView,
         search,
         status,
         branchId,
+        startDate: nextView === 'today' ? undefined : startDate,
+        endDate: nextView === 'today' ? undefined : endDate,
       }),
     );
   };
@@ -149,6 +158,35 @@ export function OrdersFilters({
             </option>
           ))}
         </Select>
+
+        {view !== 'today' && (
+          <div className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2">
+            <Input
+              id="orders-start-date"
+              label="From date"
+              type="date"
+              value={filters.startDate ?? ''}
+              max={filters.endDate}
+              onChange={(event) => {
+                if (debounceTimer.current) clearTimeout(debounceTimer.current);
+                debounceTimer.current = null;
+                applyFilters(searchValue, statusValue, branchValue, view, event.target.value);
+              }}
+            />
+            <Input
+              id="orders-end-date"
+              label="Through date"
+              type="date"
+              value={filters.endDate ?? ''}
+              min={filters.startDate}
+              onChange={(event) => {
+                if (debounceTimer.current) clearTimeout(debounceTimer.current);
+                debounceTimer.current = null;
+                applyFilters(searchValue, statusValue, branchValue, view, filters.startDate, event.target.value);
+              }}
+            />
+          </div>
+        )}
 
         {hasFilters ? (
           <div className="space-y-2">

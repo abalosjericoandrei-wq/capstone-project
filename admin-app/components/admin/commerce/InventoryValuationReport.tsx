@@ -209,8 +209,10 @@ export function InventoryValuationReport({
               </div>
             ))}
           </div>
+          <div className="xl:hidden h-48 w-full animate-pulse bg-card  rounded-xl border" />
+
           <div
-            className="hidden overflow-hidden rounded-xl border md:block"
+            className="hidden overflow-hidden rounded-xl border xl:block"
             aria-hidden="true"
           >
             <table className="w-full min-w-[760px] text-left text-sm">

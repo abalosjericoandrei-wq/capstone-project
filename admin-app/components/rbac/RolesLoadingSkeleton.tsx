@@ -86,7 +86,7 @@ export function RolesLoadingSkeleton({ canManage }: { canManage: boolean }) {
                   <th
                     key={heading}
                     scope="col"
-                    className={`px-4 py-3 font-medium ${heading === "Actions" ? "text-right" : "text-left"}`}
+                    className={`px-4 py-3 ${heading === "Actions" ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>

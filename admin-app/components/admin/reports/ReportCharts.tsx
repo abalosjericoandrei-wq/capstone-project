@@ -146,7 +146,7 @@ export function ReportCharts({ summary }: { summary: OrderSalesReportSummary }) 
         ) : (
           <ul className="divide-y divide-border">
             {payments.map((payment) => (
-              <li key={`${payment.transaction_type}-${payment.payment_method}-${payment.payment_provider}`} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <li key={`${payment.transaction_type}-${payment.payment_method}-${payment.payment_provider}-${payment.is_downpayment}`} className="flex items-center justify-between gap-3 py-3 text-sm">
                 <span className="min-w-0 truncate">{payment.label}</span>
                 <span className="shrink-0 font-medium">{formatPhp(payment.amount_minor)}</span>
               </li>

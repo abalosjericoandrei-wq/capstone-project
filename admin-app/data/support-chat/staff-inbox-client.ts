@@ -8,7 +8,7 @@ export type InboxStatus = 'all' | 'open' | 'resolved';
 export type InboxCursor = { lastMessageAt: string; threadId: string } | null;
 const pageSize = 50;
 
-export function staffInboxOptions(userId: string, search: string, status: InboxStatus) {
+export function staffInboxOptions(userId: string, search: string, status: InboxStatus | 'staff_group') {
   return infiniteQueryOptions({
     queryKey: ['staff-chat-inbox', userId, search, status],
     initialPageParam: null as InboxCursor,

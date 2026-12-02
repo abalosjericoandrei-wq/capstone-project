@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -52,7 +53,7 @@ export function EditRoleForm({ role }: EditRoleFormProps) {
     }
   };
 
-  const onSubmit = async (data: UpdateRoleInput) => {
+  const onSubmit = async (data: UpdateRoleInput, markSaved: () => void) => {
     setServerError(null);
 
     const formData = new FormData();
@@ -63,6 +64,7 @@ export function EditRoleForm({ role }: EditRoleFormProps) {
       const result = await updateRoleAction(role.id, formData);
 
       if (result.success) {
+        markSaved();
         await Promise.all([invalidateRoles(), invalidateUsers()]);
         toast.success('Role updated.');
         router.refresh();
@@ -80,8 +82,11 @@ export function EditRoleForm({ role }: EditRoleFormProps) {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
+    <form data-admin-edit
+      onSubmit={(event) => {
+        const markSaved = prepareAdminFormSave(event.currentTarget);
+        void handleSubmit((data) => onSubmit(data, markSaved))(event);
+      }}
       className="space-y-5 rounded-xl border bg-card p-5"
       noValidate
     >

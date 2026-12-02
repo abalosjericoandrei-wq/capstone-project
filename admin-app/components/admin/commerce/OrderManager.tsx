@@ -1,5 +1,6 @@
 "use client";
 
+import type { OrderUnitAssignment } from '@/data/commerce/order-physical-units';
 import { useQueryClient } from "@tanstack/react-query";
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
@@ -14,6 +15,7 @@ import {
   OrderDetailsPanel,
   type OrderMutationAction,
 } from "@/components/admin/commerce/OrderDetailsPanel";
+import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
 import { OrderStatusBadge } from "@/components/commerce/OrderStatusBadge";
 import { OrdersFilters } from "@/components/admin/commerce/OrdersFilters";
 import { Button } from "@/components/ui/Button";
@@ -49,26 +51,30 @@ export function OrderManager({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const expandedCardRef = useRevealOrderAction<HTMLElement>(expandedOrderId, 'container');
 
   const updateOrder = async (
     orderId: string,
     action: OrderAction,
     mutation: OrderMutationAction,
-    reason?: string,
+    options?: { reason?: string; unitAssignments?: OrderUnitAssignment[]; targetBranchId?: string },
   ) => {
     setPendingAction({ orderId, mutation });
     setError(null);
     try {
-      const result = await action({ orderId, reason });
+      const result = await action({ orderId, ...options });
       if (!result.success) {
         const message = result.error ?? "Could not update this order.";
         setError(message);
         toast.error(message);
+        if (mutation === 'confirm') onDataChanged();
         return message;
       }
-      toast.success("Order status updated.");
+      toast.success(mutation === 'release' ? 'Stock released. The order is back in Needs attention.'
+        : mutation === 'transfer' ? 'Order transferred to the destination branch.'
+        : 'Order status updated.');
       onDataChanged();
-      if (mutation === "cancel") {
+      if (mutation === "cancel" || mutation === "release" || mutation === "transfer") {
         void queryClient.invalidateQueries({ queryKey: customerOrdersQueryKey });
         void queryClient.invalidateQueries({ queryKey: customerOrderPaymentQueryKey });
       }
@@ -127,12 +133,15 @@ export function OrderManager({
           return (
             <article
               key={order.id}
-              className="rounded-xl border bg-card p-4 sm:p-5"
+              ref={isExpanded ? expandedCardRef : undefined}
+              tabIndex={isExpanded ? -1 : undefined}
+              aria-labelledby={`order-heading-${order.id}`}
+              className="scroll-mt-[calc(4rem+1.5rem)] rounded-xl border bg-card p-4 focus:outline-none sm:p-5"
             >
               <header className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 className="text-lg font-semibold">{order.order_number}</h2>
+                    <h2 id={`order-heading-${order.id}`} className="text-lg font-semibold">{order.order_number}</h2>
                     <p className="break-words text-sm">{order.customer_name}</p>
                   </div>
                   <p className="mt-1 break-words text-sm text-muted-foreground">
@@ -179,6 +188,7 @@ export function OrderManager({
               )}
               {isExpanded && (
                 <OrderDetailsPanel
+                  key={order.id + ":" + order.branch_id + ":" + order.status}
                   order={order}
                   storeDue={storeDue}
                   canManage={canManage}
@@ -188,7 +198,7 @@ export function OrderManager({
                       : null
                   }
                   isAnyOrderBusy={pendingAction !== null}
-                  onUpdateOrder={(action, mutation, reason) => updateOrder(order.id, action, mutation, reason)}
+                  onUpdateOrder={(action, mutation, options) => updateOrder(order.id, action, mutation, options)}
                   onDataChanged={onDataChanged}
                 />
               )}

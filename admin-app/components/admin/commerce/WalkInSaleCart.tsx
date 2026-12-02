@@ -6,6 +6,7 @@ import type {
   WalkInCatalogItem,
 } from '@/data/commerce/walk-in-sales';
 import { formatPhp } from '@/lib/commerce';
+import { OrderPhysicalUnitSelector } from '@/components/admin/commerce/OrderPhysicalUnitSelector';
 import { Button } from '@/components/ui/Button';
 import { ProductPrice } from '@/components/shop/ProductPrice';
 
@@ -17,6 +18,7 @@ export function WalkInSaleCart({
   disabled,
   onQuantityChange,
   onRemove,
+  onAssignUnit,
 }: {
   products: WalkInCatalogItem[];
   cart: WalkInCartLine[];
@@ -25,10 +27,13 @@ export function WalkInSaleCart({
   disabled: boolean;
   onQuantityChange: (variantId: string, quantity: number) => void;
   onRemove: (variantId: string) => void;
+  onAssignUnit: (variantId: string, slot: number, unitId: string) => void;
 }) {
   const productByVariant = new Map(
     products.map((product) => [product.variant_id, product])
   );
+
+  const assignedIds = new Set(cart.flatMap((line) => line.unitIds ?? []));
 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
@@ -102,6 +107,20 @@ export function WalkInSaleCart({
                       listPriceMinor={product.list_price_minor * line.quantity}
                       className="justify-end text-sm tabular-nums"
                     />
+                  </div>
+                )}
+                {product?.product_type === 'ebike' && (
+                  <div className="grid gap-3 rounded-lg border bg-background/60 p-3">
+                    {Array.from({ length: line.quantity }, (_, slot) => {
+                      const selected = line.unitIds?.[slot] ?? '';
+                      const excludedIds = new Set(Array.from(assignedIds).filter((id): id is string => id !== null && id !== selected));
+                      return (
+                        <OrderPhysicalUnitSelector key={slot}
+                          label={`${product.product_name} · ${product.variant_name} · Unit ${slot + 1}`}
+                          units={product.physicalUnits ?? []} selected={selected} excludedIds={excludedIds}
+                          disabled={disabled} onChange={(id) => onAssignUnit(line.variantId, slot, id)} />
+                      );
+                    })}
                   </div>
                 )}
                 {product && line.quantity > product.stock && (

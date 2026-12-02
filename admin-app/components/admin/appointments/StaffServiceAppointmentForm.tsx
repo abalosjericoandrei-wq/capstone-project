@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -52,6 +53,7 @@ export function StaffServiceAppointmentForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setError('');
     setSaved(false);
     setFieldErrors({});
@@ -92,6 +94,7 @@ export function StaffServiceAppointmentForm({
         setFieldErrors(result.fieldErrors ?? {});
         return;
       }
+      markSaved();
       await invalidate();
       formElement.reset();
       setBranchId('');
@@ -113,7 +116,7 @@ export function StaffServiceAppointmentForm({
   );
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form data-admin-edit onSubmit={submit} className="space-y-4">
       {saved && <p className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm" role="status">Appointment created.</p>}
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">

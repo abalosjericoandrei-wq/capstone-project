@@ -24,6 +24,7 @@ export const walkInSaleSchema = z
         z.object({
           variantId: z.string().uuid(),
           quantity: z.number().int().min(1).max(99),
+          unitIds: z.array(z.string().uuid()).max(99).default([]),
         })
       )
       .min(1)
@@ -35,6 +36,14 @@ export const walkInSaleSchema = z
 
     if (new Set(sale.items.map((item) => item.variantId)).size !== sale.items.length) {
       addIssue('items', 'Remove duplicate products from the cart.');
+    }
+
+    const unitIds = sale.items.flatMap((item) => item.unitIds);
+    if (new Set(unitIds.map((id) => id.toLowerCase())).size !== unitIds.length) {
+      addIssue('items', 'Select a different physical unit for each e-bike in this order.');
+    }
+    if (sale.items.some((item) => item.unitIds.length > 0 && item.unitIds.length !== item.quantity)) {
+      addIssue('items', 'Select a physical unit for each e-bike in this order.');
     }
 
     if (sale.paymentMethod === 'cash') {

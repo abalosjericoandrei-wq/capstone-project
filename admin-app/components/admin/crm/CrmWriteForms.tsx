@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
+import { useActionState, useRef, useState } from 'react';
 import { addCrmFollowUp, addCrmNote, setCrmFollowUpStatus } from '@/data/actions/crm';
 import { useInvalidateCrm } from '@/data/crm/client';
 import { Button } from '@/components/ui/Button';
@@ -23,18 +24,23 @@ export function CrmWriteForms({ customerId, staff, mode }: {
   const [dueOn, setDueOn] = useState('');
   const [body, setBody] = useState('');
   const [nextAction, setNextAction] = useState('');
+  const noteForm = useRef<HTMLFormElement>(null);
+  const followUpForm = useRef<HTMLFormElement>(null);
   const [noteState, noteAction, savingNote] = useActionState(async (
     state: Awaited<ReturnType<typeof addCrmNote>>, form: FormData,
   ) => {
+    const markSaved = prepareAdminFormSave(noteForm.current);
     const result = await addCrmNote(customerId, state, form);
-    if (result && !result.error) { setBody(''); void invalidate(); }
+    if (result && !result.error) { markSaved(); setBody(''); void invalidate(); }
     return result;
   }, null);
   const [followUpState, followUpAction, savingFollowUp] = useActionState(async (
     state: Awaited<ReturnType<typeof addCrmFollowUp>>, form: FormData,
   ) => {
+    const markSaved = prepareAdminFormSave(followUpForm.current);
     const result = await addCrmFollowUp(customerId, state, form);
     if (result && !result.error) {
+      markSaved();
       void invalidate();
       setNextAction('');
       setDueOn('');
@@ -42,7 +48,7 @@ export function CrmWriteForms({ customerId, staff, mode }: {
     return result;
   }, null);
   return mode === 'note' ? (
-      <form action={noteAction} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+      <form data-admin-edit ref={noteForm} action={noteAction} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
         <h2 className="font-semibold">Add internal note</h2>
         <Select label="Branch" name="branchId" className="min-h-11" required disabled={savingNote}
           value={branch} onValueChange={setBranch}>
@@ -55,7 +61,7 @@ export function CrmWriteForms({ customerId, staff, mode }: {
         <Button type="submit" className="min-h-11" loading={savingNote}>Save note</Button>
       </form>
   ) : (
-      <form action={followUpAction} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+      <form data-admin-edit ref={followUpForm} action={followUpAction} className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
         <h2 className="font-semibold">Create follow-up</h2>
         <Select label="Branch and assignee" name="assignment" className="min-h-11" required disabled={savingFollowUp}
           value={assignment} onValueChange={setAssignment}>
@@ -78,13 +84,15 @@ export function CrmWriteForms({ customerId, staff, mode }: {
 export function CrmFollowUpStatusButton({ followUp }: { followUp: CrmFollowUp }) {
   const nextStatus = followUp.status === 'open' ? 'completed' : 'open';
   const invalidate = useInvalidateCrm();
+  const statusForm = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(async (previous: Awaited<ReturnType<typeof setCrmFollowUpStatus>>, form: FormData) => {
+    const markSaved = prepareAdminFormSave(statusForm.current);
     const result = await setCrmFollowUpStatus(followUp.id, nextStatus, previous, form);
-    if (result && !result.error) void invalidate();
+    if (result && !result.error) { markSaved(); void invalidate(); }
     return result;
   }, null);
   return (
-    <form action={action} className="space-y-1">
+    <form data-admin-edit ref={statusForm} action={action} className="space-y-1">
       <Button type="submit" variant="outline" loading={pending} className="min-h-11">
         {followUp.status === 'open' ? 'Mark complete' : 'Reopen follow-up'}
       </Button>

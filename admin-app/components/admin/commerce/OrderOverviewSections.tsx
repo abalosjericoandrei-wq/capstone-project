@@ -5,6 +5,12 @@ import { ProductPrice } from '@/components/shop/ProductPrice';
 import { formatPhp } from '@/lib/commerce';
 import type { StaffOrder } from '@/data/commerce/admin-orders';
 
+function formatOrderTimestamp(timestamp: string) {
+  return new Date(timestamp).toLocaleString('en-PH', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
+  }) + ' (Philippine time)';
+}
+
 export function OrderOverviewSections({
   order,
   storeDue,
@@ -41,9 +47,13 @@ export function OrderOverviewSections({
       <section className="space-y-2 text-sm">
         <h3 className="font-semibold">Fulfillment &amp; payment</h3>
         <DetailRow label="Contact number" value={order.contact_number} />
-        <DetailRow label="Placed at" value={new Date(order.created_at).toLocaleString('en-PH', {
-          dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
-        }) + ' (Philippine time)'} />
+        <DetailRow label="Placed at" value={formatOrderTimestamp(order.created_at)} />
+        {order.status === 'completed' && (
+          <DetailRow label="Completed at" value={formatOrderTimestamp(order.completed_at ?? order.updated_at)} />
+        )}
+        {order.status === 'cancelled' && (
+          <DetailRow label="Cancelled at" value={formatOrderTimestamp(order.cancelled_at ?? order.updated_at)} />
+        )}
         {paymentClosed && (
           <DetailRow label="Payment" value={order.status === 'expired' ? 'Payment window expired' : 'Order cancelled'} />
         )}

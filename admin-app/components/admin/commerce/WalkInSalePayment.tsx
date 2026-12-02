@@ -21,11 +21,6 @@ export type WalkInSalePaymentValues = {
   paymentProvider: PaymentProvider;
   paymentReference: string;
   cashTendered: string;
-  addressLine1: string;
-  barangay: string;
-  city: string;
-  province: string;
-  postalCode: string;
   homeCreditDetails: HomeCreditProcessingFormValues;
 };
 

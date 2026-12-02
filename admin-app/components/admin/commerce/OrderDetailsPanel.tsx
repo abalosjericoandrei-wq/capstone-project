@@ -1,5 +1,8 @@
 "use client";
 
+import { OrderStockWorkflow } from '@/components/admin/commerce/OrderStockWorkflow';
+import { OrderUnitAssignment, orderDocumentsApproved, useOrderUnitAssignment } from '@/components/admin/commerce/OrderUnitAssignment';
+import type { OrderUnitAssignment as UnitAssignment } from '@/data/commerce/order-physical-units';
 import Link from "next/link";
 import { useState } from "react";
 import type { StaffOrder } from "@/data/commerce/admin-orders";
@@ -21,7 +24,7 @@ import { toast } from "sonner";
 type OrderAction = (
   payload: unknown,
 ) => Promise<{ success: boolean; error?: string }>;
-export type OrderMutationAction = "confirm" | "cancel";
+export type OrderMutationAction = "confirm" | "cancel" | "release" | "transfer";
 
 export function OrderDetailsPanel({
   order,
@@ -40,7 +43,7 @@ export function OrderDetailsPanel({
   onUpdateOrder: (
     action: OrderAction,
     mutation: OrderMutationAction,
-    reason?: string,
+    options?: { reason?: string; unitAssignments?: UnitAssignment[]; targetBranchId?: string },
   ) => Promise<string | undefined>;
   onDataChanged: () => void;
 }) {
@@ -57,25 +60,8 @@ export function OrderDetailsPanel({
   const activeReview =
     order.status === "awaiting_payment" ||
     order.status === "awaiting_confirmation";
-  const ids = order.documents.filter(({ kind }) => kind === "identity");
-  const needsId = order.items.some(
-    ({ product_type }) => product_type === "ebike",
-  );
-  const needsProof =
-    order.payment_method === "online" ||
-    order.home_credit_downpayment_due_minor > 0;
-  const documentsApproved =
-    order.order_source !== "online" ||
-    ((!needsId ||
-      (ids.length > 0 &&
-        ids.every(
-          ({ verification_status }) => verification_status === "approved",
-        ))) &&
-      (!needsProof ||
-        order.documents.some(
-          ({ kind, verification_status }) =>
-            kind === "payment_proof" && verification_status === "approved",
-        )));
+  const documentsApproved = orderDocumentsApproved(order);
+  const unitAssignment = useOrderUnitAssignment(order, canManage);
 
   const markPhoneVerified = async () => {
     setVerifyingPhone(true);
@@ -182,13 +168,18 @@ export function OrderDetailsPanel({
         />
       )}
 
-      {canManage &&
-        order.status === "awaiting_confirmation" &&
-        !documentsApproved && (
-          <p className="text-sm text-muted-foreground">
-            Approve all required documents before confirming this order.
-          </p>
-        )}
+      <OrderUnitAssignment state={unitAssignment} disabled={isAnyOrderBusy} />
+      {canManage && !order.completed_at && (
+        <OrderStockWorkflow order={order} busyAction={busyAction} disabled={isAnyOrderBusy || verifyingPhone} onUpdateOrder={onUpdateOrder} />
+      )}
+      {canManage && order.status === "awaiting_confirmation" && (!documentsApproved || !unitAssignment.complete) && (
+        <p className="text-sm text-muted-foreground">
+          {[
+            !documentsApproved && 'Approve all required documents.',
+            !unitAssignment.complete && 'Assign a physical unit for every e-bike.',
+          ].filter(Boolean).join(' ')}
+        </p>
+      )}
       {canManage &&
         ["awaiting_payment", "awaiting_confirmation", "confirmed"].includes(
           order.status,
@@ -211,11 +202,11 @@ export function OrderDetailsPanel({
                 loading={busyAction === "confirm"}
                 disabled={
                   isAnyOrderBusy ||
-                  !documentsApproved ||
+                  !documentsApproved || !unitAssignment.complete || unitAssignment.query.isError ||
                   order.phone_verification_status === "manual_pending"
                 }
                 onClick={() =>
-                  onUpdateOrder(confirmCommerceOrderAction, "confirm")
+                  onUpdateOrder(confirmCommerceOrderAction, "confirm", { unitAssignments: unitAssignment.assignments })
                 }
               >
                 Confirm and reserve stock
@@ -269,7 +260,7 @@ export function OrderDetailsPanel({
           description="Confirmed stock will be restored."
           onClose={() => setCancelDialogOpen(false)}
           onConfirm={(reason) =>
-            onUpdateOrder(cancelCommerceOrderAction, "cancel", reason)
+            onUpdateOrder(cancelCommerceOrderAction, "cancel", { reason })
           }
         />
       )}

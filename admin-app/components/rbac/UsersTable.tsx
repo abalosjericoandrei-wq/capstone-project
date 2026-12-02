@@ -32,19 +32,19 @@ export function UsersTable({
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th scope="col" className="px-3 py-3 font-medium">
+              <th scope="col" className="px-3 py-3">
                 User
               </th>
-              <th scope="col" className="px-3 py-3 font-medium">
+              <th scope="col" className="px-3 py-3">
                 Role
               </th>
-              <th scope="col" className="px-3 py-3 font-medium">
+              <th scope="col" className="px-3 py-3">
                 Joined
               </th>
-              <th scope="col" className="px-3 py-3 font-medium">
+              <th scope="col" className="px-3 py-3">
                 Branch
               </th>
-              <th scope="col" className="px-3 py-3 font-medium">
+              <th scope="col" className="px-3 py-3">
                 Change role
               </th>
             </tr>

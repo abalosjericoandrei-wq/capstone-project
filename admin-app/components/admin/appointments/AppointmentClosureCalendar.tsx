@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -56,6 +57,7 @@ export function AppointmentClosureCalendar({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError("");
     try {
@@ -70,6 +72,7 @@ export function AppointmentClosureCalendar({
         toast.error(result.error);
         return;
       }
+      markSaved();
       setStartsOn("");
       setStartsAt("");
       setEndsOn("");
@@ -119,7 +122,7 @@ export function AppointmentClosureCalendar({
     <section className="rounded-xl border bg-card p-5 sm:p-6">
       <h2 className="font-semibold">Manage branch closure times</h2>
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.9fr)]">
-        <form className="space-y-4" onSubmit={submit}>
+        <form data-admin-edit className="space-y-4" onSubmit={submit}>
           <p className="text-sm leading-6 text-muted-foreground">
             Block 30-minute appointment slots for this branch. Existing
             confirmed appointments must be rescheduled first.

@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { createInventoryReceiptAction } from "@/data/actions/commerce-admin";
@@ -64,6 +65,7 @@ export function InventoryReceiptForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -144,6 +146,7 @@ export function InventoryReceiptForm({
         toast.error(message);
         return;
       }
+      markSaved();
       toast.success("Inventory receipt recorded.");
       void invalidateProducts();
       void invalidateValuation();
@@ -159,7 +162,7 @@ export function InventoryReceiptForm({
   };
 
   return (
-    <form id={id} className="space-y-5" onSubmit={submit}>
+    <form data-admin-edit id={id} className="space-y-5" onSubmit={submit}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Receiving branch"

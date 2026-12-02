@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+import { TablePagination } from '@/components/ui/TablePagination';
 import type { Database } from "@/types/database";
 
 type Movement = Database["public"]["Tables"]["inventory_movements"]["Row"];
@@ -7,6 +11,7 @@ const LABELS: Record<Movement["movement_type"], string> = {
   adjustment: "Stock adjustment",
   order_confirmed: "Order confirmed",
   order_cancelled: "Order cancelled",
+  order_reservation_released: "Order reservation released",
   serial_identified: "E-bike identified",
   serial_stock_received: "E-bike received",
   stock_received: "Stock received",
@@ -27,6 +32,12 @@ export function InventoryMovementLog({
   branches: { id: string; name: string }[];
   variants: { id: string; sku: string; name: string }[];
 }) {
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(movements.length / pageSize)));
+  const pageStart = (currentPage - 1) * pageSize;
+  const pageItems = movements.slice(pageStart, pageStart + pageSize);
+
   const branchNames = new Map(
     branches.map((branch) => [branch.id, branch.name]),
   );
@@ -48,7 +59,7 @@ export function InventoryMovementLog({
         </p>
       ) : (
         <ul className="divide-y">
-          {movements.map((movement) => (
+          {pageItems.map((movement) => (
             <li
               key={movement.id}
               className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0"
@@ -86,6 +97,9 @@ export function InventoryMovementLog({
             </li>
           ))}
         </ul>
+      )}
+      {movements.length > 0 && (
+        <TablePagination page={currentPage} pageSize={pageSize} total={movements.length} onPageChange={setPage} />
       )}
     </section>
   );

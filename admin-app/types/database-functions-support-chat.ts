@@ -85,7 +85,7 @@ export type DatabaseSupportChatFunctions = {
     };
     Returns: {
       id: string;
-      channel: 'web' | 'messenger';
+      channel: 'web' | 'messenger' | 'staff_group';
       is_unread: boolean;
       customer_kind: 'account' | 'guest';
       customer_name: string;

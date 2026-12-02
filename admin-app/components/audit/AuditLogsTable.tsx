@@ -14,6 +14,7 @@ import {
 import { clearAuditLogsAction } from "@/data/actions/audit";
 import { useInvalidateAdminAuditLogsQuery } from "@/data/audit/admin-audit-logs-client";
 import { AuditActionBadge } from "@/components/audit/AuditActionBadge";
+import { AuditLogCards } from "@/components/audit/AuditLogCards";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
@@ -136,7 +137,12 @@ export function AuditLogsTable({
 
       {logs.length > 0 && (
         <>
-          <div className="hidden overflow-hidden rounded-xl border md:block">
+          <div
+            role="region"
+            aria-label="Audit logs table"
+            tabIndex={0}
+            className="hidden min-w-0 overflow-x-auto rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:block"
+          >
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -151,25 +157,25 @@ export function AuditLogsTable({
                       />
                     </th>
                   )}
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     When
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     Actor
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     Action
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     Entity
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     Record
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-4 py-3">
                     Changes
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                  <th scope="col" className="px-4 py-3 text-right">
                     <span className="sr-only">Details</span>
                   </th>
                 </tr>
@@ -234,61 +240,15 @@ export function AuditLogsTable({
             </table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
-            {logs.map((log) => {
-              const changeCount = getAuditFieldChanges(
-                log.old_data,
-                log.new_data,
-                log.action,
-              ).length;
-
-              return (
-                <li key={log.id} className="rounded-xl border bg-card p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {canClear && (
-                        <input
-                          type="checkbox"
-                          aria-label={`Select audit record ${shortAuditId(log.id)}`}
-                          checked={selectedIds.includes(log.id)}
-                          onChange={(event) =>
-                            toggleOne(log.id, event.target.checked)
-                          }
-                          className="h-4 w-4 shrink-0 rounded border-input accent-primary"
-                        />
-                      )}
-                      <AuditActionBadge action={log.action} />
-                    </div>
-                    <time
-                      dateTime={log.created_at}
-                      className="shrink-0 text-xs text-muted-foreground"
-                    >
-                      {formatAuditDate(log.created_at)}
-                    </time>
-                  </div>
-                  <p className="mt-3 text-sm font-medium capitalize">
-                    {log.table_name}
-                  </p>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">
-                    {log.actor_email ?? "System"} ·{" "}
-                    <span className="font-mono">
-                      {shortAuditId(log.record_id)}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {changeCount} field{changeCount === 1 ? "" : "s"} changed
-                  </p>
-                  <Link
-                    prefetch={true}
-                    href={detailHref(log.id)}
-                    className="mt-3 inline-flex text-sm font-medium text-primary hover:underline"
-                  >
-                    View changes
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <AuditLogCards
+            logs={logs}
+            canClear={canClear}
+            allSelected={allSelected}
+            selectedIds={selectedIds}
+            toggleAll={toggleAll}
+            toggleOne={toggleOne}
+            detailHref={detailHref}
+          />
         </>
       )}
 

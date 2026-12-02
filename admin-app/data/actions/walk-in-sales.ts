@@ -86,9 +86,10 @@ export async function createWalkInSaleAction(
       p_city: input.city,
       p_province: input.province,
       p_postal_code: input.postalCode,
-      p_items: input.items.map(({ variantId, quantity }) => ({
+      p_items: input.items.map(({ variantId, quantity, unitIds }) => ({
         variant_id: variantId,
         quantity,
+        unit_ids: unitIds,
       })),
     };
     const result = input.paymentMethod === 'home_credit' && homeCreditDetails

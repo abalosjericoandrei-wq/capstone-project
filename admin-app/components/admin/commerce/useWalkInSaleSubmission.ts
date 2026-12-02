@@ -30,7 +30,7 @@ export function useWalkInSaleSubmission() {
     if (!submitting.current) setError(null);
   }
 
-  async function submit(payload: unknown, totalMinor: number, blockingReason: string | null) {
+  async function submit(payload: unknown, totalMinor: number, blockingReason: string | null, markSaved: () => void) {
     if (submitting.current) return;
     setError(null);
     if (blockingReason) return setError({ message: blockingReason });
@@ -74,6 +74,9 @@ export function useWalkInSaleSubmission() {
       // Submit the original values. The server validates and converts financing amounts.
       const result = await createWalkInSaleAction(payload);
       if (!result.success) {
+        if (!result.outcomeUncertain) {
+          void queryClient.invalidateQueries({ queryKey: ['commerce', 'walk-in-catalog'] });
+        }
         setError({
           message: result.outcomeUncertain ? uncertainOutcome : result.error,
           fieldErrors: result.fieldErrors,
@@ -81,6 +84,7 @@ export function useWalkInSaleSubmission() {
         });
         return;
       }
+      markSaved();
       void invalidateProducts();
       void queryClient.invalidateQueries({ queryKey: adminOrdersQueryKey });
       toast.success('Walk-in sale completed.');

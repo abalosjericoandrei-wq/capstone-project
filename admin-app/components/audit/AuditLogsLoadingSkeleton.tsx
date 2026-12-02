@@ -95,7 +95,7 @@ export function AuditLogsLoadingSkeleton({
       )}
 
       <div
-        className="hidden overflow-hidden rounded-xl border md:block"
+        className="hidden min-w-0 overflow-x-auto rounded-xl border lg:block"
         aria-hidden="true"
       >
         <table className="w-full text-sm">
@@ -111,10 +111,7 @@ export function AuditLogsLoadingSkeleton({
                 "Changes",
                 "",
               ].map((heading, index) => (
-                <th
-                  key={`${heading}-${index}`}
-                  className="px-4 py-3 font-medium"
-                >
+                <th key={`${heading}-${index}`} className="px-4 py-3">
                   {heading || <span className="sr-only">Details</span>}
                 </th>
               ))}
@@ -128,7 +125,7 @@ export function AuditLogsLoadingSkeleton({
         </table>
       </div>
 
-      <ul className="space-y-3 md:hidden" aria-hidden="true">
+      <ul className="space-y-3 lg:hidden" aria-hidden="true">
         {[0, 1, 2, 3, 4, 5].map((item) => (
           <AuditCardSkeleton key={item} canClear={canClear} />
         ))}

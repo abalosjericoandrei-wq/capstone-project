@@ -4,12 +4,13 @@ import test from 'node:test';
 import { actionContext } from './helpers/admin-action-test.mjs';
 
 const { createWalkInSaleAction } = await import('../data/actions/walk-in-sales.ts');
-const { getWalkInCartPricing } = await import('../data/commerce/walk-in-sales.ts');
+const { getWalkInCartPricing, walkInUnitsComplete } = await import('../data/commerce/walk-in-sales.ts');
 
 const staff = { scope: 'staff', permissions: ['admin.access', 'orders.manage'] };
 const branchId = randomUUID();
 const variantId = randomUUID();
 const orderId = randomUUID();
+const unitIds = [randomUUID(), randomUUID()];
 const cashSale = {
   customerName: ' Test Customer ',
   contactNumber: '09171234567',
@@ -25,7 +26,7 @@ const cashSale = {
   postalCode: null,
   homeCreditDetails: null,
   couponCode: ' TEST ',
-  items: [{ variantId, quantity: 2 }],
+  items: [{ variantId, quantity: 2, unitIds }],
 };
 const homeCreditSale = {
   ...cashSale,
@@ -48,7 +49,7 @@ const sharedArgs = {
   p_city: null,
   p_province: null,
   p_postal_code: null,
-  p_items: [{ variant_id: variantId, quantity: 2 }],
+  p_items: [{ variant_id: variantId, quantity: 2, unit_ids: unitIds }],
   p_coupon_code: 'TEST',
 };
 
@@ -151,4 +152,13 @@ test('walk-in checkout distinguishes a rejected sale from an uncertain outcome',
     assert.deepEqual(await context.run(() => createWalkInSaleAction(cashSale)), expected);
     assert.equal(context.calls.length, 1);
   }
+});
+
+test('walk-in e-bike quantities require distinct selections from the current branch catalog', () => {
+  const products = [{ variant_id: variantId, product_type: 'ebike', physicalUnits: unitIds.map((id) => ({ id })) }];
+  assert.equal(walkInUnitsComplete(cashSale.items, products), true);
+  assert.equal(walkInUnitsComplete([{ variantId, quantity: 2, unitIds: [unitIds[0], null] }], products), false);
+  assert.equal(walkInUnitsComplete([{ variantId, quantity: 2, unitIds: [unitIds[0], unitIds[0]] }], products), false);
+  assert.equal(walkInUnitsComplete(cashSale.items, [{ ...products[0], physicalUnits: [{ id: unitIds[0] }] }]), false);
+  assert.equal(walkInUnitsComplete([{ variantId, quantity: 2 }], [{ variant_id: variantId, product_type: 'part' }]), true);
 });

@@ -37,6 +37,23 @@ export interface AuditFieldChange {
 
 const FIELD_LABELS: Record<string, string> = {
   id: 'ID',
+  actor_id: 'Performed by',
+  user_id: 'Performed by',
+  staff_id: 'Performed by',
+  customer_id: 'Customer',
+  branch_id: 'Branch',
+  source_branch_id: 'From branch',
+  destination_branch_id: 'To branch',
+  target_branch_id: 'To branch',
+  product_id: 'Product',
+  variant_id: 'Product',
+  order_id: 'Related order / reference',
+  reference_id: 'Related order / reference',
+  transfer_id: 'Related stock transfer',
+  appointment_id: 'Related service appointment',
+  unit_id: 'Physical unit',
+  ebike_unit_id: 'Physical unit',
+  quantity_delta: 'Stock change',
   role_id: 'Role ID',
   full_name: 'Full name',
   avatar_url: 'Avatar URL',
@@ -58,6 +75,7 @@ const FIELD_LABELS: Record<string, string> = {
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'medium',
   timeStyle: 'short',
+  timeZone: 'Asia/Manila',
 });
 
 export function parseAuditAction(value?: string): AuditAction | undefined {
@@ -101,11 +119,11 @@ export function formatAuditDate(value: string): string {
 
 export function humanizeField(key: string): string {
   if (FIELD_LABELS[key]) return FIELD_LABELS[key];
-  const words = key.replace(/_/g, ' ');
+  const words = key.replace(/_minor$/, '').replace(/_/g, ' ');
   return capitalize(words);
 }
 
-function toRecord(data: Json | null): Record<string, Json | undefined> {
+export function auditSnapshot(data: Json | null): Record<string, Json | undefined> {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
   return data as Record<string, Json | undefined>;
 }
@@ -113,14 +131,15 @@ function toRecord(data: Json | null): Record<string, Json | undefined> {
 export function getAuditFieldChanges(
   oldData: Json | null,
   newData: Json | null,
-  action: string
+  action: string,
+  includeUpdatedAt = false,
 ): AuditFieldChange[] {
-  const before = toRecord(oldData);
-  const after = toRecord(newData);
+  const before = auditSnapshot(oldData);
+  const after = auditSnapshot(newData);
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
 
   return [...keys]
-    .filter((key) => key !== 'updated_at')
+    .filter((key) => includeUpdatedAt || key !== 'updated_at')
     .map((key) => ({ key, oldValue: before[key], newValue: after[key] }))
     .filter(({ oldValue, newValue }) => {
       if (action !== 'update') return true;
@@ -135,14 +154,34 @@ export function getAuditFieldChanges(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export function formatAuditValue(value: Json | undefined, key?: string): string {
-  if (value === null || value === undefined) return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'string') return value === '' ? '—' : value;
-  if (typeof value === 'number' && key?.endsWith('_minor')) return formatPhp(value);
-  if (typeof value === 'number') return String(value);
-  return JSON.stringify(value, null, 2);
+const AUDIT_UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
+
+export function isAuditReference(value: Json | undefined): value is string {
+  return typeof value === 'string' && value.length === 36 && /^([0-9a-f]{8})(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }
+
+export function formatAuditValue(value: Json | undefined, key?: string): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number' && key?.endsWith('_minor')) return formatPhp(value);
+  if (typeof value === 'number' && key === 'quantity_delta') {
+    return `${value > 0 ? '+' : ''}${value} unit${Math.abs(value) === 1 ? '' : 's'}`;
+  }
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'object') return 'See raw snapshots for details';
+  if (isAuditReference(String(value))) return 'Reference unavailable';
+  if (key?.endsWith('_at') && !Number.isNaN(Date.parse(value))) {
+    return formatAuditDate(value) + ' (Philippine time)';
+  }
+  if (value === 'walk_in') return 'Walk-in';
+  if (value === 'home_credit') return 'Home Credit';
+  if (value === 'gcash') return 'GCash';
+  if (/^[a-z]+(?:_[a-z]+)*$/.test(value) && (value.includes('_') || /(?:status|type|method|provider|source|scope|fulfillment)$/.test(key ?? ''))) {
+    return humanizeField(value);
+  }
+  return value.replace(AUDIT_UUID, '[reference]');
+}
+
 
 export function shortAuditId(value: string | null): string {
   if (!value) return '—';

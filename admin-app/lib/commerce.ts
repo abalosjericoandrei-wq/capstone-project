@@ -46,17 +46,23 @@ export function buildOrdersHref({
   search,
   status,
   branchId,
+  startDate,
+  endDate,
 }: {
   view?: string;
   search?: string;
   status?: string;
   branchId?: string;
+  startDate?: string;
+  endDate?: string;
 }) {
   const params = new URLSearchParams();
   if (search?.trim()) params.set('q', search.trim());
   if (view) params.set('view', view);
   if (status) params.set('status', status);
   if (branchId) params.set('branch', branchId);
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
 
   const query = params.toString();
   return `/admin/orders${query ? `?${query}` : ''}`;

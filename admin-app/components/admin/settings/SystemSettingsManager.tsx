@@ -7,7 +7,6 @@ import { BranchServiceHoursSettings } from '@/components/admin/settings/BranchSe
 import { PaymentRecipientEditor } from '@/components/admin/settings/PaymentRecipientEditor';
 import { LegalPoliciesSettings } from '@/components/admin/settings/LegalPoliciesSettings';
 import { CheckoutPhoneVerificationSettings } from '@/components/admin/settings/CheckoutPhoneVerificationSettings';
-import { PAYMENT_PROVIDER_OPTIONS } from '@/data/commerce/payment-recipients';
 import type { AdminSystemSettings } from '@/data/commerce/system-settings';
 
 type SettingsTab = 'business' | 'service-hours' | 'checkout' | 'payments' | 'policies';
@@ -131,23 +130,7 @@ export function SystemSettingsManager({
         hidden={activeTab !== 'payments'}
         className="space-y-4"
       >
-        <header>
-          <h2 className="text-xl font-semibold tracking-tight">Online payment recipients</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Add fallback accounts, then deactivate any recipient that is temporarily unavailable.
-          </p>
-        </header>
-        <div className="grid min-w-0 gap-4">
-          {PAYMENT_PROVIDER_OPTIONS.map(({ value }) => (
-            <PaymentRecipientEditor
-              key={value}
-              provider={value}
-              recipients={settings.paymentRecipients.filter(
-                (recipient) => recipient.provider === value
-              )}
-            />
-          ))}
-        </div>
+        <PaymentRecipientEditor recipients={settings.paymentRecipients} />
       </section>
 
       <section

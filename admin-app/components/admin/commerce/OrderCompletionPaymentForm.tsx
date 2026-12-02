@@ -1,5 +1,7 @@
 "use client";
 
+import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -25,12 +27,14 @@ export function OrderCompletionPaymentForm({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [provider, setProvider] = useState("");
   const [reference, setReference] = useState("");
+  const actionRef = useRevealOrderAction<HTMLFormElement>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountMinor = parsePhpAmount(amount);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
     if (amountMinor === null || amountMinor < 0) {
       setError("Enter a valid amount received.");
@@ -61,6 +65,7 @@ export function OrderCompletionPaymentForm({
         return;
       }
 
+      markSaved();
       toast.success("Order completed and payment recorded.");
       onComplete();
     } catch (actionError) {
@@ -76,8 +81,8 @@ export function OrderCompletionPaymentForm({
   };
 
   return (
-    <form
-      className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4"
+    <form ref={actionRef} data-admin-edit
+      className="scroll-mt-20 space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4"
       onSubmit={submit}
     >
       <div>
@@ -151,7 +156,7 @@ export function OrderCompletionPaymentForm({
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={onCancel}
+          data-admin-cancel onClick={onCancel}
         >
           Cancel
         </Button>

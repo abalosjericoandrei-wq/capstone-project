@@ -27,6 +27,7 @@ const ORDER_REALTIME_TABLES: RealtimeTable[] = [
 const MANAGER_REALTIME_TABLES: RealtimeTable[] = [
   ...ORDER_REALTIME_TABLES,
   'order_home_credit_details',
+  'ebike_units',
 ];
 
 function OrdersHeaderAction({

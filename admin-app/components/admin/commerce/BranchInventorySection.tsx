@@ -127,8 +127,8 @@ export function BranchInventorySection({
   }
   const metrics = [
     { label: "Total Units on Hand", value: totalOnHand },
-    { label: "Out-of-Stock Rows", value: rows.filter((row) => stockFor(row).onHand === 0).length },
-    { label: "Units Needing IDs", value: totalNeedsIds },
+    { label: "Out-of-Stock Rows", emphasis: "text-destructive", value: rows.filter((row) => stockFor(row).onHand === 0).length },
+    { label: "Units Needing IDs", emphasis: "text-amber-800 dark:text-amber-200", value: totalNeedsIds },
   ];
   const selectedVariant = selected ? variantById.get(selected.variant_id) : null;
   const selectedProduct = productById.get(selectedVariant?.product_id ?? "");
@@ -136,71 +136,71 @@ export function BranchInventorySection({
   return (
     <section className="space-y-4">
       <header className="space-y-3">
-        <div>
-          <h2 className="text-xl font-semibold">Branch inventory</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Update on-hand stock; orders do not hold stock until confirmed.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex min-w-0 grow basis-full flex-wrap items-end gap-3 md:basis-[43.5rem]">
-            <Input
-              label="Search"
-              type="search"
-              placeholder="Search product, variant, or SKU..."
-              leadingIcon={<Search className="size-4" />}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              containerClassName="w-full sm:w-80 sm:shrink-0"
-            />
-            <Select label="Stock status" value={status} onValueChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }} containerClassName="w-full sm:w-40">
-              <option value="all">All</option>
-              <option value="in-stock">In stock</option>
-              <option value="out-of-stock">Out of stock</option>
-              <option value="needs-ids">Needs IDs</option>
-            </Select>
-            {assignedBranchId ? (
-              <div className="w-full min-w-0 space-y-1.5 sm:w-48">
-                <p className="text-sm font-medium">Assigned branch</p>
-                <p className="h-11 truncate rounded-md border bg-muted/40 px-3 leading-[2.625rem] text-sm">
-                  {branches[0]?.name ?? "Assigned branch"}
-                </p>
-              </div>
-            ) : (
-              <Select
-                label="Branch"
-                value={branchId}
-                onValueChange={(value) => {
-                  setBranchId(value);
-                  setPage(1);
-                }}
-                containerClassName="w-full sm:w-48"
-              >
-                <option value="all">All branches</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </Select>
-            )}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-xl font-semibold">Branch inventory</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Update on-hand stock; orders do not hold stock until confirmed.
+            </p>
           </div>
           {canManageProducts && (
             <Button
               type="button"
               size="sm"
-              className="ml-auto h-11 w-full shrink-0 sm:w-auto"
+              className="h-11 w-full shrink-0 sm:w-auto"
               disabled={!branches.length || !stockVariants.length}
               onClick={() => setReceiveStockOpen(true)}
             >
               Receive Stock
             </Button>
+          )}
+        </div>
+        <div className="grid min-w-0 items-end gap-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <Input
+            label="Search"
+            type="search"
+            placeholder="Search product, variant, or SKU..."
+            leadingIcon={<Search className="size-4" />}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            containerClassName="w-full min-w-0"
+          />
+          <Select label="Stock status" value={status} onValueChange={(value) => {
+            setStatus(value);
+            setPage(1);
+          }} containerClassName="w-full min-w-0">
+            <option value="all">All</option>
+            <option value="in-stock">In stock</option>
+            <option value="out-of-stock">Out of stock</option>
+            <option value="needs-ids">Needs IDs</option>
+          </Select>
+          {assignedBranchId ? (
+            <div className="w-full min-w-0 space-y-1.5">
+              <p className="text-sm font-medium">Assigned branch</p>
+              <p className="h-11 truncate rounded-md border bg-muted/40 px-3 leading-[2.625rem] text-sm">
+                {branches[0]?.name ?? "Assigned branch"}
+              </p>
+            </div>
+          ) : (
+            <Select
+              label="Branch"
+              value={branchId}
+              onValueChange={(value) => {
+                setBranchId(value);
+                setPage(1);
+              }}
+              containerClassName="w-full min-w-0"
+            >
+              <option value="all">All branches</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </Select>
           )}
         </div>
       </header>
@@ -211,10 +211,10 @@ export function BranchInventorySection({
         </p>
       )}
       <dl className="grid grid-cols-3 divide-x rounded-xl border bg-card">
-        {metrics.map(({ label, value }) => (
+        {metrics.map(({ label, value, emphasis }) => (
           <div key={label} className="min-w-0 space-y-1 px-3 py-3 sm:px-4">
             <dt className="text-xs leading-4 text-muted-foreground">{label}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{value.toLocaleString()}</dd>
+            <dd className={`text-lg font-semibold tabular-nums ${value > 0 ? emphasis ?? "" : ""}`}>{value.toLocaleString()}</dd>
           </div>
         ))}
       </dl>

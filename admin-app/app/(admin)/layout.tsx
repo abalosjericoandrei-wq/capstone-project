@@ -1,3 +1,4 @@
+import { UnsavedChangesGuard } from '@/components/admin/UnsavedChangesGuard';
 import { AdminLiveAlerts } from '@/components/admin/notifications/AdminLiveAlerts';
 import { requireStaff } from '@/data/auth/guards';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -14,6 +15,7 @@ export default async function AdminLayout({
     <AdminProvider profile={profile}>
       <DashboardShell user={profile}>
         <AdminLiveAlerts />
+        <UnsavedChangesGuard />
         {children}
       </DashboardShell>
     </AdminProvider>

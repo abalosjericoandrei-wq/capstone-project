@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
@@ -70,15 +70,27 @@ test('Today uses Manila dates, Upcoming uses confirmed, and History keeps all da
       return Response.json(request.pathname.endsWith('/branches') ? [{ id: 'branch-a', name: 'Main' }] : []);
     } },
   });
-  for (const view of ['today', 'upcoming', 'history']) {
-    const result = await getCommerceOrders(client, orderFiltersSchema.parse({ view }), true);
+  for (const filters of [
+    { view: 'today' },
+    { view: 'upcoming' },
+    { view: 'history' },
+    { view: 'history', q: 'NJET', startDate: '2026-12-01', endDate: '2026-12-02' },
+  ]) {
+    const result = await getCommerceOrders(client, orderFiltersSchema.parse(filters), true);
     assert.deepEqual(result.data, []);
   }
-  const [today, upcoming, history] = requests;
-  const [start, end] = today.getAll('created_at');
-  assert.match(start, /^gte\..*T00:00:00\+08:00$/);
-  assert.match(end, /^lt\..*T00:00:00\+08:00$/);
-  assert.equal(Date.parse(end.slice(3)) - Date.parse(start.slice(4)), 86_400_000);
+  const [today, upcoming, history, range] = requests;
+  const activityFilter = today.get('or');
+  const [, start, end] = activityFilter.match(/created_at\.gte\.([^,]+),created_at\.lt\.([^)]+)/);
+  assert.ok(start.endsWith('T00:00:00+08:00'));
+  assert.ok(end.endsWith('T00:00:00+08:00'));
+  assert.equal(Date.parse(end) - Date.parse(start), 86_400_000);
+  for (const column of ['created_at', 'completed_at', 'cancelled_at', 'updated_at']) {
+    assert.ok(activityFilter.includes(`and(${column}.gte.${start},${column}.lt.${end})`));
+    assert.ok(range.getAll('or')[1].includes(`and(${column}.gte.2026-12-01T00:00:00+08:00,${column}.lt.2026-12-03T00:00:00+08:00)`));
+  }
+  assert.match(range.getAll('or')[0], /order_number\.ilike/);
+  assert.match(history.get('order'), /^transaction_at\.desc/);
   assert.equal(today.has('status'), false);
   assert.equal(upcoming.get('status'), 'in.(confirmed)');
   assert.equal(history.has('status'), false);

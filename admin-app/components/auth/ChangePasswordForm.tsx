@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -32,7 +33,7 @@ export function ChangePasswordForm() {
     },
   });
 
-  const onSubmit = async (data: ChangePasswordInput) => {
+  const onSubmit = async (data: ChangePasswordInput, markSaved: () => void) => {
     setServerError(null);
 
     const formData = new FormData();
@@ -43,6 +44,7 @@ export function ChangePasswordForm() {
     const result = await changePasswordAction(formData);
 
     if (result.success) {
+      markSaved();
       toast.success('Password updated successfully.');
       reset();
     } else {
@@ -52,7 +54,10 @@ export function ChangePasswordForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <form data-admin-edit onSubmit={(event) => {
+        const markSaved = prepareAdminFormSave(event.currentTarget);
+        void handleSubmit((data) => onSubmit(data, markSaved))(event);
+      }} className="space-y-4" noValidate>
       <div className="space-y-2">
         <label htmlFor="currentPassword" className="text-sm font-medium">
           Current password

@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -34,6 +35,7 @@ export function UserBranchForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setSaving(true);
     setError(null);
     const formData = new FormData();
@@ -46,6 +48,7 @@ export function UserBranchForm({
         toast.error(result.error);
         return;
       }
+      markSaved();
       toast.success('Branch assignment updated.');
       await invalidateUsers();
       router.refresh();
@@ -61,7 +64,7 @@ export function UserBranchForm({
 
   return (
     <div className="space-y-1">
-      <form onSubmit={submit} className={compact ? "flex items-end gap-2" : "flex flex-col gap-2 sm:flex-row sm:items-end"}>
+      <form data-admin-edit onSubmit={submit} className={compact ? "flex items-end gap-2" : "flex flex-col gap-2 sm:flex-row sm:items-end"}>
         <Select
           label={<span className="sr-only">Branch for {user.email}</span>}
           value={selected}

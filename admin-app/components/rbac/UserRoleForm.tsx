@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -50,6 +51,7 @@ export function UserRoleForm({ user, roles, actor, compact = false }: UserRoleFo
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setError(null);
     setIsSaving(true);
 
@@ -61,6 +63,7 @@ export function UserRoleForm({ user, roles, actor, compact = false }: UserRoleFo
       const result = await assignUserRoleAction(formData);
 
       if (result.success) {
+        markSaved();
         toast.success('Role updated.');
         await Promise.all([invalidateRoles(), invalidateUsers()]);
         router.refresh();
@@ -79,7 +82,7 @@ export function UserRoleForm({ user, roles, actor, compact = false }: UserRoleFo
 
   return (
     <div>
-      <form
+      <form data-admin-edit
         onSubmit={handleSubmit}
         className={compact ? "flex items-center gap-2 pt-1" : "flex flex-col gap-2 sm:flex-row sm:items-center"}
       >

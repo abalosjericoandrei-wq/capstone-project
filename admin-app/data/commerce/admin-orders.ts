@@ -14,13 +14,13 @@ export type StaffOrder = Pick<
   | 'id' | 'order_number' | 'customer_name' | 'contact_number' | 'fulfillment'
   | 'phone_verification_status' | 'phone_verified_at' | 'phone_verified_by'
   | 'order_source' | 'cash_tendered_minor'
-  | 'branch_name' | 'delivery_zone_name' | 'address_line1' | 'barangay'
+  | 'branch_id' | 'branch_name' | 'delivery_zone_name' | 'address_line1' | 'barangay'
   | 'city' | 'province' | 'postal_code' | 'payment_method' | 'payment_provider'
   | 'payment_recipient_id'
   | 'payment_reference' | 'status' | 'cancellation_reason' | 'total_minor' | 'discount_total_minor'
   | 'applied_coupon_code' | 'delivery_fee_minor'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
-  | 'home_credit_downpayment_due_minor' | 'created_at'
+  | 'home_credit_downpayment_due_minor' | 'created_at' | 'completed_at' | 'cancelled_at' | 'updated_at'
 > & {
   paymentRecipientName: string | null;
   items: Pick<
@@ -66,7 +66,7 @@ export async function getCommerceOrders(
         discount_total_minor, applied_coupon_code,
         delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
         home_credit_downpayment_due_minor,
-        created_at
+        created_at, completed_at, cancelled_at, updated_at
       `);
     const searchTerm = filters.q.replace(/[%,()]/g, ' ').trim();
     if (searchTerm) {
@@ -78,10 +78,20 @@ export async function getCommerceOrders(
     const viewStatuses = ORDER_VIEW_STATUSES[view];
     if (viewStatuses.length) orderQuery = orderQuery.in('status', viewStatuses);
     if (view === 'attention') orderQuery = orderQuery.order('status').order('updated_at', { ascending: false });
-    if (view === 'today') {
-      const today = getManilaToday();
-      orderQuery = orderQuery.gte('created_at', today + 'T00:00:00+08:00')
-        .lt('created_at', addCalendarDays(today, 1) + 'T00:00:00+08:00');
+    const today = view === 'today' ? getManilaToday() : undefined;
+    const startDate = today ?? filters.startDate;
+    const endDate = today ?? filters.endDate;
+    if (startDate || endDate) {
+      const start = startDate && startDate + 'T00:00:00+08:00';
+      const end = endDate && addCalendarDays(endDate, 1) + 'T00:00:00+08:00';
+      const dates = ['created_at', 'completed_at', 'cancelled_at', 'updated_at'];
+      orderQuery = orderQuery.or(dates.map((column) => {
+        if (start && end) return `and(${column}.gte.${start},${column}.lt.${end})`;
+        return start ? `${column}.gte.${start}` : `${column}.lt.${end}`;
+      }).join(','));
+    }
+    if (view === 'history' || view === 'today') {
+      orderQuery = orderQuery.order('transaction_at', { ascending: false });
     }
     if (filters.status) orderQuery = orderQuery.eq('status', filters.status);
     const branchId = branchScope ?? filters.branch;

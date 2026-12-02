@@ -175,6 +175,10 @@ export type DatabaseCommerceFunctions = {
     Args: Record<PropertyKey, never>;
     Returns: { id: string; name: string }[];
   };
+  list_walk_in_physical_units: {
+    Args: { p_branch_id: string; p_variant_ids: string[] };
+    Returns: { id: string; variant_id: string; serial_number: string; motor_number: string }[];
+  };
   walk_in_catalog: {
     Args: { p_branch_id: string };
     Returns: {
@@ -227,8 +231,28 @@ export type DatabaseCommerceFunctions = {
     Returns: string;
   };
   confirm_commerce_order: {
+    Args: { p_order_id: string; p_unit_assignments?: { item_id: string; unit_id: string }[] };
+    Returns: undefined;
+  };
+  reassign_order_physical_units: {
+    Args: { p_order_id: string; p_assignments: { item_id: string; previous_unit_id: string; unit_id: string }[] };
+    Returns: undefined;
+  };
+  list_order_physical_units: {
+    Args: { p_order_ids: string[]; p_include_available: boolean };
+    Returns: { id: string; order_item_id: string; serial_number: string; motor_number: string; assigned: boolean }[];
+  };
+  release_order_reservation: {
     Args: { p_order_id: string };
     Returns: undefined;
+  };
+  transfer_order_branch: {
+    Args: { p_order_id: string; p_target_branch_id: string; p_reason?: string };
+    Returns: undefined;
+  };
+  list_order_transfer_branches: {
+    Args: { p_order_id: string };
+    Returns: { id: string; name: string }[];
   };
   cancel_commerce_order: {
     Args: { p_order_id: string; p_reason: string };

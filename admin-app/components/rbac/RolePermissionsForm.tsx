@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -40,6 +41,7 @@ export function RolePermissionsForm({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setError(null);
     setIsSaving(true);
 
@@ -47,6 +49,7 @@ export function RolePermissionsForm({
       const result = await updateRolePermissionsAction(roleId, keys);
 
       if (result.success) {
+        markSaved();
         await Promise.all([invalidateRoles(), invalidateUsers()]);
         toast.success('Permissions updated.');
         router.refresh();
@@ -64,7 +67,7 @@ export function RolePermissionsForm({
   };
 
   return (
-    <form
+    <form data-admin-edit
       onSubmit={handleSubmit}
       className="space-y-4 rounded-xl border bg-card p-5"
     >

@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -77,6 +78,7 @@ export function BranchServiceHoursSettings({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError('');
     try {
@@ -86,6 +88,7 @@ export function BranchServiceHoursSettings({
         toast.error(result.error);
         return;
       }
+      markSaved();
       await invalidateSettings();
       router.refresh();
       toast.success('Branch service hours saved.');
@@ -130,7 +133,7 @@ export function BranchServiceHoursSettings({
           ? 'Saved weekly hours are active for this branch.'
           : 'No weekly hours are saved yet. Customer availability stays unconfirmed until you save a schedule.'}
       </p>
-      <form className="space-y-3" onSubmit={submit}>
+      <form data-admin-edit className="space-y-3" onSubmit={submit}>
         <div className="divide-y rounded-lg border">
           {schedule.map((day) => (
             <div key={day.dayOfWeek} className="grid gap-3 p-3 sm:grid-cols-[minmax(8rem,1fr)_2fr] sm:items-center">

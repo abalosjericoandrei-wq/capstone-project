@@ -144,7 +144,7 @@ type InventoryMovement = {
   variant_id: string;
   quantity_delta: number;
   movement_type: 'opening_balance' | 'adjustment' | 'order_confirmed'
-    | 'order_cancelled' | 'serial_identified' | 'serial_stock_received'
+    | 'order_cancelled' | 'order_reservation_released' | 'serial_identified' | 'serial_stock_received'
     | 'stock_received' | 'transfer_dispatched' | 'transfer_received'
     | 'warranty_return_received' | 'warranty_replacement_reserved' | 'warranty_reservation_released' | 'warranty_replacement_handed_over';
   reference_id: string | null;

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +22,7 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
   canReview: boolean;
   onReviewed: () => void;
 }) {
+  const editForm = useRef<HTMLFormElement>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +37,7 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
   ];
 
   async function review(next: "approved" | "rejected") {
+    const markSaved = prepareAdminFormSave(editForm.current);
     setBusy(true);
     setError(undefined);
     try {
@@ -47,6 +50,7 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
         setError(result.error);
         return;
       }
+      markSaved();
       setRejecting(false);
       setReason("");
       onReviewed();
@@ -77,12 +81,12 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
       {document.rejection_reason && <p className="whitespace-pre-wrap break-words text-sm text-destructive">{document.rejection_reason}</p>}
       {!rejecting && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {rejecting && canReview && (
-        <Modal open title={`Reject ${label.toLowerCase()}?`} onClose={() => { if (!busy) setRejecting(false); }}
+        <Modal open title={`Reject ${label.toLowerCase()}?`} onClose={() => { if (!busy) { setReason(""); setRejecting(false); } }}
           footer={<div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setRejecting(false)}>Go back</Button>
+            <Button type="button" variant="outline" disabled={busy} data-admin-cancel onClick={() => { setReason(""); setRejecting(false); }}>Go back</Button>
             <Button type="button" variant="destructive" loading={busy} disabled={reason.trim().length < 3} onClick={() => void review("rejected")}>Confirm rejection</Button>
           </div>}>
-          <div className="space-y-3">
+          <form data-admin-edit ref={editForm} className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (!busy && reason.trim().length >= 3) void review("rejected"); }}>
             <p className="text-sm text-muted-foreground">The customer will see this reason and can upload a replacement.</p>
             <div className="flex flex-wrap gap-2">
               {presets.map((preset) => <Button key={preset} type="button" variant="outline" size="sm" disabled={busy} onClick={() => setReason(preset)}>{preset}</Button>)}
@@ -90,7 +94,7 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
             <Textarea label="Rejection reason" required maxLength={1500} value={reason} disabled={busy}
               onChange={(event) => setReason(event.target.value)} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          </div>
+          </form>
         </Modal>
       )}
     </div>

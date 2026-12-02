@@ -188,4 +188,36 @@ test('Messenger migration deduplicates echoes, retains staff attribution, and pr
   assert.deepEqual(placeholder.image_paths, []);
   const preview = await db.query('select last_message_deleted, last_sender_role from public.support_chat_list_threads() where id = $1', [thread.id]);
   assert.deepEqual(preview.rows, [{ last_message_deleted: true, last_sender_role: 'staff' }]);
+
+  await db.exec(`
+    reset role;
+    alter table public.users add column role_id uuid, add column avatar_url text, add column full_name text;
+    insert into public.roles values ('00000000-0000-4000-8000-000000000002', 'staff', false);
+    update public.users set role_id = '00000000-0000-4000-8000-000000000002', full_name = 'Sam', avatar_url = 'https://example.com/avatar.jpg';
+    create or replace function public.current_user_has_permission(text) returns boolean language sql as
+      $$ select coalesce(current_setting('test.manage', true) = 'on', false)
+        and ($1 <> 'admin.access' or coalesce(current_setting('test.admin', true) = 'on', false)) $$;
+  `);
+  await db.exec(await readFile(new URL('20240101000160_staff_group_chat.sql', migrations), 'utf8'));
+  await db.exec("set test.admin = 'on'; set role authenticated");
+  const pinned = () => db.query("select * from public.support_chat_list_threads('staff_group')");
+  const staffThread = (await pinned()).rows[0];
+  assert.equal(staffThread.channel, 'staff_group');
+  assert.equal(staffThread.last_message_body, null);
+  assert.ok((await list()).rows.every((row) => row.id !== staffThread.id));
+  const sendStaff = () => db.query("select public.support_chat_send_message($1, 'Internal message')", [staffThread.id]);
+  await sendStaff();
+  const groupHistory = () => db.query('select * from public.support_chat_staff_history($1, null, null)', [staffThread.id]);
+  const staffMessage = (await groupHistory()).rows[0];
+  assert.equal(staffMessage.sender_name, 'Sam');
+  assert.equal(staffMessage.sender_avatar_url, 'https://example.com/avatar.jpg');
+  assert.equal((await pinned()).rows[0].last_message_body, 'Internal message');
+  await db.exec("set test.admin = 'off'");
+  assert.deepEqual((await pinned()).rows, []);
+  assert.deepEqual((await groupHistory()).rows, []);
+  assert.deepEqual((await db.query('select id from public.support_chat_messages where thread_id = $1', [staffThread.id])).rows, []);
+  await assert.rejects(sendStaff(), /permission to use Staff Group Chat/);
+  await db.exec('reset role');
+  const groupBroadcast = await db.query("select 1 from realtime.sent where topic = $1 and event = 'chat_changed' and private", ['support-chat:thread:' + staffThread.id]);
+  assert.ok(groupBroadcast.rows.length > 0);
 });

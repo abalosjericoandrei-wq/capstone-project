@@ -1,5 +1,7 @@
 'use client';
 
+import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -28,11 +30,13 @@ export function HomeCreditOrderCompletionForm({
     termsMonths: '',
     monthlyPayment: '',
   });
+  const actionRef = useRevealOrderAction<HTMLFormElement>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -46,6 +50,7 @@ export function HomeCreditOrderCompletionForm({
         toast.error(result.error);
         return;
       }
+      markSaved();
       toast.success('Home Credit order completed.');
       onComplete();
       router.refresh();
@@ -59,7 +64,7 @@ export function HomeCreditOrderCompletionForm({
   };
 
   return (
-    <form className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4" onSubmit={submit}>
+    <form ref={actionRef} data-admin-edit className="scroll-mt-20 space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4" onSubmit={submit}>
       <div>
         <h3 className="font-semibold">Complete Home Credit sale</h3>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -78,7 +83,7 @@ export function HomeCreditOrderCompletionForm({
         <Button type="submit" loading={busy}>
           Complete sale
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+        <Button type="button" variant="outline" disabled={busy} data-admin-cancel onClick={onCancel}>
           Cancel
         </Button>
       </div>
