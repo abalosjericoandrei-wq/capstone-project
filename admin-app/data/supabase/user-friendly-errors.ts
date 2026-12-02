@@ -231,6 +231,7 @@ const accountAndServiceRejections = new Set([
   'This request is no longer pending.',
   'This request is outside your branch access.',
   'This technician already has an appointment in that 30-minute slot.',
+  'This branch already has an appointment in that 30-minute slot. Choose another time.',
   'Use lowercase letters, numbers, and underscores for the slug.',
   'User not found.',
   'You cannot assign a role with permissions you do not have.',

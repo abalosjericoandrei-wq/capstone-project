@@ -195,6 +195,7 @@ export async function createStaffServiceAppointmentAction(
   const { data: slots, error: slotsError } = await supabase.rpc('customer_service_appointment_slots', {
     p_branch_id: branch.id,
     p_date: manilaDate,
+    p_technician_id: appointment.assignedTechnicianId,
   });
   if (slotsError) {
     console.error('Could not verify service time before creating an appointment.', slotsError);

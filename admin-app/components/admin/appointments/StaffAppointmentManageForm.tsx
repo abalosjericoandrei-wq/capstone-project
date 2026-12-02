@@ -68,7 +68,7 @@ export function StaffAppointmentManageForm({
   const showSlotPicker = (needsInitialBooking || rescheduling) && status !== 'no_show' && status !== 'completed';
   const scheduledDate = showSlotPicker ? date : initialDateTime.date;
   const scheduledTime = showSlotPicker ? time : initialDateTime.time;
-  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, appointment.branch_id, showSlotPicker ? date : '');
+  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, appointment.branch_id, showSlotPicker ? date : '', { excludeAppointmentId: appointment.id });
   const keepCurrentTime = Boolean(
     appointment.scheduled_at && scheduledTime &&
     scheduledDate === initialDateTime.date && scheduledTime === initialDateTime.time,

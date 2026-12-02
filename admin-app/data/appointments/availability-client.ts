@@ -37,7 +37,8 @@ export function useCustomerServiceAppointmentSlotsQuery(
 export function useStaffServiceAppointmentSlotsQuery(
   userId: string,
   branchId: string,
-  date: string
+  date: string,
+  options?: { technicianId?: string; excludeAppointmentId?: string },
 ) {
   return useQuery({
     queryKey: [
@@ -46,9 +47,10 @@ export function useStaffServiceAppointmentSlotsQuery(
       userId,
       branchId,
       date,
+      options,
     ],
     queryFn: async () => {
-      const result = await getStaffServiceAppointmentSlotsAction({ branchId, date });
+      const result = await getStaffServiceAppointmentSlotsAction({ branchId, date, ...options });
       if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
       return result.data;
     },

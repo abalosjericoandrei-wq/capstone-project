@@ -11,6 +11,7 @@ import {
   serviceAppointmentClosureIdSchema,
   customerServiceAvailabilitySchema,
   serviceAppointmentSlotsSchema,
+  staffServiceAppointmentSlotsSchema,
 } from '@/lib/validations/service-availability';
 
 export type CustomerServiceAppointmentSlots = {
@@ -85,7 +86,7 @@ export async function getStaffServiceAppointmentSlotsAction(
     PERMISSIONS.serviceAppointmentsManage,
     '/admin/appointments'
   );
-  const parsed = serviceAppointmentSlotsSchema.safeParse(payload);
+  const parsed = staffServiceAppointmentSlotsSchema.safeParse(payload);
   if (!parsed.success) {
     return { success: false, error: 'Choose a valid branch and service date.' };
   }
@@ -94,6 +95,8 @@ export async function getStaffServiceAppointmentSlotsAction(
     const { data, error } = await supabase.rpc('customer_service_appointment_slots', {
       p_branch_id: parsed.data.branchId,
       p_date: parsed.data.date,
+      p_technician_id: parsed.data.technicianId,
+      p_exclude_appointment_id: parsed.data.excludeAppointmentId,
     });
     if (error) throw error;
     const rows = data ?? [];

@@ -42,6 +42,11 @@ export const serviceAppointmentSlotsSchema = z.object({
   date: z.iso.date(),
 }).strict();
 
+export const staffServiceAppointmentSlotsSchema = serviceAppointmentSlotsSchema.extend({
+  technicianId: z.string().uuid().optional(),
+  excludeAppointmentId: z.string().uuid().optional(),
+});
+
 export const serviceAppointmentClosureCreateSchema = z.object({
   branchIds: z.array(z.string().uuid()).min(1, 'Select at least one branch.'),
   startsAt: z.string().datetime({ offset: true }).refine((value) => {
