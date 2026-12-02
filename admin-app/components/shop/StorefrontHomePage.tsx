@@ -8,6 +8,7 @@ import { getPublishedCustomerReleases } from "@/data/commerce/customer-releases"
 import { getFeaturedStorefrontBikes } from "@/data/commerce/catalog";
 import {
   getPublicStorefrontInfo,
+  getStorefrontPaymentOptions,
   getStorefrontHomeReviews,
 } from "@/data/commerce/storefront-home";
 import { getStartingVariant } from "@/data/commerce/storefront-starting-variant";
@@ -42,12 +43,13 @@ export async function StorefrontHomePage({
 }: {
   permissionError?: boolean;
 }) {
-  const [products, { business, branches }, reviews, releases] =
+  const [products, { business, branches }, reviews, releases, paymentOptions] =
     await Promise.all([
       getFeaturedStorefrontBikes(),
       getPublicStorefrontInfo(),
       getStorefrontHomeReviews(),
       getPublishedCustomerReleases(),
+      getStorefrontPaymentOptions(),
     ]);
   const models = (products ?? []).flatMap((product) => {
     const variant = getStartingVariant(product);
@@ -148,7 +150,7 @@ export async function StorefrontHomePage({
       </div>
 
       <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 md:space-y-16">
-        <StorefrontBenefitsSection />
+        <StorefrontBenefitsSection paymentOptions={paymentOptions} />
 
         <section aria-labelledby="featured-products">
           <div className="flex flex-wrap items-end justify-between gap-3">

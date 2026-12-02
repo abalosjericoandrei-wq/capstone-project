@@ -66,7 +66,7 @@ export async function createCommerceOrderAction(
   const input = validation.data;
   let orderId: string | null = null;
   try {
-    const { data, error } = await supabase.rpc('create_commerce_order_with_discount', {
+    const { data, error } = await supabase.rpc('create_checkout_order', {
       p_customer_name: input.customerName,
       p_contact_number: input.contactNumber,
       p_fulfillment: input.fulfillment,
@@ -96,6 +96,7 @@ export async function createCommerceOrderAction(
       })),
       p_coupon_code: input.couponCode,
       p_submission_id: input.submissionId,
+      p_payment_timing: input.paymentTiming,
     });
     if (error && ['P0001', '23505', '23503', '22P02', '23514', '23502'].includes(error.code)) {
       console.error('Checkout was rejected.', error);

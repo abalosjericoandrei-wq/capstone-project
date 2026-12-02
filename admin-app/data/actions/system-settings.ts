@@ -65,12 +65,14 @@ export async function savePaymentRecipientAction(
   }
 
   try {
-    await validateSettingsImage(
-      supabase,
-      PAYMENT_MEDIA_BUCKET,
-      parsed.data.paymentQrPath,
-      'payment QR image'
-    );
+    if (parsed.data.paymentQrPath) {
+      await validateSettingsImage(
+        supabase,
+        PAYMENT_MEDIA_BUCKET,
+        parsed.data.paymentQrPath,
+        'payment QR image'
+      );
+    }
     let previousQrPath: string | null = null;
     if (parsed.data.id) {
       const { data: previous, error: previousError } = await supabase
@@ -92,8 +94,10 @@ export async function savePaymentRecipientAction(
     const { error } = await supabase.from('payment_recipients').upsert({
       id: recipientId,
       provider: parsed.data.provider,
+      payment_method_name: parsed.data.paymentMethodName,
       recipient_name: parsed.data.recipientName,
-      account_details: parsed.data.accountDetails,
+      account_details: parsed.data.accountNumber,
+      instructions: parsed.data.instructions || null,
       payment_qr_path: parsed.data.paymentQrPath,
       active: parsed.data.active,
     }, { onConflict: 'id' });
@@ -109,6 +113,8 @@ export async function savePaymentRecipientAction(
     );
     revalidatePath('/admin/settings');
     revalidatePath('/checkout');
+    revalidatePath('/');
+    revalidatePath('/shop/view-product/[slug]', 'page');
     return {
       success: true,
       data: cleanupResults.some((removed) => !removed)
@@ -153,13 +159,15 @@ export async function deletePaymentRecipientAction(
     }
     if (deleteError) throw deleteError;
 
-    const removed = await removeStoredObject(
+    const removed = !recipient.payment_qr_path || await removeStoredObject(
       supabase,
       PAYMENT_MEDIA_BUCKET,
       recipient.payment_qr_path
     );
     revalidatePath('/admin/settings');
     revalidatePath('/checkout');
+    revalidatePath('/');
+    revalidatePath('/shop/view-product/[slug]', 'page');
     return {
       success: true,
       data: removed

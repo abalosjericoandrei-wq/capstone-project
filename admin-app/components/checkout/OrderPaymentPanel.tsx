@@ -15,7 +15,6 @@ import {
 } from '@/data/commerce/customer-order-payment-client';
 import { useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
 import { uploadOrderDocuments } from '@/data/commerce/documents-client';
-import { getPaymentProviderLabel } from '@/data/commerce/payment-recipients';
 import type { OrderDocument } from '@/types/commerce-order-tables';
 import type { CustomerOrderPayment } from '@/data/commerce/customer-payment';
 import { formatPhp } from '@/lib/commerce';
@@ -178,34 +177,39 @@ export function OrderPaymentPanel({
         <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">
-              {getPaymentProviderLabel(details.payment_provider)}
+              {details.payment_method_name}
             </p>
             <h2 className="mt-1 text-xl font-semibold">
               Pay {details.recipient_name} for your {details.payment_method === 'home_credit' ? 'Home Credit downpayment' : 'order'}
             </h2>
           </div>
-          <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center">
+          <div className={`grid gap-5 ${details.payment_qr_url ? "sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center" : ""}` }>
             <div className="space-y-3">
-              <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
-                {details.account_details}
-              </p>
+              <p className="break-words text-sm"><strong>Account number</strong> {details.account_details}</p>
+              {details.instructions && (
+                <p className="whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">
+                  {details.instructions}
+                </p>
+              )}
               <p className="text-sm">
                 Amount to pay: <strong>{formatPhp(details.payment_due_minor)}</strong>
               </p>
               <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Scan the QR code or use the account details above.</li>
+                <li>{details.payment_qr_url ? 'Scan the QR code or use the account number above.' : 'Use the account number above.'}</li>
                 <li>Pay the exact amount shown.</li>
                 <li>Enter the payment reference and upload your receipt.</li>
               </ol>
             </div>
-            <Image
-              src={details.payment_qr_url}
-              alt={`Payment QR code for ${details.recipient_name}`}
-              width={480}
-              height={480}
-              unoptimized
-              className="mx-auto aspect-square w-full max-w-48 rounded-md border bg-white object-contain p-2"
-            />
+            {details.payment_qr_url && (
+              <Image
+                src={details.payment_qr_url}
+                alt={`Payment QR code for ${details.recipient_name}`}
+                width={480}
+                height={480}
+                unoptimized
+                className="mx-auto aspect-square w-full max-w-48 rounded-md border bg-white object-contain p-2"
+              />
+            )}
           </div>
         </section>
       )}

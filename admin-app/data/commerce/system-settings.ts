@@ -10,10 +10,12 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export type AdminPaymentRecipient = {
   id: string;
   provider: PaymentProvider;
+  paymentMethodName: string;
   recipientName: string;
-  accountDetails: string;
-  paymentQrPath: string;
-  paymentQrUrl: string;
+  accountNumber: string;
+  instructions: string | null;
+  paymentQrPath: string | null;
+  paymentQrUrl: string | null;
   active: boolean;
 };
 
@@ -85,7 +87,7 @@ export async function getAdminSystemSettings(): Promise<{
       getHeroImage(supabase),
       supabase
         .from('payment_recipients')
-        .select('id, provider, recipient_name, account_details, payment_qr_path, active')
+        .select('id, provider, payment_method_name, recipient_name, account_details, instructions, payment_qr_path, active')
         .order('provider')
         .order('created_at')
         .limit(100),
@@ -142,10 +144,14 @@ export async function getAdminSystemSettings(): Promise<{
           return {
             id: recipient.id,
             provider: recipient.provider,
+            paymentMethodName: recipient.payment_method_name,
             recipientName: recipient.recipient_name,
-            accountDetails: recipient.account_details,
+            accountNumber: recipient.account_details,
+            instructions: recipient.instructions,
             paymentQrPath: recipient.payment_qr_path,
-            paymentQrUrl: storage.getPublicUrl(recipient.payment_qr_path).data.publicUrl,
+            paymentQrUrl: recipient.payment_qr_path
+              ? storage.getPublicUrl(recipient.payment_qr_path).data.publicUrl
+              : null,
             active: recipient.active,
           };
         }),

@@ -102,7 +102,7 @@ export function CustomerOrderCard({
         </p>
         <p>
           <span className="text-muted-foreground">Payment:</span>{' '}
-          {order.payment_method.replaceAll('_', ' ')}
+          {order.pickup_card_payment_name ? `${order.pickup_card_payment_name} (store pickup)` : order.payment_method.replaceAll('_', ' ')}
         </p>
         <p>
           <span className="text-muted-foreground">Total:</span> {formatPhp(order.total_minor)}

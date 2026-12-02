@@ -20,13 +20,16 @@ import { formatPhp } from "@/lib/commerce";
 export function ProductPurchasePanel({
   product,
   branches,
+  paymentOptions,
   onImagePathChange,
 }: {
   product: CatalogProduct;
   branches: { id: string; name: string }[];
+  paymentOptions: string[];
   onImagePathChange: (path: string | null) => void;
 }) {
   const { user } = useAuth();
+  const isEbike = product.product_type === 'ebike';
   const orderedBranches = [...branches].sort((a, b) => {
     const firstIsMain = /^NJET Main Branch$/i.test(a.name.trim());
     const secondIsMain = /^NJET Main Branch$/i.test(b.name.trim());
@@ -71,7 +74,7 @@ export function ProductPurchasePanel({
   const specs = Object.entries(selectedVariant?.specifications ?? {});
   const srpSpec = specs.find(([name]) => isSrpLabel(name));
   const srp = srpSpec ? readSrpMinor(srpSpec[1]) : null;
-  const visibleSpecs = srp === null ? specs : specs.filter(([name]) => !isSrpLabel(name));
+  const visibleSpecs = specs.filter(([name, value]) => name.trim() && value.trim() && !isSrpLabel(name));
 
   useEffect(() => {
     onImagePathChange(selectedVariant?.image_path ?? product.image_path);
@@ -175,9 +178,9 @@ export function ProductPurchasePanel({
           />
           <div className="space-y-1.5">
             <p className="text-xs leading-5 text-muted-foreground">
-              Flexible payment &amp; installment options available:
+              {isEbike ? 'Flexible payment & installment options available:' : 'Accepted payment options:'}
             </p>
-            <PaymentOptionBadges compact />
+            <PaymentOptionBadges compact labels={isEbike ? paymentOptions : paymentOptions.filter((label) => label.trim().toLowerCase() !== 'home credit')} />
           </div>
         </div>
       ) : (
@@ -200,10 +203,10 @@ export function ProductPurchasePanel({
           )}
         </div>
       )}
-      {selectedVariant && (
+      {selectedVariant && (isEbike || visibleSpecs.length > 0) && (
         <div className="space-y-2 rounded-xl border bg-card p-4">
           {visibleSpecs.length > 0 && (
-              <dl aria-label="Specifications" className="grid grid-cols-2 gap-x-4 gap-y-2 border-b pb-3 text-sm sm:grid-cols-3">
+              <dl aria-label="Specifications" className={`grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 ${isEbike ? "border-b pb-3" : ""}`}>
                 {visibleSpecs.map(
                   ([name, value]) => (
                     <div key={name}>
@@ -216,20 +219,20 @@ export function ProductPurchasePanel({
                 )}
               </dl>
             )}
-          {product.product_type === "ebike" && (
+          {isEbike && (
             <p className="mt-2 text-sm text-muted-foreground">
               Pickup reservation:{" "}
               <b>{formatPhp(selectedVariant.reservation_minor)}</b> per unit
             </p>
           )}
-          {(selectedVariant.home_credit_downpayment_minor > 0 || product.product_type === "ebike") && (
+          {isEbike && (
             <p className="mt-1 text-sm text-muted-foreground">
               Home Credit downpayment:{" "}
               <b>{formatPhp(selectedVariant.home_credit_downpayment_minor)}</b>{" "}
               per unit
             </p>
           )}
-          {product.product_type === 'ebike' && selectedVariant.price_minor > 0 && (
+          {isEbike && selectedVariant.price_minor > 0 && (
             <ProductPaymentTerms priceMinor={selectedVariant.price_minor} downpaymentMinor={selectedVariant.home_credit_downpayment_minor} />
           )}
         </div>

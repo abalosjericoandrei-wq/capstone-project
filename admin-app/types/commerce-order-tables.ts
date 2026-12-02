@@ -33,6 +33,7 @@ export type Order = {
   payment_method: PaymentMethod;
   payment_provider: PaymentProvider | null;
   payment_recipient_id: string | null;
+  pickup_card_payment_name: string | null;
   payment_reference: string | null;
   payment_expires_at: string | null;
   status: OrderStatus;
@@ -142,9 +143,11 @@ export type OrderHomeCreditDetails = {
 export type PaymentRecipient = {
   id: string;
   provider: PaymentProvider;
+  payment_method_name: string;
   recipient_name: string;
   account_details: string;
-  payment_qr_path: string;
+  instructions: string | null;
+  payment_qr_path: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;

@@ -15,17 +15,19 @@ type PaymentMethod = "cash" | "online" | "other";
 export function OrderCompletionPaymentForm({
   orderId,
   balanceDueMinor,
+  pickupCard = false,
   onCancel,
   onComplete,
 }: {
   orderId: string;
   balanceDueMinor: number;
+  pickupCard?: boolean;
   onCancel: () => void;
   onComplete: () => void;
 }) {
   const [amount, setAmount] = useState((balanceDueMinor / 100).toFixed(2));
-  const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [provider, setProvider] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>(pickupCard ? "online" : "cash");
+  const [provider, setProvider] = useState(pickupCard ? "card" : "");
   const [reference, setReference] = useState("");
   const actionRef = useRevealOrderAction<HTMLFormElement>();
   const [busy, setBusy] = useState(false);
@@ -117,7 +119,7 @@ export function OrderCompletionPaymentForm({
             required
           >
             <option value="cash">Cash</option>
-            <option value="online">Online</option>
+            <option value="online">{pickupCard ? "Card / electronic payment" : "Online"}</option>
             <option value="other">Other / unspecified</option>
           </Select>
           {method === "online" && (

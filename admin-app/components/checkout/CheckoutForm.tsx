@@ -15,7 +15,11 @@ import { DiscountCodeInput } from '@/components/commerce/DiscountCodeInput';
 import { useCheckoutPolicyConsent } from '@/components/checkout/useCheckoutPolicyConsent';
 import type { CheckoutOptions } from '@/data/commerce/checkout-options';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
-import type { Fulfillment, PaymentMethod, PaymentProvider } from '@/types/commerce-tables';
+import type { Fulfillment } from '@/types/commerce-tables';
+
+function methodKey(account: CheckoutOptions['paymentRecipients'][number]) {
+  return (account.provider === 'card' ? 'pos:' : 'online:') + account.paymentMethodName.trim().toLowerCase();
+}
 
 export function CheckoutForm({
   branches,
@@ -32,10 +36,8 @@ export function CheckoutForm({
   const { user } = useAuth();
   const { items, error: cartError, clear } = useCart();
   const [fulfillment, setFulfillment] = useState<Fulfillment>('pickup');
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>('cash');
-  const [paymentProvider, setPaymentProvider] = useState<PaymentProvider>(
-    paymentRecipients[0]?.provider ?? 'gcash'
-  );
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('cash');
+  const [paymentTiming, setPaymentTiming] = useState<'reservation' | 'full'>('reservation');
   const [paymentRecipientId, setPaymentRecipientId] = useState(
     paymentRecipients[0]?.id ?? ''
   );
@@ -58,20 +60,14 @@ export function CheckoutForm({
   const activeZoneId = zones.some((zone) => zone.id === zoneId)
     ? zoneId
     : zones[0]?.id ?? '';
-  const activeRecipient = paymentRecipients.find((recipient) =>
-    recipient.id === paymentRecipientId && recipient.provider === paymentProvider
-  );
-  const activePaymentProvider = activeRecipient?.provider
-    ?? paymentRecipients[0]?.provider ?? paymentProvider;
-  const activePaymentRecipientId = activeRecipient?.id ?? paymentRecipients[0]?.id ?? '';
+
   const {
     cartItems,
     allVariantsLoaded,
     hasEbike,
     subtotal,
     discountTotal,
-    pickupReservationAmount,
-    homeCreditDownpayment: cartHomeCreditDownpayment,
+    reservationAmount,
     total,
     stockAvailable,
     activePreview,
@@ -89,33 +85,35 @@ export function CheckoutForm({
     zoneId: activeZoneId,
     zones,
   });
-  const onlineAvailable =
-    paymentRecipients.length > 0 &&
-    !(fulfillment === 'pickup' && hasEbike && pickupReservationAmount === 0);
-  const cashUnavailable = fulfillment === 'pickup' && cartItems.some(
-    (item) => (item.variant?.reservation_minor ?? 0) > 0
-  );
-  const paymentMethod = cashUnavailable && selectedPaymentMethod === 'cash'
-    ? onlineAvailable ? 'online' : 'home_credit'
-    : selectedPaymentMethod === 'online' && !onlineAvailable
-      ? cashUnavailable ? 'home_credit' : 'cash'
-      : selectedPaymentMethod;
-  const reservationDue = paymentMethod === 'online' ? pickupReservationAmount : 0;
-  const homeCreditDownpaymentDue = paymentMethod === 'home_credit'
-    ? cartHomeCreditDownpayment
-    : 0;
-  const paymentProofRequired = paymentMethod === 'online' || homeCreditDownpaymentDue > 0;
-  const paymentRecipientAvailable = paymentRecipients.some(
-    (recipient) =>
-      recipient.id === activePaymentRecipientId &&
-      recipient.provider === activePaymentProvider
-  );
-  const paymentAvailable = paymentMethod === 'online'
-    ? onlineAvailable && paymentRecipientAvailable
-    : homeCreditDownpaymentDue === 0 || paymentRecipientAvailable;
-  const onlineDue = paymentMethod === 'online'
-    ? reservationDue > 0 && fulfillment === 'pickup' ? reservationDue : total
-    : 0;
+  const cashUnavailable = fulfillment === 'pickup' && reservationAmount > 0;
+  const homeCreditAvailable = hasEbike && fulfillment === 'pickup';
+  const accountsByMethod = new Map<string, typeof paymentRecipients>();
+  for (const account of paymentRecipients) {
+    if (account.provider === 'card' && fulfillment !== 'pickup') continue;
+    const key = methodKey(account);
+    const accounts = accountsByMethod.get(key) ?? [];
+    accounts.push(account);
+    accountsByMethod.set(key, accounts);
+  }
+  const paymentMethods = [...accountsByMethod].map(([value, [account]]) => ({
+    value,
+    label: account.paymentMethodName + (account.provider === 'card' ? ' (store pickup)' : ''),
+  }));
+  const chooseMethod = selectedPaymentMethod === 'cash' ? !cashUnavailable
+    : selectedPaymentMethod === 'home_credit' ? homeCreditAvailable
+      : accountsByMethod.has(selectedPaymentMethod);
+  const selectedMethod = chooseMethod ? selectedPaymentMethod
+    : !cashUnavailable ? 'cash' : paymentMethods[0]?.value ?? 'home_credit';
+  const methodAccounts = accountsByMethod.get(selectedMethod) ?? [];
+  const activeRecipient = methodAccounts.find((recipient) => recipient.id === paymentRecipientId) ?? methodAccounts[0];
+  const paymentMethod = selectedMethod === 'cash' || selectedMethod === 'home_credit' ? selectedMethod
+    : activeRecipient?.provider === 'card' ? 'store_card' : 'online';
+  const canPayReservation = paymentMethod === 'online' && fulfillment === 'pickup' && reservationAmount > 0;
+  const onlineTiming = paymentMethod === 'online' ? (canPayReservation ? paymentTiming : 'full') : null;
+  const reservationDue = onlineTiming === 'reservation' ? reservationAmount : 0;
+  const paymentAvailable = paymentMethod === 'cash' ? !cashUnavailable
+    : paymentMethod === 'home_credit' ? homeCreditAvailable : Boolean(activeRecipient);
+  const onlineDue = paymentMethod === 'online' ? reservationDue || total : 0;
   const { busy, error, submissionError, fieldErrors, retryable, submit } = useCheckoutSubmission(clear);
 
   function getCheckoutError() {
@@ -155,8 +153,9 @@ export function CheckoutForm({
         province: text('province') || null,
         postalCode: text('postalCode') || null,
         paymentMethod,
-        paymentProvider: paymentProofRequired ? activePaymentProvider : null,
-        paymentRecipientId: paymentProofRequired ? activePaymentRecipientId : null,
+        paymentProvider: activeRecipient?.provider ?? null,
+        paymentRecipientId: activeRecipient?.id ?? null,
+        paymentTiming: onlineTiming,
         termsAccepted: policyConsent.accepted,
         termsVersion: policyConsent.versions.terms,
         returnPolicyVersion: policyConsent.versions['return-policy'],
@@ -188,16 +187,19 @@ export function CheckoutForm({
           branches={branches} zones={zones}
           fieldErrors={fieldErrors}
           phoneVerificationRequired={phoneVerificationRequired}
-          paymentRecipients={paymentRecipients}
+          paymentRecipients={methodAccounts}
           fulfillment={fulfillment}
           paymentMethod={paymentMethod}
-          paymentProvider={activePaymentProvider}
-          paymentRecipientId={activePaymentRecipientId}
+          paymentRecipientId={activeRecipient?.id ?? ''}
+          selectedMethod={selectedMethod}
+          paymentMethods={paymentMethods}
           branchId={activeBranchId}
           zoneId={activeZoneId}
-          onlineAvailable={onlineAvailable}
+          homeCreditAvailable={homeCreditAvailable}
+          canPayReservation={canPayReservation}
+          paymentTiming={paymentTiming}
+          onPaymentTimingChange={setPaymentTiming}
           cashUnavailable={cashUnavailable}
-          homeCreditDownpaymentDue={homeCreditDownpaymentDue}
           initialCustomerName={initialCustomerName}
           initialAddress={initialAddress}
           initialPhoneNumber={customerPhoneNumber}
@@ -205,21 +207,8 @@ export function CheckoutForm({
             customerPhoneVerified ? customerPhoneNumber : null
           }
           hasEbike={hasEbike}
-          onFulfillmentChange={(value) => {
-            setFulfillment(value);
-            setSelectedPaymentMethod(
-              value === 'delivery' && selectedPaymentMethod === 'home_credit'
-                ? 'cash'
-                : selectedPaymentMethod
-            );
-          }}
+          onFulfillmentChange={setFulfillment}
           onPaymentMethodChange={setSelectedPaymentMethod}
-          onPaymentProviderChange={(value) => {
-            setPaymentProvider(value);
-            setPaymentRecipientId(
-              paymentRecipients.find((recipient) => recipient.provider === value)?.id ?? ''
-            );
-          }}
           onPaymentRecipientChange={setPaymentRecipientId}
           onBranchChange={setBranchId}
           onZoneChange={setZoneId}
@@ -253,7 +242,7 @@ export function CheckoutForm({
           deliveryFee={deliveryFee}
           total={total}
           reservationDue={reservationDue}
-          homeCreditDownpaymentDue={homeCreditDownpaymentDue}
+          fulfillment={fulfillment}
           paymentMethod={paymentMethod}
           onlineDue={onlineDue}
           stockAvailable={stockAvailable}

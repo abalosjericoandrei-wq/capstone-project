@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { CheckoutPolicyFields } from "@/components/checkout/CheckoutPolicyFields";
 import { CreditCard, FileImage, UserRound } from "lucide-react";
-import { getPaymentProviderLabel } from "@/data/commerce/payment-recipients";
 import {
   PhilippineAddressFields,
   type PhilippineAddressValues,
@@ -14,8 +13,6 @@ import { CustomerPhoneVerification } from "@/components/auth/CustomerPhoneVerifi
 import type { CheckoutOptions } from "@/data/commerce/checkout-options";
 import type {
   Fulfillment,
-  PaymentMethod,
-  PaymentProvider,
 } from "@/types/commerce-tables";
 
 interface CheckoutFieldsProps extends Omit<
@@ -28,18 +25,20 @@ interface CheckoutFieldsProps extends Omit<
   initialPhoneNumber: string | null;
   initialVerifiedPhoneNumber: string | null;
   fulfillment: Fulfillment;
-  paymentMethod: PaymentMethod;
+  paymentMethod: 'cash' | 'online' | 'home_credit' | 'store_card';
+  selectedMethod: string;
+  paymentMethods: { value: string; label: string }[];
   branchId: string;
   zoneId: string;
-  paymentProvider: PaymentProvider;
   paymentRecipientId: string;
-  onlineAvailable: boolean;
+  homeCreditAvailable: boolean;
+  canPayReservation: boolean;
+  paymentTiming: 'reservation' | 'full';
+  onPaymentTimingChange: (value: 'reservation' | 'full') => void;
   cashUnavailable: boolean;
-  homeCreditDownpaymentDue: number;
   hasEbike: boolean;
   onFulfillmentChange: (value: Fulfillment) => void;
-  onPaymentMethodChange: (value: PaymentMethod) => void;
-  onPaymentProviderChange: (value: PaymentProvider) => void;
+  onPaymentMethodChange: (value: string) => void;
   onPaymentRecipientChange: (value: string) => void;
   onBranchChange: (value: string) => void;
   onZoneChange: (value: string) => void;
@@ -67,21 +66,7 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
     }
     setAddressEdits((current) => ({ ...current, ...edits }));
   }
-  const providerRecipients = props.paymentRecipients.filter(
-    (recipient) => recipient.provider === props.paymentProvider,
-  );
-  const availableProviders = [
-    ...new Set(props.paymentRecipients.map((recipient) => recipient.provider)),
-  ];
-  const onlineUnavailableReason =
-    props.paymentRecipients.length === 0
-      ? "recipient not configured"
-      : "unavailable for zero-reservation e-bike pickup";
-  const homeCreditPaymentProofRequired =
-    props.paymentMethod === "home_credit" && props.homeCreditDownpaymentDue > 0;
-  const showPaymentAccount =
-    props.paymentMethod === "online" || homeCreditPaymentProofRequired;
-
+  const selectedPaymentAccount = props.paymentRecipients.find((recipient) => recipient.id === props.paymentRecipientId);
   return (
     <div className="space-y-6">
       <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
@@ -186,10 +171,8 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
         <Select
           label="Payment method"
           error={errorFor("paymentMethod")}
-          value={props.paymentMethod}
-          onValueChange={(value) =>
-            props.onPaymentMethodChange(value as PaymentMethod)
-          }
+          value={props.selectedMethod}
+          onValueChange={props.onPaymentMethodChange}
         >
           <option value="cash" disabled={props.cashUnavailable}>
             Cash
@@ -197,16 +180,8 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
               ? " (unavailable for pickup reservations)"
               : ""}
           </option>
-          <option value="online" disabled={!props.onlineAvailable}>
-            Online payment
-            {!props.onlineAvailable ? ` (${onlineUnavailableReason})` : ""}
-          </option>
-          <option
-            value="home_credit"
-            disabled={props.fulfillment === "delivery"}
-          >
-            Home Credit (store pickup)
-          </option>
+          {props.paymentMethods.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          {props.homeCreditAvailable && <option value="home_credit">Home Credit (store pickup)</option>}
         </Select>
         {props.cashUnavailable && (
           <p className="text-sm text-muted-foreground">
@@ -214,72 +189,53 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             fee. Choose another available payment method.
           </p>
         )}
-        {props.paymentMethod === "home_credit" &&
-          props.fulfillment === "pickup" && (
-            <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Home Credit requires an in-store installment application.
-              </p>
-              {homeCreditPaymentProofRequired && (
-                <p className="text-sm text-muted-foreground sm:col-span-2">
-                  Pay the Home Credit downpayment online after placing your
-                  order and submit proof within one hour.
-                </p>
+        {props.paymentMethod === "home_credit" && (
+          <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+            Apply for Home Credit and pay any downpayment in person at your pickup branch.
+          </p>
+        )}
+        {props.paymentMethod === "store_card" && (
+          <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+            Pay by card at the pickup branch’s POS terminal.
+          </p>
+        )}
+        {props.fulfillment === "delivery" && props.paymentMethod === "online" && (
+          <p className="text-sm text-muted-foreground">Online payment for delivery orders must be paid in full.</p>
+        )}
+        {props.canPayReservation && (
+          <Select
+            label="Amount to pay online"
+            error={errorFor("paymentTiming")}
+            value={props.paymentTiming}
+            onValueChange={(value) => props.onPaymentTimingChange(value === 'full' ? 'full' : 'reservation')}
+          >
+            <option value="reservation">Pay reservation fee</option>
+            <option value="full">Pay in full</option>
+          </Select>
+        )}
+        {selectedPaymentAccount && (
+          <div className="min-w-0 space-y-3">
+            {props.paymentRecipients.length > 1 && (
+              <Select
+                label="Payment account"
+                error={errorFor("paymentRecipientId") ?? errorFor("paymentProvider")}
+                leadingIcon={<CreditCard className="h-4 w-4" />}
+                value={props.paymentRecipientId}
+                onValueChange={props.onPaymentRecipientChange}
+              >
+                {props.paymentRecipients.map((recipient) => (
+                  <option key={recipient.id} value={recipient.id}>{recipient.recipientName}</option>
+                ))}
+              </Select>
+            )}
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <p className="break-words"><strong>Account name</strong> {selectedPaymentAccount.recipientName}</p>
+              <p className="break-words"><strong>Account number</strong> {selectedPaymentAccount.accountNumber}</p>
+              {selectedPaymentAccount.instructions && (
+                <p className="whitespace-pre-line break-words">{selectedPaymentAccount.instructions}</p>
               )}
             </div>
-          )}
-        {showPaymentAccount && (
-          <>
-            <Select
-              label={
-                props.paymentMethod === "home_credit"
-                  ? "Payment platform for Home Credit downpayment"
-                  : "Online payment platform"
-              }
-              name="paymentProvider"
-              error={errorFor("paymentProvider")}
-              value={props.paymentProvider}
-              onValueChange={(value) =>
-                props.onPaymentProviderChange(
-                  value as PaymentProvider,
-                )
-              }
-              required
-              leadingIcon={<CreditCard className="h-4 w-4" />}
-            >
-              {availableProviders.map((provider) => (
-                <option key={provider} value={provider}>
-                  {getPaymentProviderLabel(provider)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Payment account"
-              error={errorFor("paymentRecipientId")}
-              value={props.paymentRecipientId}
-              onValueChange={(value) =>
-                props.onPaymentRecipientChange(value)
-              }
-              required
-            >
-              {providerRecipients.map((recipient) => (
-                <option key={recipient.id} value={recipient.id}>
-                  {recipient.recipientName}
-                </option>
-              ))}
-            </Select>
-            {props.paymentRecipients.length === 0 ? (
-              <p className="text-sm text-destructive" role="alert">
-                A payment account is required for this downpayment, but none is
-                configured. Please contact the store.
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Payment instructions and proof upload will be available after
-                you place your order.
-              </p>
-            )}
-          </>
+          </div>
         )}
         {props.hasEbike && (
           <Input

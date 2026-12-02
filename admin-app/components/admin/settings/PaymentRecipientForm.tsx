@@ -15,14 +15,11 @@ import {
   cleanupSystemSettingsAsset,
   uploadSystemSettingsAsset,
 } from '@/data/commerce/system-settings-client';
-import { getPaymentProviderLabel, PAYMENT_PROVIDER_OPTIONS } from '@/data/commerce/payment-recipients';
 import type { AdminPaymentRecipient } from '@/data/commerce/system-settings';
-import type { PaymentProvider } from '@/types/commerce-tables';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
 import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 
 export function PaymentRecipientForm({ recipient, onClose }: {
@@ -31,7 +28,6 @@ export function PaymentRecipientForm({ recipient, onClose }: {
 }) {
   const formId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [provider, setProvider] = useState<PaymentProvider>(recipient?.provider ?? 'gcash');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [removeQr, setRemoveQr] = useState(false);
   const savedQrUrl = removeQr ? null : recipient?.paymentQrUrl;
@@ -55,6 +51,18 @@ export function PaymentRecipientForm({ recipient, onClose }: {
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
+    const paymentMethodName = String(formData.get('paymentMethodName') ?? '').trim();
+    if (!paymentMethodName) {
+      setError('Enter a payment method name.');
+      setBusy(false);
+      return;
+    }
+    const method = paymentMethodName.toLowerCase();
+    // The provider remains the legacy order and QR storage category.
+    const provider = recipient?.provider ?? (
+      method === 'gcash' || method === 'maya' ? 'gcash'
+        : /\bcards?\b/.test(method) ? 'card' : 'bank_transfer'
+    );
     const uploadedPaths: string[] = [];
 
     try {
@@ -68,13 +76,15 @@ export function PaymentRecipientForm({ recipient, onClose }: {
         uploadedPaths.push(upload.path);
         paymentQrPath = upload.path;
       }
-      if (!paymentQrPath) throw new Error('Upload a payment QR image.');
+
 
       const result = await savePaymentRecipientAction({
         id: recipient?.id ?? null,
         provider,
+        paymentMethodName,
         recipientName: formData.get('recipientName'),
-        accountDetails: formData.get('accountDetails'),
+        accountNumber: formData.get('accountNumber'),
+        instructions: String(formData.get('instructions') ?? '').trim() || null,
         paymentQrPath,
         active: formData.get('active') === 'on',
       });
@@ -83,7 +93,7 @@ export function PaymentRecipientForm({ recipient, onClose }: {
       markSaved();
       uploadedPaths.length = 0;
       await Promise.all([invalidateSettings(), invalidateCheckoutOptions()]);
-      toast.success(`${getPaymentProviderLabel(provider)} account saved.`);
+      toast.success(`${paymentMethodName} account saved.`);
       if (result.data.warning) toast.warning(result.data.warning);
       onClose();
       router.refresh();
@@ -114,7 +124,7 @@ export function PaymentRecipientForm({ recipient, onClose }: {
       const result = await deletePaymentRecipientAction(recipient.id);
       if (!result.success) throw new Error(result.error);
       await Promise.all([invalidateSettings(), invalidateCheckoutOptions()]);
-      toast.success(`${getPaymentProviderLabel(provider)} account removed.`);
+      toast.success(`${recipient.paymentMethodName} account removed.`);
       if (result.data.warning) toast.warning(result.data.warning);
       onClose();
       router.refresh();
@@ -147,19 +157,33 @@ export function PaymentRecipientForm({ recipient, onClose }: {
       )}
     >
       <form id={formId} data-admin-edit className="space-y-4" onSubmit={submit}>
-        <Select label="Payment method" value={provider} onValueChange={(value) => setProvider(value as PaymentProvider)} disabled={busy || Boolean(recipient)}>
-          {PAYMENT_PROVIDER_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </Select>
-        <Input name="recipientName" label="Account name" defaultValue={recipient?.recipientName ?? ''} maxLength={120} required disabled={busy} />
-        <Textarea
-          name="accountDetails"
-          label="Account number and instructions"
-          defaultValue={recipient?.accountDetails ?? ''}
-          maxLength={500}
-          rows={3}
+        <Input
+          name="paymentMethodName"
+          label="Payment method"
+          placeholder="e.g. GCash, Maya, BDO, BPI"
+          defaultValue={recipient?.paymentMethodName ?? ''}
+          maxLength={120}
           required
           disabled={busy}
-          helperText="Include the bank or provider name and any instructions customers should see."
+        />
+        <Input name="recipientName" label="Account name" defaultValue={recipient?.recipientName ?? ''} maxLength={120} required disabled={busy} />
+        <Input
+          name="accountNumber"
+          label="Account number"
+          placeholder="e.g. 0917 123 4567 or 1234-5678-90"
+          defaultValue={recipient?.accountNumber ?? ''}
+          maxLength={500}
+          required
+          disabled={busy}
+        />
+        <Textarea
+          name="instructions"
+          label="Instructions (optional)"
+          placeholder="Optional payment instructions customers should see at checkout"
+          defaultValue={recipient?.instructions ?? ''}
+          maxLength={500}
+          rows={3}
+          disabled={busy}
         />
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" name="active" defaultChecked={recipient?.active ?? true} className="size-4 accent-primary" disabled={busy} />
@@ -171,12 +195,11 @@ export function PaymentRecipientForm({ recipient, onClose }: {
         <Input
           ref={fileRef}
           name="paymentQr"
-          label={savedQrUrl ? 'Replace payment QR image' : 'Payment QR image'}
+          label="Payment QR image (optional)"
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          required={!savedQrUrl}
           disabled={busy}
-          helperText="JPG, PNG, or WebP, up to 5 MB. A QR image is required to save the account."
+          helperText="JPG, PNG, or WebP, up to 5 MB."
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             setPreviewUrl(file ? URL.createObjectURL(file) : null);

@@ -7,7 +7,7 @@ import {
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export type CustomerOrderPayment = CustomerOrderPaymentDetails & {
- payment_qr_url: string;
+  payment_qr_url: string | null;
 };
 
 export async function getCustomerOrderPayment(
@@ -27,9 +27,9 @@ export async function getCustomerOrderPayment(
     return {
       data: {
         ...parsed.data,
-        payment_qr_url: supabase.storage
-          .from('njet-payment-recipient-media')
-          .getPublicUrl(parsed.data.payment_qr_path).data.publicUrl,
+        payment_qr_url: parsed.data.payment_qr_path
+          ? supabase.storage.from('njet-payment-recipient-media').getPublicUrl(parsed.data.payment_qr_path).data.publicUrl
+          : null,
       },
       error: null,
     };

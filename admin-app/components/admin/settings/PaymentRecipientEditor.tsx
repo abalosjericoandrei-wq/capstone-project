@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { Plus, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { getPaymentProviderLabel } from '@/data/commerce/payment-recipients';
 import type { AdminPaymentRecipient } from '@/data/commerce/system-settings';
 import { PaymentRecipientForm } from './PaymentRecipientForm';
 
@@ -42,13 +41,13 @@ export function PaymentRecipientEditor({ recipients }: { recipients: AdminPaymen
               </Button>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{getPaymentProviderLabel(recipient.provider)}</span>
+                  <span className="break-words rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{recipient.paymentMethodName}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${recipient.active ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200' : 'bg-muted text-muted-foreground'}`}>
                     {recipient.active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
                 <p className="break-words font-medium">{recipient.recipientName}</p>
-                <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{recipient.accountDetails}</p>
+                <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{recipient.accountNumber}</p>
               </div>
               <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setSelection({ recipient })}>Edit</Button>
             </li>

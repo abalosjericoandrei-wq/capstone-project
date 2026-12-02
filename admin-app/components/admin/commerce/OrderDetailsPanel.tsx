@@ -284,6 +284,7 @@ export function OrderDetailsPanel({
           <OrderCompletionPaymentForm
             orderId={order.id}
             balanceDueMinor={storeDue}
+            pickupCard={Boolean(order.pickup_card_payment_name)}
             onCancel={() => setCompletingSale(false)}
             onComplete={() => {
               setCompletingSale(false);

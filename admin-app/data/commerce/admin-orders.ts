@@ -16,7 +16,7 @@ export type StaffOrder = Pick<
   | 'order_source' | 'cash_tendered_minor'
   | 'branch_id' | 'branch_name' | 'delivery_zone_name' | 'address_line1' | 'barangay'
   | 'city' | 'province' | 'postal_code' | 'payment_method' | 'payment_provider'
-  | 'payment_recipient_id'
+  | 'payment_recipient_id' | 'pickup_card_payment_name'
   | 'payment_reference' | 'status' | 'cancellation_reason' | 'total_minor' | 'discount_total_minor'
   | 'applied_coupon_code' | 'delivery_fee_minor'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
@@ -62,7 +62,7 @@ export async function getCommerceOrders(
         phone_verified_at, phone_verified_by, fulfillment, order_source,
         cash_tendered_minor, branch_id, branch_name,
         delivery_zone_name, address_line1, barangay, city, province, postal_code,
-        payment_method, payment_provider, payment_recipient_id, payment_reference, status, cancellation_reason, total_minor,
+        payment_method, payment_provider, payment_recipient_id, pickup_card_payment_name, payment_reference, status, cancellation_reason, total_minor,
         discount_total_minor, applied_coupon_code,
         delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
         home_credit_downpayment_due_minor,

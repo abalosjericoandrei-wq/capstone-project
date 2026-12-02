@@ -76,7 +76,7 @@ export function OrderOverviewSections({
         )}
         <DetailRow
           label="Checkout method"
-          value={`${order.payment_method.replaceAll('_', ' ')}${
+          value={order.pickup_card_payment_name ? `${order.pickup_card_payment_name} (store pickup)` : `${order.payment_method.replaceAll('_', ' ')}${
             order.payment_provider ? ` · ${order.payment_provider.replaceAll('_', ' ')}` : ''
           }`}
         />
@@ -116,6 +116,9 @@ export function OrderOverviewSections({
             }`}
           />
         )}
+        {!paymentClosed && order.payment_method === 'online' && order.order_source === 'online' && (
+          <DetailRow label="Online payment due" value={formatPhp(order.online_due_minor)} />
+        )}
         {!paymentClosed && order.home_credit_downpayment_due_minor > 0 && (
           <DetailRow
             label="Home Credit downpayment"
@@ -137,7 +140,7 @@ export function OrderOverviewSections({
             />
           )
         ) : (
-          <DetailRow label="Due at store" value={formatPhp(storeDue)} />
+          <DetailRow label={order.fulfillment === "delivery" ? "Due on delivery" : "Due at store"} value={formatPhp(storeDue)} />
         ))}
       </section>
     </div>

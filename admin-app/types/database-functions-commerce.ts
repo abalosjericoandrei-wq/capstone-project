@@ -141,9 +141,11 @@ export type DatabaseCommerceFunctions = {
       payment_expires_at: string | null;
       payment_provider: string;
       payment_reference: string | null;
+      payment_method_name: string;
       recipient_name: string;
       account_details: string;
-      payment_qr_path: string;
+      instructions: string | null;
+      payment_qr_path: string | null;
       has_payment_proof: boolean;
     }[];
   };

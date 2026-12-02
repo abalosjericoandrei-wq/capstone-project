@@ -17,8 +17,10 @@ export type CheckoutOptions = {
   paymentRecipients: {
     id: string;
     provider: PaymentProvider;
+    paymentMethodName: string;
     recipientName: string;
-    accountDetails: string;
+    accountNumber: string;
+    instructions: string | null;
   }[];
   policyVersions: LegalPolicyVersions;
   legalPolicies: LegalPolicy[];
@@ -53,7 +55,7 @@ export async function getCheckoutOptions(userId: string): Promise<{
           .limit(100),
         supabase
           .from('payment_recipients')
-          .select('id, provider, recipient_name, account_details')
+          .select('id, provider, payment_method_name, recipient_name, account_details, instructions')
           .eq('active', true)
           .order('provider')
           .order('created_at')
@@ -81,8 +83,10 @@ export async function getCheckoutOptions(userId: string): Promise<{
     const paymentRecipients = recipients.map((recipient) => ({
       id: recipient.id,
       provider: recipient.provider,
+      paymentMethodName: recipient.payment_method_name,
       recipientName: recipient.recipient_name,
-      accountDetails: recipient.account_details,
+      accountNumber: recipient.account_details,
+      instructions: recipient.instructions,
     }));
     return {
       data: {

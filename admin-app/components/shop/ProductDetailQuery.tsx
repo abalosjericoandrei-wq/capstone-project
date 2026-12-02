@@ -20,7 +20,7 @@ const ProductReviewsSection = dynamic(
   { loading: () => <div className="min-h-48 rounded-xl border bg-card" /> },
 );
 
-export function ProductDetailQuery({ slug, initialData }: { slug: string; initialData?: CatalogData }) {
+export function ProductDetailQuery({ slug, initialData, paymentOptions }: { slug: string; initialData?: CatalogData; paymentOptions: string[] }) {
   const query = useStorefrontCatalogQuery(slug, initialData);
 
   if (!query.data && query.isPending) {
@@ -73,6 +73,7 @@ export function ProductDetailQuery({ slug, initialData }: { slug: string; initia
       key={product.id}
       product={product}
       branches={query.data.branches}
+      paymentOptions={paymentOptions}
       isRefreshingError={query.isError}
     />
   );
@@ -81,10 +82,12 @@ export function ProductDetailQuery({ slug, initialData }: { slug: string; initia
 function ProductDetailContent({
   product,
   branches,
+  paymentOptions,
   isRefreshingError,
 }: {
   product: CatalogProduct;
   branches: { id: string; name: string }[];
+  paymentOptions: string[];
   isRefreshingError: boolean;
 }) {
   const [imagePath, setImagePath] = useState(product.image_path);
@@ -123,7 +126,7 @@ function ProductDetailContent({
             <ProductImage path={activePhoto ?? null} alt={product.name} preload={imagePath === product.image_path} sizes="(max-width: 639px) 100vw, (max-width: 1023px) calc(100vw - 120px), (max-width: 1280px) 45vw, 520px" className="rounded-xl" />
           </div>
         </div>
-        <ProductPurchasePanel product={product} branches={branches} onImagePathChange={setImagePath} />
+        <ProductPurchasePanel product={product} branches={branches} paymentOptions={paymentOptions} onImagePathChange={setImagePath} />
       </div>
       <ProductReviewsSection productId={product.id} />
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { X } from "lucide-react";
 import { requestAdminDialogClose } from '@/components/admin/admin-edit-form-state';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,7 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   bodyClassName?: string;
+  bodyRef?: Ref<HTMLDivElement>;
   size?: "default" | "wide";
   placement?: "center" | "bottom";
 }
@@ -25,6 +26,7 @@ export function Modal({
   children,
   footer,
   bodyClassName,
+  bodyRef,
   size = "default",
   placement = "center",
 }: ModalProps) {
@@ -78,6 +80,7 @@ export function Modal({
         {hasFooter ? (
           <>
             <div
+              ref={bodyRef}
               role="region"
               aria-label={title + " content"}
               tabIndex={0}

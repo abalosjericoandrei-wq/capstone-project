@@ -34,7 +34,8 @@ export const checkoutSchema = z
     city: addressField,
     province: addressField,
     postalCode: z.string().trim().max(20).nullable(),
-    paymentMethod: z.enum(["cash", "online", "home_credit"]),
+    paymentMethod: z.enum(["cash", "online", "home_credit", "store_card"]),
+    paymentTiming: z.enum(["reservation", "full"]).nullable().default(null),
     paymentProvider: z.enum(["gcash", "bank_transfer", "card"]).nullable(),
     paymentRecipientId: z.string().uuid().nullable(),
     termsVersion: z.string().min(1).max(100),
@@ -85,11 +86,7 @@ export const checkoutSchema = z
     }
     const hasPaymentProvider = Boolean(value.paymentProvider);
     const hasPaymentRecipient = Boolean(value.paymentRecipientId);
-    if (
-      value.paymentMethod === "online" ||
-      (value.paymentMethod === "home_credit" &&
-        (hasPaymentProvider || hasPaymentRecipient))
-    ) {
+    if (value.paymentMethod === "online" || value.paymentMethod === "store_card") {
       if (!value.paymentProvider) {
         context.addIssue({
           code: "custom",
@@ -108,9 +105,20 @@ export const checkoutSchema = z
       context.addIssue({
         code: "custom",
         path: ["paymentRecipientId"],
-        message:
-          "A recipient is only valid for online or Home Credit downpayment.",
+        message: "A recipient is only valid for online or pickup card payments.",
       });
+    }
+    if (value.paymentMethod === "online" ? !value.paymentTiming || value.paymentProvider === "card" : value.paymentTiming !== null) {
+      context.addIssue({ code: "custom", path: ["paymentTiming"], message: "Choose a valid online payment option." });
+    }
+    if (value.fulfillment === "delivery" && value.paymentMethod === "online" && value.paymentTiming === "reservation") {
+      context.addIssue({ code: "custom", path: ["paymentTiming"], message: "Online payment for delivery orders must be paid in full." });
+    }
+    if ((value.paymentMethod === "home_credit" || value.paymentMethod === "store_card") && value.fulfillment !== "pickup") {
+      context.addIssue({ code: "custom", path: ["paymentMethod"], message: "This payment method requires store pickup." });
+    }
+    if (value.paymentMethod === "store_card" && value.paymentProvider !== "card") {
+      context.addIssue({ code: "custom", path: ["paymentRecipientId"], message: "Choose an active card payment account." });
     }
   });
 
@@ -142,9 +150,11 @@ export const customerOrderPaymentDetailsSchema = z
     payment_expires_at: z.string().datetime({ offset: true }).nullable(),
     payment_provider: z.enum(["gcash", "bank_transfer", "card"]),
     payment_reference: z.string().nullable(),
+    payment_method_name: z.string().min(1),
     recipient_name: z.string().min(1),
     account_details: z.string(),
-    payment_qr_path: z.string().min(1),
+    instructions: z.string().nullable(),
+    payment_qr_path: z.string().min(1).nullable(),
     has_payment_proof: z.boolean(),
   })
   .strict();

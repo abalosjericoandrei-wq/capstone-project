@@ -5,7 +5,6 @@ import type { CheckoutSubmissionError } from '@/components/checkout/useCheckoutS
 import { Button } from '@/components/ui/Button';
 import { formatPhp } from '@/lib/commerce';
 import type { CartVariant } from '@/data/commerce/catalog-client';
-import type { PaymentMethod } from '@/types/commerce-tables';
 import { ProductImage } from '@/components/shop/ProductImage';
 import { ProductPrice } from '@/components/shop/ProductPrice';
 import type { ReactNode } from 'react';
@@ -27,7 +26,7 @@ export function CheckoutOrderSummary({
   deliveryFee,
   total,
   reservationDue,
-  homeCreditDownpaymentDue,
+  fulfillment,
   paymentMethod,
   onlineDue,
   stockAvailable,
@@ -47,8 +46,8 @@ export function CheckoutOrderSummary({
   deliveryFee: number;
   total: number;
   reservationDue: number;
-  homeCreditDownpaymentDue: number;
-  paymentMethod: PaymentMethod;
+  fulfillment: 'pickup' | 'delivery';
+  paymentMethod: 'cash' | 'online' | 'home_credit' | 'store_card';
   onlineDue: number;
   stockAvailable: boolean;
   paymentAvailable: boolean;
@@ -115,29 +114,25 @@ export function CheckoutOrderSummary({
           <span className="shrink-0 text-right tabular-nums">{formatPhp(total)}</span>
         </p>
       </div>
-      {reservationDue > 0 && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          E-bike reservation: {formatPhp(reservationDue)}. {paymentMethod === 'online'
-            ? 'Pay online now; the remaining balance is due at the store.'
-            : 'Collected at the store; the remaining balance is due at the store.'}
-        </p>
-      )}
-      {paymentMethod === 'online' && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          Online payment due: {formatPhp(onlineDue)}. You will have one hour after placing the order to pay and submit proof.
-        </p>
-      )}
-      {paymentMethod === 'home_credit' && homeCreditDownpaymentDue > 0 && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          Home Credit downpayment due online: {formatPhp(homeCreditDownpaymentDue)}. You will have one hour after placing the order to pay and submit proof.
-        </p>
+      {paymentMethod !== 'cash' && (
+        <div className="space-y-1 rounded-lg bg-secondary p-3 text-xs leading-5">
+          <p>Online payment due: <strong>{formatPhp(onlineDue)}</strong></p>
+          {paymentMethod === 'online' ? (
+            <>
+              <p>Remaining balance: {formatPhp(total - onlineDue)}{reservationDue > 0 ? ' · Due at pickup.' : ''}</p>
+              <p>Submit payment proof within one hour after placing your order.</p>
+            </>
+          ) : (
+            <p>{paymentMethod === 'home_credit' ? 'Apply and pay any downpayment at the pickup branch.' : 'Pay the total at the pickup branch.'}</p>
+          )}
+        </div>
       )}
       {!stockAvailable && allVariantsLoaded && (
         <p className="text-xs text-destructive" role="alert">Not enough stock is available for this fulfillment option.</p>
       )}
       {!paymentAvailable && (
         <p className="text-xs text-destructive" role="alert">
-          The selected payment account is unavailable for the required downpayment.
+          The selected payment method is unavailable.
         </p>
       )}
       {!phoneVerificationReady && (
@@ -167,7 +162,10 @@ export function CheckoutOrderSummary({
         {retryable ? "Retry order" : "Place order"}
       </Button>
       <p className="text-xs leading-5 text-muted-foreground">
-        Stock is not held until staff confirms your order. Remaining balance is paid at store visit.
+        Stock is not held until staff confirms your order.
+        {fulfillment === 'delivery'
+          ? paymentMethod === 'cash' && ' Full amount is paid in cash upon delivery.'
+          : onlineDue < total && ' Remaining balance is paid at the store visit.'}
       </p>
     </aside>
   );
