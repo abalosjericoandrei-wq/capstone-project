@@ -71,7 +71,7 @@ export async function createCommerceOrderAction(
       p_contact_number: input.contactNumber,
       p_fulfillment: input.fulfillment,
       p_branch_id: input.branchId,
-      p_delivery_zone_id: input.deliveryZoneId,
+      p_delivery_zone_id: input.deliveryQuoteId,
       p_address_line1: input.addressLine1,
       p_barangay: input.barangay,
       p_city: input.city,
@@ -86,7 +86,8 @@ export async function createCommerceOrderAction(
       p_privacy_version: input.privacyVersion,
       p_terms_accepted: input.termsAccepted,
       p_privacy_accepted: input.privacyAccepted,
-      p_items: input.items.map(({ variantId, quantity }) => ({
+      p_items: input.items.map(({ variantId, quantity, branchId }) => ({
+        branch_id: branchId,
         variant_id: variantId,
         quantity,
       })),

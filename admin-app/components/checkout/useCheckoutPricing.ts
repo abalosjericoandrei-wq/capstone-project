@@ -12,16 +12,14 @@ export function useCheckoutPricing({
   items,
   fulfillment,
   branchId,
-  zoneId,
   branches,
-  zones,
+  deliveryFee,
 }: {
   items: CheckoutItems;
   fulfillment: Fulfillment;
   branchId: string;
-  zoneId: string;
   branches: CheckoutOptions['branches'];
-  zones: CheckoutOptions['zones'];
+  deliveryFee: number;
 }) {
   const { data: variants = [], error: queryError, isFetching } =
     useCartVariantsQuery(items.map((item) => item.variantId), true);
@@ -33,9 +31,7 @@ export function useCheckoutPricing({
     ({ variantId, quantity }) => [variantId, quantity]
   ));
   const { activePreview, onApplied, onCleared } = useDiscountQuote(cartSignature);
-  const deliveryFee = fulfillment === 'delivery'
-    ? zones.find((zone) => zone.id === zoneId)?.fee_minor ?? 0
-    : 0;
+
   const pricing = getCheckoutCartPricing({
     items,
     variants,
@@ -54,6 +50,5 @@ export function useCheckoutPricing({
     cartSignature,
     catalogError,
     loadingCart,
-    deliveryFee,
   };
 }

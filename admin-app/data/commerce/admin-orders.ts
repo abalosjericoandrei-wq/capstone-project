@@ -14,6 +14,7 @@ export type StaffOrder = Pick<
   | 'id' | 'order_number' | 'customer_name' | 'contact_number' | 'fulfillment'
   | 'phone_verification_status' | 'phone_verified_at' | 'phone_verified_by'
   | 'order_source' | 'cash_tendered_minor'
+  | 'delivery_gateway_name' | 'delivery_distance_km' | 'delivery_latitude' | 'delivery_longitude' | 'delivery_distance_estimated'
   | 'branch_id' | 'branch_name' | 'delivery_zone_name' | 'address_line1' | 'barangay'
   | 'city' | 'province' | 'postal_code' | 'payment_method' | 'payment_provider'
   | 'payment_recipient_id' | 'pickup_card_payment_name'
@@ -61,6 +62,7 @@ export async function getCommerceOrders(
         id, order_number, customer_name, contact_number, phone_verification_status,
         phone_verified_at, phone_verified_by, fulfillment, order_source,
         cash_tendered_minor, branch_id, branch_name,
+        delivery_gateway_name, delivery_distance_km, delivery_latitude, delivery_longitude, delivery_distance_estimated,
         delivery_zone_name, address_line1, barangay, city, province, postal_code,
         payment_method, payment_provider, payment_recipient_id, pickup_card_payment_name, payment_reference, status, cancellation_reason, total_minor,
         discount_total_minor, applied_coupon_code,

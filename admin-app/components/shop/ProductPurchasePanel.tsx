@@ -175,6 +175,7 @@ export function ProductPurchasePanel({
             branchId={branchId}
             maxQuantity={selectedVariant.branchStock?.stock ?? null}
             priceMinor={selectedVariant.price_minor}
+            branches={branches}
           />
           <div className="space-y-1.5">
             <p className="text-xs leading-5 text-muted-foreground">

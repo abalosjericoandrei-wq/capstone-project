@@ -62,6 +62,18 @@ export function OrderOverviewSections({
         ) : (
           <DetailRow label="Delivery via" value={order.delivery_zone_name ?? 'Delivery'} />
         )}
+        {order.delivery_gateway_name && <DetailRow label="Border gateway" value={order.delivery_gateway_name} />}
+        {order.delivery_distance_km != null && <DetailRow label="Delivery distance"
+          value={`${order.delivery_distance_km.toFixed(2)} km${order.delivery_distance_estimated ? ' (estimated)' : ' via non-expressway route'}`} />}
+        {order.delivery_latitude != null && order.delivery_longitude != null &&
+          <p className="flex justify-between gap-2 rounded-md bg-muted-foreground/5 p-2 text-muted-foreground">
+            Delivery pin
+            <a href={`https://www.google.com/maps/search/?api=1&query=${order.delivery_latitude},${order.delivery_longitude}`}
+              target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">
+              View pin on map
+            </a>
+          </p>}
+        {order.fulfillment === 'delivery' && <DetailRow label="Delivery fee" value={formatPhp(order.delivery_fee_minor)} />}
         {order.address_line1 && (
           <DetailRow
             label="Address"

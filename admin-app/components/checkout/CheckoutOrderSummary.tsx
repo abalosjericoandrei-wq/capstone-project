@@ -24,6 +24,9 @@ export function CheckoutOrderSummary({
   subtotal,
   discountTotal,
   deliveryFee,
+  deliveryQuoteReady,
+  deliveryOrderReady,
+  deliveryPinConfirmed,
   total,
   reservationDue,
   fulfillment,
@@ -44,6 +47,9 @@ export function CheckoutOrderSummary({
   subtotal: number;
   discountTotal: number;
   deliveryFee: number;
+  deliveryQuoteReady: boolean;
+  deliveryOrderReady: boolean;
+  deliveryPinConfirmed: boolean;
   total: number;
   reservationDue: number;
   fulfillment: 'pickup' | 'delivery';
@@ -107,14 +113,14 @@ export function CheckoutOrderSummary({
         </p>
         <p className="flex items-start justify-between gap-3">
           <span className="min-w-0">Delivery</span>
-          <span className="shrink-0 text-right tabular-nums">{formatPhp(deliveryFee)}</span>
+          <span className="shrink-0 text-right tabular-nums">{deliveryQuoteReady ? formatPhp(deliveryFee) : 'Pending quote'}</span>
         </p>
         <p className="flex items-start justify-between gap-3 border-t pt-3 font-semibold">
           <span className="min-w-0">Total</span>
-          <span className="shrink-0 text-right tabular-nums">{formatPhp(total)}</span>
+          <span className="shrink-0 text-right tabular-nums">{deliveryQuoteReady ? formatPhp(total) : 'Pending quote'}</span>
         </p>
       </div>
-      {paymentMethod !== 'cash' && (
+      {paymentMethod !== 'cash' && deliveryQuoteReady && (
         <div className="space-y-1 rounded-lg bg-secondary p-3 text-xs leading-5">
           <p>Online payment due: <strong>{formatPhp(onlineDue)}</strong></p>
           {paymentMethod === 'online' ? (
@@ -158,7 +164,13 @@ export function CheckoutOrderSummary({
           )}
         </div>
       )}
-      <Button data-chat-clearance type="submit" className="min-h-11 w-full" loading={busy} disabled={!retryable && (loading || !allVariantsLoaded || !stockAvailable || !paymentAvailable || !phoneVerificationReady)}>
+      {deliveryQuoteReady && !deliveryOrderReady && (
+        <p className="text-xs text-muted-foreground">Complete the delivery address to place your order.</p>
+      )}
+      {deliveryQuoteReady && !deliveryPinConfirmed && (
+        <p className="text-xs text-muted-foreground">Confirm the delivery pin in the Address card to place your order.</p>
+      )}
+      <Button data-chat-clearance type="submit" className="min-h-11 w-full" loading={busy} disabled={!retryable && (loading || !allVariantsLoaded || !stockAvailable || !paymentAvailable || !phoneVerificationReady || !deliveryQuoteReady || !deliveryOrderReady || !deliveryPinConfirmed)}>
         {retryable ? "Retry order" : "Place order"}
       </Button>
       <p className="text-xs leading-5 text-muted-foreground">

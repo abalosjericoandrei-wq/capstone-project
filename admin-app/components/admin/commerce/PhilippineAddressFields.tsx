@@ -43,6 +43,7 @@ export function PhilippineAddressFields({
   disabled,
   required = false,
   enableLocationAutofill = true,
+  onCurrentLocation,
 }: {
   values: PhilippineAddressValues;
   title?: string;
@@ -51,6 +52,7 @@ export function PhilippineAddressFields({
   disabled: boolean;
   required?: boolean;
   enableLocationAutofill?: boolean;
+  onCurrentLocation?: (pin: { latitude: number; longitude: number }, address: PhilippineAddressValues, confirmed?: boolean) => void;
 }) {
   const { provinceCode = '', cityCode = '', barangayCode = '' } = values;
   const provincesQuery = usePhilippineProvincesQuery();
@@ -113,8 +115,9 @@ export function PhilippineAddressFields({
           <PhilippineAddressAutofill
             provinces={provinces}
             disabled={disabled || provinceLoading || Boolean(provinceError)}
+            onCoordinatesFound={(pin) => onCurrentLocation?.(pin, values, false)}
             onAddressFound={(location) => {
-              onChange({
+              const next = {
                 ...values,
                 provinceCode: location.provinceCode,
                 cityCode: location.cityCode,
@@ -123,7 +126,9 @@ export function PhilippineAddressFields({
                 city: location.city,
                 barangay: location.barangay,
                 postalCode: location.postalCode,
-              });
+              };
+              onChange(next);
+              onCurrentLocation?.({ latitude: location.latitude, longitude: location.longitude }, next);
             }}
           />
         )}

@@ -9,7 +9,6 @@ export type LegalPolicyVersions = Record<LegalPolicySlug, string>;
 
 export type CheckoutOptions = {
   branches: { id: string; name: string; address: string }[];
-  zones: { id: string; name: string; fee_minor: number }[];
   phoneVerificationRequired: boolean;
   customerPhoneNumber: string | null;
   customerPhoneVerified: boolean;
@@ -34,7 +33,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
     const supabase = await createClient();
     const [
       { data: branches, error: branchError },
-      { data: zones, error: zoneError },
       { data: recipients, error: recipientError },
       legalPolicies,
       { data: businessSettings, error: businessSettingsError },
@@ -44,12 +42,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
         supabase
           .from('branches')
           .select('id, name, address')
-          .eq('active', true)
-          .order('name')
-          .limit(100),
-        supabase
-          .from('delivery_zones')
-          .select('id, name, fee_minor')
           .eq('active', true)
           .order('name')
           .limit(100),
@@ -73,7 +65,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
           .maybeSingle(),
       ]);
     if (branchError) throw branchError;
-    if (zoneError) throw zoneError;
     if (recipientError) throw recipientError;
     if (businessSettingsError) throw businessSettingsError;
     if (customerError) throw customerError;
@@ -91,7 +82,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
     return {
       data: {
         branches,
-        zones,
         phoneVerificationRequired: businessSettings.phone_verification_required,
         customerPhoneNumber: customer.phone_number,
         initialAddress: resolveCheckoutAddress(customer),

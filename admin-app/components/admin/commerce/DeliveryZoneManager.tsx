@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MapPinned, Pencil, PhilippinePeso, Plus } from 'lucide-react';
+import { MapPinned, Pencil, Plus } from 'lucide-react';
 import { DeliveryZoneEditor } from '@/components/admin/commerce/DeliveryZoneEditor';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -57,9 +57,9 @@ export function DeliveryZoneManager({
                   {zone.is_demo && ' · sample'}
                 </span>
               </span>
-              <span className="flex w-full flex-1 items-center gap-1.5 pt-1 text-sm text-muted-foreground">
-                <PhilippinePeso className="size-4 shrink-0" aria-hidden="true" />
-                {formatPhp(zone.fee_minor)}
+              <span className="flex flex-1 flex-col gap-1 pt-2 text-sm text-muted-foreground">
+                <span>E-bike: {formatPhp(zone.fee_minor)}</span>
+                <span>Parts &amp; accessories: {formatPhp(zone.parts_delivery_fee_minor)}</span>
               </span>
               <span className="pt-4 text-xs text-muted-foreground">
                 {zone.active ? 'Active' : 'Inactive'} · {zone.active ? 'Available at checkout' : 'Not available at checkout'}
@@ -107,17 +107,15 @@ export function DeliveryZoneManager({
             <dl className="grid gap-4 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Delivery fee
+                  E-bike delivery fee
                 </dt>
                 <dd className="mt-1 text-sm">{formatPhp(modal.zone.fee_minor)}</dd>
               </div>
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Checkout availability
+                  Parts &amp; accessories delivery fee
                 </dt>
-                <dd className="mt-1 text-sm">
-                  {modal.zone.active ? 'Available' : 'Unavailable'}
-                </dd>
+                <dd className="mt-1 text-sm">{formatPhp(modal.zone.parts_delivery_fee_minor)}</dd>
               </div>
             </dl>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { DeliveryDestination } from "@/components/checkout/DeliveryDestination";
+import type { useDeliveryQuote } from "@/components/checkout/useDeliveryQuote";
+import { formatPhp } from "@/lib/commerce";
+import { Button } from "@/components/ui/Button";
 import { CheckoutPolicyFields } from "@/components/checkout/CheckoutPolicyFields";
 import { CreditCard, FileImage, UserRound } from "lucide-react";
 import {
@@ -17,11 +21,13 @@ import type {
 
 interface CheckoutFieldsProps extends Omit<
   CheckoutOptions,
-  'policyVersions' | 'customerPhoneNumber' | 'customerPhoneVerified'
+  'policyVersions' | 'customerPhoneNumber' | 'customerPhoneVerified' | 'initialAddress'
 > {
   fieldErrors?: Record<string, string[]>;
   initialCustomerName: string;
-  initialAddress: PhilippineAddressValues;
+  address: PhilippineAddressValues;
+  onAddressEdits: Dispatch<SetStateAction<Partial<PhilippineAddressValues>>>;
+  delivery: ReturnType<typeof useDeliveryQuote>;
   initialPhoneNumber: string | null;
   initialVerifiedPhoneNumber: string | null;
   fulfillment: Fulfillment;
@@ -29,7 +35,6 @@ interface CheckoutFieldsProps extends Omit<
   selectedMethod: string;
   paymentMethods: { value: string; label: string }[];
   branchId: string;
-  zoneId: string;
   paymentRecipientId: string;
   homeCreditAvailable: boolean;
   canPayReservation: boolean;
@@ -40,8 +45,6 @@ interface CheckoutFieldsProps extends Omit<
   onFulfillmentChange: (value: Fulfillment) => void;
   onPaymentMethodChange: (value: string) => void;
   onPaymentRecipientChange: (value: string) => void;
-  onBranchChange: (value: string) => void;
-  onZoneChange: (value: string) => void;
   onIdentityFilesChange: (files: File[]) => void;
   onPhoneVerificationChange: (verified: boolean) => void;
   policiesAccepted: boolean;
@@ -51,10 +54,13 @@ interface CheckoutFieldsProps extends Omit<
 export function CheckoutFields(props: CheckoutFieldsProps) {
   const errorFor = (name: string) => props.fieldErrors?.[name]?.join(" ");
   const [customerName, setCustomerName] = useState<string>();
-  const [addressEdits, setAddressEdits] = useState<Partial<PhilippineAddressValues>>({});
-  const address = { ...props.initialAddress, ...addressEdits };
+  const { address, delivery } = props;
+  const latestAddress = useRef(address);
+  const autoStreet = useRef('');
+  useEffect(() => { latestAddress.current = address; }, [address]);
 
   function changeAddress(next: PhilippineAddressValues) {
+    latestAddress.current = next;
     const edits: Partial<PhilippineAddressValues> = {};
     for (const field of ['addressLine1', 'postalCode'] as const) {
       if (next[field] !== address[field]) edits[field] = next[field];
@@ -64,7 +70,7 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
     if (regionFields.some((field) => next[field] !== address[field])) {
       for (const field of regionFields) edits[field] = next[field];
     }
-    setAddressEdits((current) => ({ ...current, ...edits }));
+    props.onAddressEdits((current) => ({ ...current, ...edits }));
   }
   const selectedPaymentAccount = props.paymentRecipients.find((recipient) => recipient.id === props.paymentRecipientId);
   return (
@@ -96,30 +102,6 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
         </div>
       </section>
 
-      <section aria-label="Address" className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
-        <PhilippineAddressFields
-          values={address}
-          fieldErrors={props.fieldErrors}
-          onChange={changeAddress}
-          disabled={false}
-          required
-        />
-        {(
-          [
-            ["addressLine1", address.addressLine1],
-            ["province", address.province],
-            ["city", address.city],
-            ["barangay", address.barangay],
-            ["postalCode", address.postalCode],
-            ["provinceCode", address.provinceCode ?? ""],
-            ["cityCode", address.cityCode ?? ""],
-            ["barangayCode", address.barangayCode ?? ""],
-          ] as const
-        ).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
-      </section>
-
       <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Fulfillment</h2>
         <Select
@@ -138,7 +120,8 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             label="Pickup branch"
             error={errorFor("branchId")}
             value={props.branchId}
-            onValueChange={(value) => props.onBranchChange(value)}
+            disabled
+            helperText="Pickup uses the branch selected for your cart items."
             required
           >
             <option value="">Select a branch</option>
@@ -149,22 +132,65 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             ))}
           </Select>
         ) : (
-          <Select
-            label="Delivery zone"
-            error={errorFor("deliveryZoneId")}
-            value={props.zoneId}
-            onValueChange={(value) => props.onZoneChange(value)}
-            required
-          >
-            <option value="">Select a delivery zone</option>
-            {props.zones.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-              </option>
-            ))}
-          </Select>
+          <div className="space-y-3">
+            {delivery.loading && <p role="status" className="text-sm">Calculating delivery fee…</p>}
+            {delivery.error && <p role="alert" className="text-sm text-destructive">{delivery.error}</p>}
+            {delivery.quote && !delivery.loading && !delivery.error && (
+              <div role="status" className="rounded-lg border p-3 text-sm">
+                {delivery.quote.gatewayName && delivery.quote.distanceKm !== null ? (
+                  <>
+                    <p className="font-medium">Nearest border gateway: {delivery.quote.gatewayName}</p>
+                    <p>{delivery.quote.distanceKm.toFixed(2)} km {delivery.quote.estimated ? '(estimated, route unavailable)' : 'via non-expressway route'}</p>
+                    <p>Base {formatPhp(delivery.quote.baseMinor)} + Distance {formatPhp(delivery.quote.distanceMinor)}</p>
+                  </>
+                ) : <p>Cavite delivery · {formatPhp(delivery.quote.feeMinor)}</p>}
+              </div>
+            )}
+            {!delivery.loading && (delivery.error || delivery.quote) && (
+              <Button type="button" size="sm" variant="outline" onClick={delivery.retry}>Refresh delivery quote</Button>
+            )}
+            {!delivery.quote && !delivery.loading && !delivery.error && (
+              <p className="text-sm text-muted-foreground">Choose Cavite or place a delivery pin to calculate the fee.</p>
+            )}
+          </div>
         )}
       </section>
+
+        <section aria-label="Address" className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
+          <PhilippineAddressFields
+            values={address}
+            fieldErrors={props.fieldErrors}
+            onChange={changeAddress}
+            onCurrentLocation={delivery.selectPin}
+            disabled={false}
+            required
+          />
+          {props.fulfillment === 'delivery' && (
+            <DeliveryDestination delivery={delivery} onAddressResolved={(pin, { streetAddress, ...location }) => {
+              const currentStreet = latestAddress.current.addressLine1;
+              const useAutoStreet = Boolean(streetAddress) && (!currentStreet.trim() || currentStreet === autoStreet.current);
+              if (useAutoStreet) autoStreet.current = streetAddress;
+              props.onAddressEdits((current) => ({
+                ...current, ...location, ...(useAutoStreet ? { addressLine1: streetAddress } : {}),
+              }));
+              delivery.selectPin(pin, { ...latestAddress.current, ...location });
+            }} />
+          )}
+          {(
+            [
+              ["addressLine1", address.addressLine1],
+              ["province", address.province],
+              ["city", address.city],
+              ["barangay", address.barangay],
+              ["postalCode", address.postalCode],
+              ["provinceCode", address.provinceCode ?? ""],
+              ["cityCode", address.cityCode ?? ""],
+              ["barangayCode", address.barangayCode ?? ""],
+            ] as const
+          ).map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
+        </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Payment</h2>

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { useCart } from '@/components/cart/CartProvider';
 import { useCheckoutSubmission } from '@/components/checkout/useCheckoutSubmission';
+import { useDeliveryQuote } from '@/components/checkout/useDeliveryQuote';
 import { useCheckoutPricing } from '@/components/checkout/useCheckoutPricing';
 import { CheckoutAuthNotice } from '@/components/checkout/CheckoutAuthNotice';
 import { CheckoutEmptyCart } from '@/components/checkout/CheckoutEmptyCart';
@@ -23,7 +24,6 @@ function methodKey(account: CheckoutOptions['paymentRecipients'][number]) {
 
 export function CheckoutForm({
   branches,
-  zones,
   paymentRecipients,
   policyVersions,
   legalPolicies,
@@ -41,25 +41,22 @@ export function CheckoutForm({
   const [paymentRecipientId, setPaymentRecipientId] = useState(
     paymentRecipients[0]?.id ?? ''
   );
-  const [branchId, setBranchId] = useState<string | null>(null);
   const [phoneVerificationReady, setPhoneVerificationReady] = useState(!phoneVerificationRequired || customerPhoneVerified);
-  const [zoneId, setZoneId] = useState(zones[0]?.id ?? '');
+  const [addressEdits, setAddressEdits] = useState<Partial<PhilippineAddressValues>>({});
+  const address = { ...initialAddress, ...addressEdits };
+  const delivery = useDeliveryQuote(user?.id ?? '', fulfillment === 'delivery', address, items.map(({ variantId }) => variantId));
   const [identityFiles, setIdentityFiles] = useState<File[]>([]);
   const policyConsent = useCheckoutPolicyConsent(policyVersions);
   const firstCartBranchId = items[0]?.branchId;
-  const preferredBranchId =
+  const activeBranchId =
     firstCartBranchId &&
     items.every((item) => item.branchId === firstCartBranchId) &&
     branches.some((branch) => branch.id === firstCartBranchId)
       ? firstCartBranchId
-      : null;
-  const branchCandidate = branchId ?? preferredBranchId;
-  const activeBranchId = branches.some((branch) => branch.id === branchCandidate)
-    ? branchCandidate ?? ''
-    : branches[0]?.id ?? '';
-  const activeZoneId = zones.some((zone) => zone.id === zoneId)
-    ? zoneId
-    : zones[0]?.id ?? '';
+      : '';
+  const branchError = items.length && !activeBranchId
+    ? 'Your cart must contain items from one available branch. Remove items from other branches or replace the cart from a product page.'
+    : null;
 
   const {
     cartItems,
@@ -81,10 +78,9 @@ export function CheckoutForm({
     items,
     fulfillment,
     branchId: activeBranchId,
-    branches,
-    zoneId: activeZoneId,
-    zones,
-  });
+    branches: branches.filter(({ id }) => id === activeBranchId),
+    deliveryFee: fulfillment === 'delivery' ? delivery.quote?.feeMinor ?? 0 : 0,
+    });
   const cashUnavailable = fulfillment === 'pickup' && reservationAmount > 0;
   const homeCreditAvailable = hasEbike && fulfillment === 'pickup';
   const accountsByMethod = new Map<string, typeof paymentRecipients>();
@@ -117,8 +113,13 @@ export function CheckoutForm({
   const { busy, error, submissionError, fieldErrors, retryable, submit } = useCheckoutSubmission(clear);
 
   function getCheckoutError() {
+    if (branchError) return branchError;
     if (!phoneVerificationReady) return 'Verify this contact number before placing your order.';
     if (loadingCart || catalogError || !allVariantsLoaded) return catalogError ?? 'Some cart items are no longer available.';
+    if (fulfillment === 'delivery' && !delivery.pinConfirmed) return 'Confirm your delivery pin before placing your order.';
+    if (fulfillment === 'delivery' && (!delivery.quote?.id || !delivery.quote.expiresAt || delivery.loading || delivery.error || Date.parse(delivery.quote.expiresAt) <= Date.now())) {
+      return 'Get a current delivery quote before placing your order.';
+    }
     if (!stockAvailable) return 'The selected fulfillment option does not have enough stock for this cart.';
     if (!paymentAvailable) return 'Choose an active payment account for the selected payment method.';
     if (hasEbike && !identityFiles.length) return 'Upload at least one valid ID for an e-bike order.';
@@ -127,7 +128,7 @@ export function CheckoutForm({
 
   function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !items.length) return;
+    if (!user || !items.length || !activeBranchId) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -143,7 +144,7 @@ export function CheckoutForm({
         contactNumber: String(formData.get('contactNumber') ?? ''),
         fulfillment,
         branchId: fulfillment === 'pickup' ? activeBranchId : null,
-        deliveryZoneId: fulfillment === 'delivery' ? activeZoneId : null,
+        deliveryQuoteId: fulfillment === 'delivery' ? delivery.quote?.id ?? null : null,
         addressLine1: text('addressLine1') || null,
         provinceCode: text('provinceCode') || undefined,
         cityCode: text('cityCode') || undefined,
@@ -161,7 +162,7 @@ export function CheckoutForm({
         returnPolicyVersion: policyConsent.versions['return-policy'],
         privacyAccepted: policyConsent.accepted,
         privacyVersion: policyConsent.versions.privacy,
-        items: items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+        items: items.map((item) => ({ variantId: item.variantId, quantity: item.quantity, branchId: activeBranchId })),
         couponCode: activePreview?.code ?? null,
       },
     });
@@ -179,12 +180,12 @@ export function CheckoutForm({
   return (
     <CheckoutFormLayout
       onSubmit={submitOrder}
-      cartError={cartError}
+      cartError={cartError ?? branchError}
       catalogError={catalogError}
       error={error}
       fields={
         <CheckoutFields
-          branches={branches} zones={zones}
+          branches={branches}
           fieldErrors={fieldErrors}
           phoneVerificationRequired={phoneVerificationRequired}
           paymentRecipients={methodAccounts}
@@ -194,14 +195,15 @@ export function CheckoutForm({
           selectedMethod={selectedMethod}
           paymentMethods={paymentMethods}
           branchId={activeBranchId}
-          zoneId={activeZoneId}
           homeCreditAvailable={homeCreditAvailable}
           canPayReservation={canPayReservation}
           paymentTiming={paymentTiming}
           onPaymentTimingChange={setPaymentTiming}
           cashUnavailable={cashUnavailable}
           initialCustomerName={initialCustomerName}
-          initialAddress={initialAddress}
+          address={address}
+          onAddressEdits={setAddressEdits}
+          delivery={delivery}
           initialPhoneNumber={customerPhoneNumber}
           initialVerifiedPhoneNumber={
             customerPhoneVerified ? customerPhoneNumber : null
@@ -210,8 +212,6 @@ export function CheckoutForm({
           onFulfillmentChange={setFulfillment}
           onPaymentMethodChange={setSelectedPaymentMethod}
           onPaymentRecipientChange={setPaymentRecipientId}
-          onBranchChange={setBranchId}
-          onZoneChange={setZoneId}
           onIdentityFilesChange={setIdentityFiles}
           onPhoneVerificationChange={setPhoneVerificationReady}
           legalPolicies={legalPolicies}
@@ -248,6 +248,9 @@ export function CheckoutForm({
           stockAvailable={stockAvailable}
           paymentAvailable={paymentAvailable}
           allVariantsLoaded={allVariantsLoaded}
+          deliveryPinConfirmed={fulfillment !== 'delivery' || delivery.pinConfirmed}
+          deliveryOrderReady={fulfillment !== 'delivery' || Boolean(delivery.quote?.id)}
+          deliveryQuoteReady={fulfillment !== 'delivery' || Boolean(delivery.quote && !delivery.loading && !delivery.error)}
           loading={loadingCart || Boolean(catalogError)}
           busy={busy}
           phoneVerificationReady={phoneVerificationReady}

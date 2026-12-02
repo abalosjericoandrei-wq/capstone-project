@@ -3,14 +3,12 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LocateFixed, LoaderCircle } from 'lucide-react';
-import {
-  philippineBarangaysQueryOptions,
-  philippineCitiesQueryOptions,
-  philippineReverseGeocodeQueryOptions,
-} from '@/data/philippine-locations-client';
+import { resolvePhilippineAddress } from '@/data/resolve-philippine-address';
 import type { SearchableSelectOption } from '@/components/ui/SearchableSelect';
 
 type AutofilledAddress = {
+  latitude: number;
+  longitude: number;
   provinceCode: string;
   province: string;
   cityCode: string;
@@ -19,38 +17,6 @@ type AutofilledAddress = {
   barangay: string;
   postalCode: string;
 };
-
-function toOptions(
-  locations: { code: string; name: string }[]
-): SearchableSelectOption[] {
-  return locations.map(({ code, name }) => ({ value: code, label: name }));
-}
-
-function normalizeName(value: string): string {
-  const normalized = value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\([^)]*\)/g, ' ')
-    .trim()
-    .toLocaleLowerCase()
-    .replace(/^(province|city|municipality|town) of /, '')
-    .replace(/ (city|municipality|town)$/, '')
-    .replace(/[^a-z0-9]/g, '');
-  return ['ncr', 'metromanila', 'nationalcapitalregion'].includes(normalized)
-    ? 'ncr'
-    : normalized;
-}
-
-function matchOption(
-  options: SearchableSelectOption[],
-  candidates: string[]
-): SearchableSelectOption | undefined {
-  for (const candidate of candidates) {
-    const normalized = normalizeName(candidate);
-    const match = options.find((option) => normalizeName(option.label) === normalized);
-    if (match) return match;
-  }
-}
 
 function getCurrentPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
@@ -73,10 +39,12 @@ export function PhilippineAddressAutofill({
   provinces,
   disabled,
   onAddressFound,
+  onCoordinatesFound,
 }: {
   provinces: SearchableSelectOption[];
   disabled: boolean;
   onAddressFound: (address: AutofilledAddress) => void;
+  onCoordinatesFound?: (pin: Pick<AutofilledAddress, 'latitude' | 'longitude'>) => void;
 }) {
   const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
@@ -105,63 +73,13 @@ export function PhilippineAddressAutofill({
     setFeedback(null);
     try {
       const position = await getCurrentPosition();
-      const lookup = await queryClient.fetchQuery(
-        philippineReverseGeocodeQueryOptions(
-          position.coords.latitude,
-          position.coords.longitude
-        )
-      );
-
-      const province = matchOption(provinces, lookup.provinceCandidates);
-      if (!province) {
-        setFeedback({
-          type: 'error',
-          message: 'Could not match the detected province. Please select your address manually.',
-        });
-        return;
-      }
-
-      const cities = toOptions(
-        await queryClient.fetchQuery(
-          philippineCitiesQueryOptions(province.value)
-        )
-      );
-      const city = matchOption(cities, lookup.cityCandidates);
-      if (!city) {
-        setFeedback({
-          type: 'error',
-          message: 'Could not match the detected city or municipality. Please select your address manually.',
-        });
-        return;
-      }
-
-      let barangays: SearchableSelectOption[] = [];
-      let barangaysFailed = false;
-      try {
-        barangays = toOptions(
-          await queryClient.fetchQuery(
-            philippineBarangaysQueryOptions(city.value)
-          )
-        );
-      } catch {
-        barangaysFailed = true;
-      }
-      const barangay = matchOption(barangays, lookup.barangayCandidates);
-      onAddressFound({
-        provinceCode: province.value,
-        province: province.label,
-        cityCode: city.value,
-        city: city.label,
-        barangayCode: barangay?.value ?? '',
-        barangay: barangay?.label ?? '',
-        postalCode: lookup.postalCode,
-      });
-
-      const message = !barangay
-        ? barangaysFailed
-          ? 'Province and city found. Barangays could not be loaded; retry or select one manually.'
-          : 'Province and city found. Select your barangay and verify the postal code.'
-        : !lookup.postalCode
+      onCoordinatesFound?.({ latitude: position.coords.latitude, longitude: position.coords.longitude });
+      const { latitude, longitude } = position.coords;
+      const address = await resolvePhilippineAddress(queryClient, latitude, longitude);
+      onAddressFound({ latitude, longitude, ...address });
+      const message = !address.barangay
+        ? 'Province and city found. Select your barangay and verify the postal code.'
+        : !address.postalCode
           ? 'Address found. A postal code was not available; enter it manually if known.'
           : 'Address filled. Please verify it before continuing.';
       setFeedback({ type: 'success', message });

@@ -3,7 +3,7 @@
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
-import { DeliveryZonesContent } from '@/components/admin/commerce/DeliveryZonesContent';
+import { DeliveryPricingManager } from '@/components/admin/commerce/DeliveryPricingManager';
 
 export function AdminDeliveryZonesView() {
   const profile = useVerifiedAdminProfile();
@@ -11,9 +11,9 @@ export function AdminDeliveryZonesView() {
   return (
     <div className="space-y-6">
       <header>
-        <AdminPageHeader eyebrow="Locations & Delivery" title="Delivery zones" subtitle="Set delivery areas and PHP delivery fees used during checkout." />
+        <AdminPageHeader eyebrow="Locations & Delivery" title="Delivery zones" subtitle="Manage delivery rates and Cavite border crossings used to calculate checkout fees." />
       </header>
-      <DeliveryZonesContent />
+      <DeliveryPricingManager />
     </div>
   );
 }

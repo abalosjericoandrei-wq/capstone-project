@@ -175,5 +175,6 @@ export const deliveryZoneAdminSchema = z.object({
   id: z.string().uuid().nullable(),
   name: z.string().trim().min(2).max(120),
   feeMinor: z.number().int().min(0).max(2147483647),
+  partsDeliveryFeeMinor: z.number().int().min(0).max(2147483647),
   active: z.boolean(),
 });

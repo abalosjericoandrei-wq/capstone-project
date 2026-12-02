@@ -6,7 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const migration = (name) => readFile(new URL('../supabase/migrations/' + name, import.meta.url), 'utf8');
 
-test('checkout persists reservation, full, and in-store payments with the correct proof state', async (t) => {
+async function verifyCheckout(t, legacyZoneFees) {
   const db = new PGlite();
   t.after(() => db.close());
   const user = randomUUID();
@@ -69,27 +69,35 @@ test('checkout persists reservation, full, and in-store payments with the correc
   await db.exec(await migration('20240101000101_checkout_submissions.sql'));
   await db.exec(await migration('20240101000169_checkout_payment_choices.sql'));
   await db.exec(await migration('20240101000170_delivery_full_payment.sql'));
+  if (!legacyZoneFees) {
+    await db.exec(await migration('20240101000172_delivery_zone_item_type_fees.sql'));
+    const { rows: [existingZone] } = await db.query(
+      'select parts_delivery_fee_minor from public.delivery_zones where id = $1', [zone],
+    );
+    assert.equal(existingZone.parts_delivery_fee_minor, 2000);
+    await db.query('update public.delivery_zones set parts_delivery_fee_minor = 1500 where id = $1', [zone]);
+  }
 
-  async function checkout({ method, provider = null, recipient = null, timing = null, variant = bike, delivery = false,
-    submission = randomUUID() }) {
+  async function checkout({ method, provider = null, recipient = null, timing = null, variant = bike, mixed = false, delivery = false, deliveryQuoteId = zone, address = 'Street',
+    noAddress = false, itemBranch, secondBranch = itemBranch, submission = randomUUID() }) {
+    const items = [{ variant_id: variant, quantity: 1, branch_id: itemBranch }];
+    if (mixed) items.push({ variant_id: part, quantity: 1, branch_id: secondBranch });
     const identityPath = user + '/' + randomUUID() + '.jpg';
     await db.query('insert into storage.objects values ($1, $2, $3)', [
       'njet-order-documents', identityPath, { size: 100, mimetype: 'image/jpeg' },
     ]);
     const { rows: [row] } = await db.query(`
       select public.create_checkout_order(
-        'Customer Test', '09171234567', $1, $2, $3, 'Street', 'Barangay', 'City', 'Province', null,
+        'Customer Test', '09171234567', $1, $2, $3, $11, $12, $13, $14, null,
         $4, $5, $6, null, 'NJET-TERMS-2026-1', 'NJET-RETURNS-2026-2', 'NJET-PRIVACY-2026-1',
         true, true, $7, $8, null, $9, $10
       ) as id
-    `, [delivery ? 'delivery' : 'pickup', delivery ? null : branch, delivery ? zone : null,
-      method, provider, recipient, JSON.stringify([{ variant_id: variant, quantity: 1 }]),
+    `, [delivery ? 'delivery' : 'pickup', delivery ? null : branch, delivery ? deliveryQuoteId : null,
+      method, provider, recipient, JSON.stringify(items),
       JSON.stringify(variant === bike ? [{ kind: 'identity', object_path: identityPath }] : []),
-      submission, timing]);
+      submission, timing, ...(noAddress ? [null, null, null, null] : [address, 'Barangay', 'City', 'Province'])]);
     return (await db.query(`
-      select status, online_due_minor, reservation_due_minor, balance_due_minor,
-        home_credit_downpayment_due_minor, pickup_card_payment_name
-      from public.orders where id = $1
+      select * from public.orders where id = $1
     `, [row.id])).rows[0];
   }
 
@@ -106,6 +114,17 @@ test('checkout persists reservation, full, and in-store payments with the correc
   await assert.rejects(checkout({ ...onlineAccount, timing: 'reservation', delivery: true }), /must be paid in full/);
   assert.deepEqual(await due({ ...onlineAccount, timing: 'full', variant: part }), ['awaiting_payment', 10000, 0, 0, 0, null]);
   assert.deepEqual(await due({ method: 'home_credit' }), ['awaiting_confirmation', 0, 0, 100000, 0, null]);
+  for (const { options, fee, total } of [
+    { options: { delivery: true }, fee: 2000, total: 102000 },
+    { options: { delivery: true, mixed: true }, fee: 2000, total: 112000 },
+    { options: { delivery: true, variant: part }, fee: legacyZoneFees ? 2000 : 1500, total: legacyZoneFees ? 12000 : 11500 },
+    { options: { variant: part }, fee: 0, total: 10000 },
+  ]) {
+    const order = await checkout({ ...onlineAccount, ...options, timing: 'full' });
+    assert.equal(order.delivery_fee_minor, fee);
+    assert.equal(order.total_minor, total);
+    assert.equal(order.online_due_minor, total);
+  }
   const pickupCard = { method: 'store_card', provider: 'card', recipient: card };
   assert.deepEqual(await due(pickupCard), ['awaiting_confirmation', 0, 0, 100000, 0, 'Credit Card']);
   await assert.rejects(checkout({ ...pickupCard, delivery: true }), /store pickup only/);
@@ -113,4 +132,64 @@ test('checkout persists reservation, full, and in-store payments with the correc
   await assert.rejects(checkout({ ...onlineAccount, timing: 'reservation', variant: part }), /no reservation fee/);
   await assert.rejects(checkout({ method: 'cash' }), /Cash payment is unavailable/);
   await assert.rejects(checkout({ method: 'home_credit', variant: part }), /e-bike orders only/);
-});
+
+  await db.exec('create role service_role');
+  await db.exec(await migration('20240101000173_gateway_delivery_pricing.sql'));
+  await db.exec(await migration('20240101000174_delivery_quote_service_permissions.sql'));
+  await db.exec(`
+    set role service_role;
+    select v.id, p.product_type, p.active
+    from public.product_variants v join public.products p on p.id = v.product_id
+    where v.active and p.active;
+    select * from public.delivery_pricing where id = 1;
+    select name, latitude, longitude from public.delivery_gateways where is_active;
+    reset role;
+  `);
+  const outsideQuote = randomUUID();
+  const caviteQuote = randomUUID();
+  await db.query(`
+    insert into public.delivery_quotes
+      (id, customer_id, address, has_ebike, fee_minor, gateway_name, distance_km, latitude, longitude, estimated)
+    values
+      ($1, auth.uid(), '["Street","Province","City","Barangay",""]', true, 64000, 'Test gateway', 3.6, 14.5, 121, true),
+      ($2, auth.uid(), '["Street","Province","City","Barangay",""]', false, 0, null, null, 14.28, 120.87, false)
+  `, [outsideQuote, caviteQuote]);
+  const outside = await checkout({ ...onlineAccount, timing: 'full', delivery: true, mixed: true, deliveryQuoteId: outsideQuote });
+  assert.equal(outside.delivery_fee_minor, 64000);
+  assert.equal(outside.online_due_minor, 174000);
+  assert.equal(outside.delivery_gateway_name, 'Test gateway');
+  assert.equal(outside.delivery_distance_km, 3.6);
+  assert.equal(outside.delivery_latitude, 14.5);
+  assert.equal(outside.delivery_longitude, 121);
+  assert.equal(outside.delivery_distance_estimated, true);
+  const cavite = await checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: caviteQuote });
+  assert.equal(cavite.delivery_fee_minor, 0);
+  assert.equal(cavite.delivery_distance_km, null);
+  assert.equal(cavite.delivery_latitude, 14.28);
+  assert.equal(cavite.delivery_longitude, 120.87);
+  await assert.rejects(checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: outsideQuote }), /delivery quote expired/);
+  await assert.rejects(checkout({ method: 'cash', delivery: true, deliveryQuoteId: outsideQuote, address: 'Different street' }), /delivery quote expired/);
+  await assert.rejects(checkout({ method: 'cash', delivery: true }), /delivery quote expired/);
+  const otherCustomer = randomUUID();
+  await db.query('insert into public.users values ($1)', [otherCustomer]);
+  await db.query('update public.delivery_quotes set customer_id = $1 where id = $2', [otherCustomer, outsideQuote]);
+  await assert.rejects(checkout({ method: 'cash', delivery: true, deliveryQuoteId: outsideQuote }), /delivery quote expired/);
+  await db.query('update public.delivery_quotes set customer_id = auth.uid() where id = $1', [outsideQuote]);
+  await db.query('update public.delivery_quotes set expires_at = now() where id = $1', [outsideQuote]);
+  await assert.rejects(checkout({ method: 'cash', delivery: true, deliveryQuoteId: outsideQuote }), /delivery quote expired/);
+  await db.exec(await migration('20240101000175_optional_pickup_address.sql'));
+  assert.equal((await checkout({ ...onlineAccount, timing: 'full', noAddress: true })).delivery_fee_minor, 0);
+  assert.equal((await checkout({ method: 'home_credit', noAddress: true })).address_line1, null);
+  await assert.rejects(checkout({ method: 'cash', delivery: true, noAddress: true }), /Complete the address/);
+  await db.exec(await migration('20240101000176_single_branch_storefront_checkout.sql'));
+  assert.equal((await checkout({ ...onlineAccount, timing: 'full', itemBranch: branch })).branch_id, branch);
+  await assert.rejects(checkout({ ...onlineAccount, timing: 'full', itemBranch: branch, noAddress: true }), /Complete the address/);
+  await assert.rejects(checkout({ ...onlineAccount, timing: 'full', itemBranch: randomUUID() }), /Pickup must use the same branch/);
+  await assert.rejects(checkout({ ...onlineAccount, timing: 'full', itemBranch: branch, mixed: true, secondBranch: randomUUID() }), /one branch/);
+  const deliveryOrder = await checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: caviteQuote, itemBranch: branch });
+  assert.equal(deliveryOrder.branch_id, branch);
+  await assert.rejects(checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: caviteQuote, itemBranch: randomUUID() }), /No branch/);
+}
+
+test('checkout preserves payment behavior when upgrading from separate delivery zone rates', (t) => verifyCheckout(t, false));
+test('checkout upgrades from the original flat delivery zone lookup', (t) => verifyCheckout(t, true));

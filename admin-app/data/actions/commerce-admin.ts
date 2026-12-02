@@ -230,14 +230,14 @@ export async function saveDeliveryZoneAction(payload: unknown): Promise<ActionRe
   const { supabase } = await requirePermission(PERMISSIONS.deliveryZonesManage, '/admin/delivery-zones');
   const parsed = deliveryZoneAdminSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Check the delivery zone details.', fieldErrors: parsed.error.flatten().fieldErrors };
-  const { id, name, feeMinor, active } = parsed.data;
+  const { id, name, feeMinor, partsDeliveryFeeMinor, active } = parsed.data;
   try {
     const result = id
       ? await supabase.from('delivery_zones').update({
-          name, fee_minor: feeMinor, active,
+          name, fee_minor: feeMinor, parts_delivery_fee_minor: partsDeliveryFeeMinor, active,
         }).eq('id', id)
       : await supabase.from('delivery_zones').insert({
-          name, fee_minor: feeMinor,
+          name, fee_minor: feeMinor, parts_delivery_fee_minor: partsDeliveryFeeMinor, active,
         });
     if (result.error) return failure(result.error, 'Could not save this delivery zone.');
     revalidatePath('/admin/delivery-zones');

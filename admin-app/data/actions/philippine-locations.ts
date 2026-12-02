@@ -24,6 +24,8 @@ const reverseAddressSchema = z.object({
     village: z.string().trim().max(120).optional(),
     city_district: z.string().trim().max(120).optional(),
     postcode: z.string().trim().max(20).optional(),
+    road: z.string().trim().max(200).optional(),
+    house_number: z.string().trim().max(40).optional(),
   }).passthrough(),
 });
 
@@ -41,6 +43,7 @@ export type PhilippineReverseGeocode = {
   cityCandidates: string[];
   barangayCandidates: string[];
   postalCode: string;
+  streetAddress: string;
 };
 
 type ReverseGeocodeResult =
@@ -176,6 +179,7 @@ export async function reverseGeocodePhilippineLocationAction(
           address.city_district
         ),
         postalCode: address.postcode ?? '',
+        streetAddress: address.road ? [address.house_number, address.road].filter(Boolean).join(' ').slice(0, 200) : '',
       },
     };
   } catch {

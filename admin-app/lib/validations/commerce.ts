@@ -15,7 +15,7 @@ export const checkoutSchema = z
     contactNumber: philippineMobileSchema,
     fulfillment: z.enum(["pickup", "delivery"]),
     branchId: z.string().uuid().nullable(),
-    deliveryZoneId: z.string().uuid().nullable(),
+    deliveryQuoteId: z.string().uuid().nullable(),
     addressLine1: addressField,
     // Missing codes are supported for older checkout clients.
     provinceCode: z
@@ -48,6 +48,7 @@ export const checkoutSchema = z
       .array(
         z.object({
           variantId: z.string().uuid(),
+          branchId: z.string().uuid(),
           quantity: z.number().int().min(1).max(99),
         }),
       )
@@ -83,6 +84,13 @@ export const checkoutSchema = z
         path: ["documents"],
         message: "Payment proof must be submitted after placing the order.",
       });
+    }
+    if (value.fulfillment === 'delivery' && !value.deliveryQuoteId) {
+      context.addIssue({ code: 'custom', path: ['deliveryQuoteId'], message: 'Confirm your delivery quote first.' });
+    }
+    const branchIds = new Set(value.items.map((item) => item.branchId));
+    if (branchIds.size !== 1 || (value.fulfillment === 'pickup' && !branchIds.has(value.branchId ?? ''))) {
+      context.addIssue({ code: 'custom', path: ['items'], message: 'Choose cart items and pickup from the same branch.' });
     }
     const hasPaymentProvider = Boolean(value.paymentProvider);
     const hasPaymentRecipient = Boolean(value.paymentRecipientId);

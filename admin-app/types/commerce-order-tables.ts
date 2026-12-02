@@ -25,6 +25,11 @@ export type Order = {
   branch_name: string;
   delivery_zone_id: string | null;
   delivery_zone_name: string | null;
+  delivery_gateway_name: string | null;
+  delivery_distance_km: number | null;
+  delivery_latitude: number | null;
+  delivery_longitude: number | null;
+  delivery_distance_estimated: boolean;
   address_line1: string | null;
   barangay: string | null;
   city: string | null;

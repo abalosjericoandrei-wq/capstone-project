@@ -10,7 +10,6 @@ import { useInvalidateAdminDeliveryZonesQuery } from '@/data/commerce/admin-deli
 import { useInvalidateCheckoutOptionsQuery } from '@/data/commerce/checkout-options-client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { formatPhp } from '@/lib/commerce';
 import type { Database } from '@/types/database';
 
 type Zone = Database['public']['Tables']['delivery_zones']['Row'];
@@ -37,7 +36,8 @@ export function DeliveryZoneEditor({
     setError(null);
     const formData = new FormData(event.currentTarget);
     const fee = Number(formData.get('fee'));
-    if (!Number.isFinite(fee)) {
+    const partsFee = Number(formData.get('partsFee'));
+    if (!Number.isFinite(fee) || !Number.isFinite(partsFee)) {
       const message = 'Enter a valid delivery fee in PHP.';
       setError(message);
       toast.error(message);
@@ -50,6 +50,7 @@ export function DeliveryZoneEditor({
         id: zone?.id ?? null,
         name: formData.get('name'),
         feeMinor: Math.round(fee * 100),
+        partsDeliveryFeeMinor: Math.round(partsFee * 100),
         active: formData.get('active') === 'on',
       });
       if (!result.success) {
@@ -78,17 +79,28 @@ export function DeliveryZoneEditor({
         <Input
           name="name"
           label="Zone name"
+          containerClassName="sm:col-span-2"
           defaultValue={zone?.name}
           required
           leadingIcon={<MapPinned className="h-4 w-4" />}
         />
         <Input
           name="fee"
-          label="Delivery fee (PHP)"
+          label="E-bike delivery fee (PHP)"
           type="number"
           min="0"
           step="0.01"
           defaultValue={zone ? (zone.fee_minor / 100).toFixed(2) : ''}
+          required
+          leadingIcon={<PhilippinePeso className="h-4 w-4" />}
+        />
+        <Input
+          name="partsFee"
+          label="Parts & accessories delivery fee (PHP)"
+          type="number"
+          min="0"
+          step="0.01"
+          defaultValue={zone ? (zone.parts_delivery_fee_minor / 100).toFixed(2) : ''}
           required
           leadingIcon={<PhilippinePeso className="h-4 w-4" />}
         />
