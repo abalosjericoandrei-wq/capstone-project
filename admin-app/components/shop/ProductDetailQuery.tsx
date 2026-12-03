@@ -13,7 +13,8 @@ import {
   useStorefrontCatalogQuery,
 } from '@/data/commerce/storefront-catalog-client';
 
-import { useState } from 'react';
+import { Suspense, useState, type ComponentProps } from 'react';
+import { useSearchParams } from 'next/navigation';
 
 const ProductReviewsSection = dynamic(
   () => import('@/components/shop/ProductReviewsSection').then((module) => module.ProductReviewsSection),
@@ -126,12 +127,19 @@ function ProductDetailContent({
             <ProductImage path={activePhoto ?? null} alt={product.name} preload={imagePath === product.image_path} sizes="(max-width: 639px) 100vw, (max-width: 1023px) calc(100vw - 120px), (max-width: 1280px) 45vw, 520px" className="rounded-xl" />
           </div>
         </div>
-        <ProductPurchasePanel product={product} branches={branches} paymentOptions={paymentOptions} onImagePathChange={setImagePath} />
+        <Suspense fallback={<h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>}>
+          <ProductPurchaseBranchQuery product={product} branches={branches} paymentOptions={paymentOptions} onImagePathChange={setImagePath} />
+        </Suspense>
       </div>
       <ProductReviewsSection productId={product.id} />
     </div>
   );
 }
+function ProductPurchaseBranchQuery(props: Omit<ComponentProps<typeof ProductPurchasePanel>, 'initialBranchId'>) {
+  const branch = useSearchParams().get('branch') ?? '';
+  return <ProductPurchasePanel key={branch} {...props} initialBranchId={branch} />;
+}
+
 function BackLink() {
   return (
     <Link

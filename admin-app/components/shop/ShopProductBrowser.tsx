@@ -169,6 +169,7 @@ export function ShopProductBrowser({ branches, initialData }: { branches: { id: 
                 product={product}
                 compactOnNarrow
                 stockBranchName={selectedBranch?.name}
+                stockBranchId={selectedBranch?.id}
               />
             ))}
           </div>

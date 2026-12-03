@@ -20,11 +20,13 @@ import { formatPhp } from "@/lib/commerce";
 export function ProductPurchasePanel({
   product,
   branches,
+  initialBranchId,
   paymentOptions,
   onImagePathChange,
 }: {
   product: CatalogProduct;
   branches: { id: string; name: string }[];
+  initialBranchId: string;
   paymentOptions: string[];
   onImagePathChange: (path: string | null) => void;
 }) {
@@ -36,6 +38,11 @@ export function ProductPurchasePanel({
     if (firstIsMain !== secondIsMain) return firstIsMain ? -1 : 1;
     return a.name.trim().localeCompare(b.name.trim(), "en-PH");
   });
+  const stockedBranches = new Set(product.variants.flatMap(({ stockByBranch }) =>
+    stockByBranch.filter(({ available }) => available).map(({ branchId }) => branchId)
+  ));
+  const isBranchAvailable = (id: string) => stockedBranches.has(id) && branches.some((branch) => branch.id === id);
+
   function inStockSelection(preferredVariantId?: string) {
     const preferred = product.variants.find(({ id }) => id === preferredVariantId);
     const availableBranch = preferred && branches.find((branch) =>
@@ -50,7 +57,8 @@ export function ProductPurchasePanel({
     return null;
   }
 
-  const [branchId, setBranchId] = useState(() => inStockSelection()?.branch ?? branches[0]?.id ?? '');
+  const [chosenBranchId, setBranchId] = useState(initialBranchId);
+  const branchId = isBranchAvailable(chosenBranchId) ? chosenBranchId : '';
   const [variantId, setVariantId] = useState("");
   const branchVariants = useMemo(
     () =>
@@ -70,7 +78,9 @@ export function ProductPurchasePanel({
     branchVariants.find((variant) => variant.id === variantId) ??
     branchVariants.find((variant) => variant.available) ??
     branchVariants[0];
-  const recovery = selectedVariant?.available ? null : inStockSelection(selectedVariant?.id);
+  const recovery = branchId && !selectedVariant?.available ? inStockSelection(selectedVariant?.id) : null;
+  const needsBranch = !branchId && branches.some(({ id }) => stockedBranches.has(id));
+  const stockSummary = branchId ? selectedVariant?.branchStock : product.stockSummary;
   const specs = Object.entries(selectedVariant?.specifications ?? {});
   const srpSpec = specs.find(([name]) => isSrpLabel(name));
   const srp = srpSpec ? readSrpMinor(srpSpec[1]) : null;
@@ -82,7 +92,8 @@ export function ProductPurchasePanel({
 
   const changeBranch = (nextBranchId: string) => {
     setBranchId(nextBranchId);
-    setVariantId(selectedVariant?.id ?? '');
+    setVariantId(selectedVariant?.stockByBranch.some(({ branchId, available }) => branchId === nextBranchId && available)
+      ? selectedVariant.id : '');
   };
 
   const { averageRating, reviewCount } = product.ratingSummary;
@@ -108,8 +119,8 @@ export function ProductPurchasePanel({
               </li>
             </ol>
           </nav>
-          <ProductStockBadge available={selectedVariant?.available ?? false}>
-            {getStorefrontStockLabel(selectedVariant?.branchStock, Boolean(user))}
+          <ProductStockBadge available={stockSummary?.available ?? false}>
+            {getStorefrontStockLabel(stockSummary, Boolean(user))}
           </ProductStockBadge>
         </div>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
@@ -144,9 +155,10 @@ export function ProductPurchasePanel({
           {branches.length === 0 && <p className="text-sm text-muted-foreground">No active branches</p>}
           {orderedBranches.map((branch) => (
             <Button key={branch.id} type="button" variant={branchId === branch.id ? "default" : "outline"}
-              aria-pressed={branchId === branch.id} className="min-h-10 whitespace-normal rounded-full px-3"
+              aria-pressed={branchId === branch.id} disabled={!stockedBranches.has(branch.id)}
+              className="min-h-10 whitespace-normal rounded-full px-3 disabled:pointer-events-auto disabled:cursor-not-allowed"
               onClick={() => changeBranch(branch.id)}>
-              {branch.name}
+              {branch.name}{!stockedBranches.has(branch.id) && ' · Out of stock'}
             </Button>
           ))}
         </div>
@@ -187,9 +199,9 @@ export function ProductPurchasePanel({
       ) : (
         <div className="grid gap-2">
           <Button type="button" variant="secondary" className="min-h-11 w-full" disabled>
-            Out of Stock
+            {needsBranch ? 'Select a store branch' : 'Out of Stock'}
           </Button>
-          {recovery ? (
+          {needsBranch ? null : recovery ? (
             <Button type="button" variant="outline" className="min-h-11 w-full whitespace-normal" onClick={() => {
               setBranchId(recovery.branch);
               setVariantId(recovery.variant);

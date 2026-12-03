@@ -22,12 +22,14 @@ export function ProductCard({
   loading,
   featuredBranches,
   stockBranchName,
+  stockBranchId,
 }: {
   product: CatalogProduct;
   compactOnNarrow?: boolean;
   loading?: "eager" | "lazy";
   featuredBranches?: { id: string; name: string }[];
   stockBranchName?: string;
+  stockBranchId?: string;
 }) {
   const { user } = useAuth();
   const startingVariant = getStartingVariant(product);
@@ -80,7 +82,7 @@ export function ProductCard({
 
   return (
     <SmartLink
-      href={`/shop/view-product/${product.slug}`}
+      href={{ pathname: `/shop/view-product/${product.slug}`, query: stockBranchId ? { branch: stockBranchId } : undefined }}
       aria-label={`View product: ${product.name}. ${
         reviewCount
           ? `${averageRating.toFixed(1)} out of 5 stars from ${reviewCount} ${
