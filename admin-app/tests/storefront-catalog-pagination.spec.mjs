@@ -89,6 +89,7 @@ test('catalog filters and sorts across all active products before paging whole p
   await db.exec(await migration('20240101000143_preserve_published_review_ratings.sql'));
   await db.exec(await migration('20240101000144_rank_storefront_verified_reviews.sql'));
   await db.exec(await migration('20240101000177_decouple_catalog_branch_stock.sql'));
+  await db.exec(await migration('20240101000178_homepage_featured_bike_ratings.sql'));
   await db.exec(`
     update products set product_type = 'ebike' where slug = 'product-124';
     insert into product_reviews (product_id, rating, status, customer_id, order_item_id, comment, is_anonymous, created_at)
@@ -171,4 +172,18 @@ test('catalog filters and sorts across all active products before paging whole p
   await db.exec("reset role; update product_reviews set comment = null; set role anon");
   const ratingsOnly = await db.query('select comment, rating from public.storefront_home_reviews()');
   assert.deepEqual(ratingsOnly.rows, []);
+
+  await db.exec(`
+    reset role;
+    update products set product_type = 'ebike' where slug in ('product-121', 'product-122', 'product-123');
+    insert into product_reviews (product_id, rating, status) values
+      ('${id(123)}', 5, 'published'), ('${id(123)}', 5, 'published'),
+      ('${id(124)}', 5, 'published'), ('${id(122)}', 5, 'hidden');
+    set role anon;
+  `);
+  const topRated = async (limit) => (await db.query(
+    "select public.storefront_catalog_page('',null,null,false,'top-rated',1,$1,null,'ebike') as catalog", [limit],
+  )).rows[0].catalog.products.map(({ slug }) => slug);
+  assert.deepEqual(await topRated(4), ['product-123', 'product-124', 'product-125', 'product-121']);
+  assert.deepEqual(await topRated(5), ['product-123', 'product-124', 'product-125', 'product-121', 'product-122']);
 });
