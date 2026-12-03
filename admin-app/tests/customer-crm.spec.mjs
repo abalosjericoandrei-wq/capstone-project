@@ -10,7 +10,7 @@ test('CRM keeps customer data and follow-up mutations scoped by role and branch'
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec([
-    'create role anon; create role authenticated; create schema auth;',
+    'create role anon; create role authenticated; create schema auth; create publication supabase_realtime;',
     "create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.crm_actor', true), '')::uuid $$;",
     'create table public.permissions (key text primary key, name text, description text, group_name text, surface text, sort_order int);',
     'create table public.roles (id uuid primary key, slug text, scope text, is_full_access boolean);',
@@ -50,7 +50,7 @@ test('CRM keeps customer data and follow-up mutations scoped by role and branch'
   );
   await db.query("insert into public.order_items values ($1,$2,'Cruiser','Red','ebike')", [id(15), id(13)]);
   await db.query("insert into public.ebike_units values ($1,$2,'sold','SERIAL-42')", [id(16), id(15)]);
-  for (const file of ['20240101000118_customer_crm.sql', '20240101000119_customer_crm_queries.sql', '20240101000120_crm_follow_up_views.sql']) {
+  for (const file of ['20240101000071_admin_notifications_schema.sql', '20240101000118_customer_crm.sql', '20240101000119_customer_crm_queries.sql', '20240101000120_crm_follow_up_views.sql', '20240101000179_crm_follow_up_visibility_and_alerts.sql']) {
     await db.exec(await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8'));
   }
 
@@ -104,6 +104,76 @@ test('CRM keeps customer data and follow-up mutations scoped by role and branch'
   await actAs(id(7));
   assert.deepEqual((await db.query(update, [taskId])).rows, [{ id: taskId }]);
   assert.deepEqual((await db.query("select id from public.crm_follow_up_queue(null, 'completed')")).rows, [{ id: taskId }]);
+  await actAs(id(11));
+  const assigned = (await db.query(task, [id(10), id(5), id(7), today, 'East branch callback'])).rows[0].id;
+  const queueDetails = "select id, can_view_customer, assigned_to_me from public.crm_follow_up_page('open', false, 'any', 'branch callback', 0)";
+  await actAs(id(7));
+  assert.deepEqual((await db.query(queueDetails)).rows, [{ id: assigned, can_view_customer: false, assigned_to_me: true }]);
+  assert.deepEqual((await db.query('select id from public.crm_follow_ups where id = $1', [assigned])).rows, [{ id: assigned }]);
+  const notifications = 'select event_type, href from public.notifications where entity_id = $1';
+  assert.deepEqual((await db.query(notifications, [assigned])).rows, [
+    { event_type: 'crm_follow_up_assignment', href: '/admin/crm/follow-ups?assignee=mine' },
+  ]);
+  await actAs(id(8));
+  assert.deepEqual((await db.query(queueDetails)).rows, []);
+  assert.deepEqual((await db.query(notifications, [assigned])).rows, []);
+
+  await db.exec('reset role');
+  // Reassign directly to another branch to cover visibility independently of membership.
+  await db.query('update public.crm_follow_ups set assignee_id = $1 where id = $2', [id(8), assigned]);
+  await db.query('update public.crm_follow_ups set assignee_id = $1 where id = $2', [id(8), assigned]);
+  await db.exec('set role authenticated');
+  assert.deepEqual((await db.query(queueDetails)).rows, [{ id: assigned, can_view_customer: true, assigned_to_me: true }]);
+  assert.equal((await db.query(notifications, [assigned])).rows.length, 1);
+  await actAs(id(7));
+  assert.deepEqual((await db.query(queueDetails)).rows, [{ id: assigned, can_view_customer: false, assigned_to_me: false }]);
+  await actAs(id(9));
+  assert.deepEqual((await db.query(queueDetails)).rows, []);
+  assert.deepEqual((await db.query(notifications, [assigned])).rows, []);
+  await db.exec('reset role');
+  const guards = await readFile(new URL('../supabase/migrations/20240101000006_permissions_guards.sql', import.meta.url), 'utf8');
+  await db.exec(guards.slice(guards.indexOf('create or replace function public.validate_role_permission()'),
+    guards.indexOf('create or replace function public.protect_role_permission_baseline()')));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000180_crm_create_follow_up_permission.sql', import.meta.url), 'utf8'));
+  const granted = await db.query("select role_id from public.role_permissions where permission_key = 'crm.follow_ups.create'");
+  assert.deepEqual(granted.rows, []);
+  await db.exec('set role authenticated');
+  await actAs(id(7));
+  await assert.rejects(db.query(task, [id(9), id(5), id(7), today, 'Sales cannot create by default']), /row-level security/);
+  await actAs(id(11));
+  const delegated = (await db.query(task, [id(9), id(5), id(7), today, 'Complete without creation permission'])).rows[0].id;
+  await db.exec('reset role');
+  await db.query("delete from public.role_permissions where role_id = $1 and permission_key = 'crm.manage'", [id(1)]);
+  await db.exec('set role authenticated');
+  await actAs(id(7));
+  assert.deepEqual((await db.query(update, [delegated])).rows, [{ id: delegated }]);
+  await assert.rejects(db.query("update public.crm_follow_ups set status = 'open' where id = $1", [delegated]), /row-level security/);
+  await db.exec('reset role');
+  await db.query("insert into public.role_permissions values ($1, 'crm.follow_ups.create')", [id(1)]);
+  await db.exec('set role authenticated');
+  assert.equal((await db.query(task, [id(9), id(5), id(7), today, 'Delegated creation'])).rows.length, 1);
+  await assert.rejects(db.query(task, [id(10), id(6), id(8), today, 'Cross-branch creation']), /row-level security/);
+  await db.exec('reset role');
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000181_crm_follow_up_latest_branch.sql', import.meta.url), 'utf8'));
+  await db.query("insert into public.users (id, role_id, full_name, branch_id) values ($1, $3, 'New customer', null), ($2, $3, 'Associated customer', $4)", [id(17), id(18), id(2), id(6)]);
+  await db.exec('set role authenticated');
+  await actAs(id(11));
+  const latest = (customerId) => db.query('select * from public.crm_customer_latest_branch($1)', [customerId]);
+  assert.deepEqual((await latest(id(9))).rows, [{ branch_id: id(5), branch_name: 'East' }]);
+  await assert.rejects(db.query(task, [id(9), id(6), id(8), today, 'Incorrect branch']), /row-level security/);
+  await assert.rejects(db.query(task, [id(9), id(5), id(8), today, 'Incorrect assignee']), /row-level security/);
+  assert.equal((await db.query(task, [id(9), id(5), id(7), today, 'Correct branch'])).rows.length, 1);
+  assert.deepEqual((await latest(id(18))).rows, [{ branch_id: id(6), branch_name: 'West' }]);
+  assert.deepEqual((await latest(id(17))).rows, [{ branch_id: null, branch_name: null }]);
+  assert.equal((await db.query(task, [id(17), id(6), id(8), today, 'No branch history'])).rows.length, 1);
+  await db.exec('reset role');
+  await db.query("insert into public.service_appointments (id, customer_id, branch_id, created_at) values ($1, $2, $3, now() + interval '1 day')", [id(19), id(9), id(6)]);
+  await db.exec('set role authenticated');
+  assert.deepEqual((await latest(id(9))).rows, [{ branch_id: id(6), branch_name: 'West' }]);
+  await assert.rejects(db.query(task, [id(9), id(5), id(7), today, 'Former branch']), /row-level security/);
+  await actAs(id(7));
+  assert.deepEqual((await latest(id(9))).rows, [{ branch_id: id(6), branch_name: null }]);
+  assert.deepEqual((await latest(id(10))).rows, []);
 });
 
 test('CRM due labels and URL filters use Philippine calendar days', () => {

@@ -16,6 +16,7 @@ import { CrmProfileActions } from '@/components/admin/crm/CrmProfileActions';
 function Content({ profile }: { profile: UserProfile }) {
   const { customerId } = useParams<{ customerId: string }>();
   const canManage = hasPermission(profile, PERMISSIONS.crmManage);
+  const canCreateFollowUp = hasPermission(profile, PERMISSIONS.crmFollowUpsCreate);
   const { query, preview } = useCrmCustomer(profile, customerId);
   const data = query.data;
   const customer = data?.customer ?? preview;
@@ -32,7 +33,10 @@ function Content({ profile }: { profile: UserProfile }) {
       {customer && data?.customer && (
         <>
           {data.error && <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">Some customer information could not be loaded.</p>}
-          {canManage && <CrmProfileActions customerId={customerId} staff={data.staff ?? []} />}
+          {(canManage || canCreateFollowUp) && (
+            <CrmProfileActions customerId={customerId} staff={data.staff ?? []} canAddNote={canManage}
+              canCreateFollowUp={canCreateFollowUp} latestBranch={data.latestBranch ?? null} />
+          )}
           <section id="customer-follow-ups" aria-labelledby="follow-up-heading" className="scroll-mt-24 space-y-2">
             <h2 id="follow-up-heading" className="text-lg font-semibold">Open follow-ups</h2>
             <CrmFollowUpList entries={data.followUps ?? []} canManage={canManage} />

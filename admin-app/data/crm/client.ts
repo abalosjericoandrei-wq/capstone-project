@@ -1,9 +1,10 @@
 'use client';
 
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getAdminCrmCustomer, getAdminCrmCustomers, getAdminCrmFollowUps } from '@/data/actions/admin-crm';
+import { getAdminCrmCustomer, getAdminCrmCustomers, getAdminCrmFollowUpCount, getAdminCrmFollowUps } from '@/data/actions/admin-crm';
 import type { getCrmQueueFilters } from '@/lib/crm-view';
 import type { UserProfile } from '@/types/database';
+import { useRealtimeChanges } from '@/components/realtime/useRealtimeChanges';
 import type { CrmCustomer } from '@/types/crm';
 
 const crmKey = ['admin-crm'] as const;
@@ -41,6 +42,20 @@ export function useCrmCustomer(profile: UserProfile, customerId: string) {
         .flatMap(([, customers]) => customers ?? []).find((customer) => customer.id === customerId)
     : undefined;
   return { query, preview };
+}
+
+export function useCrmFollowUpCount(profile: UserProfile, subscribe = true) {
+  const invalidate = useInvalidateCrm();
+  const connection = useRealtimeChanges(`crm-follow-ups-${profile.id}`, subscribe ? ['crm_follow_ups'] : [], () => {
+    void invalidate();
+  });
+  return useQuery({
+    queryKey: [...scope(profile), 'open-count'],
+    queryFn: () => getAdminCrmFollowUpCount(profile.id),
+    staleTime: 30_000,
+    refetchInterval: !subscribe || connection === 'connected' ? false : 30_000,
+    retry: false,
+  });
 }
 
 export function useInvalidateCrm() {

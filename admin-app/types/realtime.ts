@@ -22,7 +22,8 @@ export type RealtimeTable =
   | 'branch_transfers'
   | 'branch_transfer_items'
   | 'branch_transfer_units'
-  | 'notifications';
+  | 'notifications'
+  | 'crm_follow_ups';
 
 export type RealtimeConnectionState =
   | 'connecting'

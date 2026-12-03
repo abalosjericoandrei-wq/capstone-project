@@ -9,25 +9,31 @@ export function getCrmCustomers(client: Client, search: string, offset: number) 
   return client.rpc('crm_customers', { p_customer_id: null, p_search: search, p_offset: offset });
 }
 
-export async function getCrmProfile(client: Client, id: string, canManage: boolean) {
+export function getCrmLatestBranch(client: Client, customerId: string) {
+  return client.rpc('crm_customer_latest_branch', { p_customer_id: customerId }).maybeSingle();
+}
+
+export async function getCrmProfile(client: Client, id: string, canManage: boolean, canCreateFollowUp: boolean) {
   const customer = await client.rpc('crm_customers', {
     p_customer_id: id, p_search: '', p_offset: 0,
   }).maybeSingle();
   if (customer.error || !customer.data) return { customer: customer.data, error: customer.error } as const;
 
-  const [activity, notes, followUps, staff] = await Promise.all([
+  const [activity, notes, followUps, staff, latestBranch] = await Promise.all([
     client.rpc('crm_customer_activity', { p_customer_id: id }),
     client.rpc('crm_notes', { p_customer_id: id }),
     getCrmFollowUps(client, 'open', id),
-    canManage ? client.rpc('crm_staff_options') : Promise.resolve({ data: [], error: null }),
+    canManage || canCreateFollowUp ? client.rpc('crm_staff_options') : Promise.resolve({ data: [], error: null }),
+    canCreateFollowUp ? getCrmLatestBranch(client, id) : null,
   ]);
   return {
-    customer: customer.data,
+    customer: latestBranch?.data ? { ...customer.data, recent_branch_name: latestBranch.data.branch_name } : customer.data,
+    latestBranch: latestBranch?.data,
     activity: activity.data ?? [],
     notes: notes.data ?? [],
     followUps: followUps.data ?? [],
     staff: staff.data ?? [],
-    error: activity.error ?? notes.error ?? followUps.error ?? staff.error,
+    error: activity.error ?? notes.error ?? followUps.error ?? staff.error ?? latestBranch?.error,
   };
 }
 

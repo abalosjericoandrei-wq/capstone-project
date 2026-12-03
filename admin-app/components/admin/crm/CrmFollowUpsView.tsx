@@ -35,7 +35,7 @@ function Content({ profile }: { profile: UserProfile }) {
         ) : (
           <>
             {(!result.isPlaceholderData || entries.length > 0) && <CrmFollowUpList entries={entries} canManage={!result.isPlaceholderData && hasPermission(profile, PERMISSIONS.crmManage)}
-              showCustomer embedded emptyMessage={hasFilters ? 'No follow-ups match these filters.' : status === 'open' ? 'No open follow-ups.' : 'No completed follow-ups.'} />}
+              allowAssignedCompletion={!result.isPlaceholderData} showCustomer embedded emptyMessage={hasFilters ? 'No follow-ups match these filters.' : status === 'open' ? 'No open follow-ups.' : 'No completed follow-ups.'} />}
             {!result.isPlaceholderData && <CrmPagination page={page} hasNext={hasNext} href={(next) => buildCrmFollowUpsHref(filters, next)} label="Follow-up pages" />}
           </>
         )}

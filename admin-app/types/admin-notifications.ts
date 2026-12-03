@@ -3,7 +3,8 @@ export type NotificationEventType =
   | 'service_request'
   | 'technician_assignment'
   | 'low_stock'
-  | 'out_of_stock';
+  | 'out_of_stock'
+  | 'crm_follow_up_assignment';
 
 export type AdminNotification = {
   id: string;
@@ -12,7 +13,7 @@ export type AdminNotification = {
   title: string;
   message: string;
   href: string;
-  entity_type: 'order' | 'service_appointment' | 'product_variant';
+  entity_type: 'order' | 'service_appointment' | 'product_variant' | 'crm_follow_up';
   entity_id: string;
   branch_id: string | null;
   read_at: string | null;

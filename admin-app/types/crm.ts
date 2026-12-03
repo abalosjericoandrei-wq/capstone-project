@@ -32,8 +32,11 @@ export type CrmFollowUp = {
   due_on: string;
   status: CrmStatus;
   assignee_name: string;
+  can_view_customer?: boolean;
+  assigned_to_me?: boolean;
   branch_name: string;
 };
+export type CrmLatestBranch = { branch_id: string | null; branch_name: string | null };
 export type CrmStaffOption = { id: string; name: string; branch_id: string; branch_name: string };
 
 export type CrmFunctions = {
@@ -51,6 +54,7 @@ export type CrmFunctions = {
     Args: { p_status: CrmStatus; p_mine: boolean; p_due: CrmDueFilter; p_search: string; p_offset: number };
     Returns: CrmFollowUp[];
   };
+  crm_customer_latest_branch: { Args: { p_customer_id: string }; Returns: CrmLatestBranch[] };
   crm_staff_options: { Args: Record<PropertyKey, never>; Returns: CrmStaffOption[] };
 };
 

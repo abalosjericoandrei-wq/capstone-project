@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   deliveryZonesManage: 'delivery_zones.manage',
   crmRead: 'crm.read',
   crmManage: 'crm.manage',
+  crmFollowUpsCreate: 'crm.follow_ups.create',
   ordersRead: 'orders.read',
   ordersManage: 'orders.manage',
   serviceAppointmentsRead: 'service_appointments.read',
