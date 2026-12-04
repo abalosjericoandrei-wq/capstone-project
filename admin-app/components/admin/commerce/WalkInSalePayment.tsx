@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { getPaymentProviderLabel } from '@/data/commerce/payment-recipients';
 import { formatPhp } from '@/lib/commerce';
 import type { PaymentMethod, PaymentProvider } from '@/types/commerce-tables';
@@ -32,6 +33,7 @@ export function WalkInSalePayment({
   cashIsShort,
   changeMinor,
   disabled,
+  footer,
 }: {
   values: WalkInSalePaymentValues;
   onChange: (values: WalkInSalePaymentValues) => void;
@@ -40,6 +42,7 @@ export function WalkInSalePayment({
   cashIsShort: boolean;
   changeMinor: number | null;
   disabled: boolean;
+  footer: ReactNode;
 }) {
   const update = <Key extends keyof WalkInSalePaymentValues>(
     key: Key,
@@ -134,6 +137,7 @@ export function WalkInSalePayment({
           totalMinor={totalMinor}
         />
       )}
+      {footer}
     </section>
   );
 }

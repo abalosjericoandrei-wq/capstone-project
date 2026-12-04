@@ -161,6 +161,10 @@ export type DatabaseCommerceFunctions = {
     Args: { p_document_id: string; p_object_path: string };
     Returns: string;
   };
+  replace_rejected_order_identity: {
+    Args: { p_document_id: string; p_object_path: string; p_selfie_path: string | null };
+    Returns: string[];
+  };
   order_document_rejection_email: {
     Args: { p_document_id: string; p_uploaded_at: string; p_reason: string };
     Returns: { email: string; order_id: string; order_number: string; document_kind: string; rejection_reason: string }[];
@@ -232,6 +236,8 @@ export type DatabaseCommerceFunctions = {
     };
     Returns: string;
   };
+  order_remaining_collection_minor: { Args: { p_order_id: string }; Returns: number | null };
+  start_order_processing: { Args: { p_order_id: string }; Returns: undefined };
   confirm_commerce_order: {
     Args: { p_order_id: string; p_unit_assignments?: { item_id: string; unit_id: string }[] };
     Returns: undefined;

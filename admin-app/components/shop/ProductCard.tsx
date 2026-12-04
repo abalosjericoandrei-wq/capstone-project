@@ -8,11 +8,6 @@ import type { CatalogProduct } from "@/data/commerce/catalog";
 import { ProductImage } from "@/components/shop/ProductImage";
 import { ProductStockBadge } from "@/components/shop/ProductStockBadge";
 import { getStartingVariant } from "@/data/commerce/storefront-starting-variant";
-import {
-  featuredProductDescription,
-  featuredSpecification,
-  isSrpLabel,
-} from "@/lib/storefront-featured-copy";
 import { formatPhp } from "@/lib/commerce";
 import { ProductPrice } from "@/components/shop/ProductPrice";
 
@@ -33,25 +28,6 @@ export function ProductCard({
 }) {
   const { user } = useAuth();
   const startingVariant = getStartingVariant(product);
-  const specifications = Object.entries(startingVariant?.specifications ?? {});
-  const usefulSpecs = specifications.filter(([label]) =>
-    /motor|power|range/i.test(label),
-  );
-  const specs = (
-    usefulSpecs.length
-      ? usefulSpecs
-      : specifications.filter(([label]) => !isSrpLabel(label))
-  ).slice(0, 2);
-  const srp = specifications.find(([label]) => isSrpLabel(label));
-  if (srp) specs.push(srp);
-  const stockedBranches =
-    featuredBranches?.filter((branch) =>
-      product.variants.some((variant) =>
-        variant.stockByBranch.some(
-          (stock) => stock.branchId === branch.id && stock.available,
-        ),
-      ),
-    ) ?? [];
   const monthly =
     product.product_type === "ebike" &&
     startingVariant &&
@@ -66,6 +42,7 @@ export function ProductCard({
         )
       : null;
   const { averageRating, reviewCount } = product.ratingSummary;
+  const outOfStock = !product.stockSummary.available;
   const stockLabel = getStorefrontStockLabel(
     product.stockSummary,
     Boolean(user),
@@ -82,7 +59,10 @@ export function ProductCard({
 
   return (
     <SmartLink
-      href={{ pathname: `/shop/view-product/${product.slug}`, query: stockBranchId ? { branch: stockBranchId } : undefined }}
+      href={{
+        pathname: `/shop/view-product/${product.slug}`,
+        query: stockBranchId ? { branch: stockBranchId } : undefined,
+      }}
       aria-label={`View product: ${product.name}. ${
         reviewCount
           ? `${averageRating.toFixed(1)} out of 5 stars from ${reviewCount} ${
@@ -100,9 +80,19 @@ export function ProductCard({
           <ProductImage
             path={product.image_path}
             alt={product.name}
+            className={outOfStock ? "grayscale opacity-75" : undefined}
             loading={loading}
-            sizes={featuredBranches ? "(max-width: 1023px) 256px, 25vw" : "(max-width: 1279px) 50vw, 25vw"}
+            sizes={
+              featuredBranches
+                ? "(max-width: 1023px) 256px, 25vw"
+                : "(max-width: 1279px) 50vw, 25vw"
+            }
           />
+          {outOfStock && (
+            <div className="pointer-events-none absolute left-2 top-2 sm:left-3 sm:top-3">
+              <ProductStockBadge available={false}>{stockLabel}</ProductStockBadge>
+            </div>
+          )}
           <span
             aria-hidden="true"
             className={`absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-card/95 text-foreground shadow-sm ring-1 ring-border transition-colors group-hover:bg-accent group-hover:text-accent-foreground group-focus-visible:bg-accent group-focus-visible:text-accent-foreground ${
@@ -115,11 +105,9 @@ export function ProductCard({
           </span>
         </div>
         <div
-          className={`space-y-3 p-4 sm:p-5 ${
-            compactOnNarrow
-              ? "min-[320px]:max-[768px]:space-y-2 min-[320px]:max-[768px]:p-2.5"
-              : ""
-          }`}
+          className={`space-y-1 ${compactOnNarrow ? " p-2.5 md:p-5" : " p-4 sm:p-5"}
+
+          `}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
@@ -137,9 +125,6 @@ export function ProductCard({
                 Sample listing
               </span>
             )}
-            <ProductStockBadge available={product.stockSummary.available}>
-              {stockLabel}
-            </ProductStockBadge>
           </div>
           <div>
             {reviewCount > 0 ? (
@@ -168,54 +153,32 @@ export function ProductCard({
               </p>
             )}
             <h2
-              className={`font-semibold text-lg ${
-                compactOnNarrow
-                  ? "min-[375px]:max-[768px]:text-sm min-[375px]:max-[768px]:leading-5"
-                  : ""
+              className={` text-md ${
+                compactOnNarrow ? "max-sm:text-xs max-sm:leading-5" : ""
               }`}
             >
               {product.name}
             </h2>
-
-            <p
-              className={`mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground ${
-                compactOnNarrow
-                  ? "min-[375px]:max-[768px]:text-[10px] min-[375px]:max-[768px]:leading-4"
-                  : ""
-              }`}
-            >
-              {featuredProductDescription(product.description)}
-            </p>
           </div>
 
-          {/* {stockedBranches.length > 0 && (
-            <p className="text-xs leading-5 text-muted-foreground">In stock at {stockedBranches.map((branch) => branch.name).join(', ')}</p>
-          )} */}
-          <div
-            className={`flex min-h-10 min-w-0 items-center text-sm font-semibold ${
-              compactOnNarrow
-                ? "min-[320px]:max-[768px]:min-h-8 min-[320px]:max-[768px]:text-xs"
-                : ""
-            }`}
-          >
+          <div className="flex min-w-0 items-center text-sm font-semibold">
             {startingVariant === null ? (
               "Price unavailable"
             ) : (
-              <div className="flex flex-col items-start">
-                <span className="text-[10px] font-medium leading-3 text-muted-foreground sm:text-xs sm:leading-4">
-                  {featuredBranches ? "Cash price from" : "From"}
-                </span>
-                <ProductPrice
-                  priceMinor={startingVariant.price_minor}
-                  listPriceMinor={startingVariant.list_price_minor}
-                  className="text-xl text-foreground"
-                />
-              </div>
+              <ProductPrice
+                priceMinor={startingVariant.price_minor}
+                listPriceMinor={startingVariant.list_price_minor}
+                className={
+                  compactOnNarrow
+                    ? "text-base text-primary sm:text-xl"
+                    : "text-sm text-primary"
+                }
+              />
             )}
           </div>
 
           {monthly !== null && (
-            <p className="text-xs font-medium text-muted-foreground">
+            <p className="text-[8px] sm:text-xs font-medium text-muted-foreground">
               Est. {formatPhp(monthly)}/mo · 24 months before fees and interest
             </p>
           )}

@@ -3,7 +3,11 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { ChangeEventHandler, ReactNode, SelectHTMLAttributes } from "react";
+import type {
+  ChangeEventHandler,
+  ReactNode,
+  SelectHTMLAttributes,
+} from "react";
 import { getOptions } from "./selectOptions";
 
 type SelectPresentationProps = Pick<
@@ -50,9 +54,16 @@ function getDescription(existing?: string, feedback?: string) {
 
 function NativeMultiSelect(props: MultiSelectProps) {
   const {
-    id, name, label, helperText,
-    error, leadingIcon, containerClassName = "", className = "",
-    children, ...selectProps
+    id,
+    name,
+    label,
+    helperText,
+    error,
+    leadingIcon,
+    containerClassName = "",
+    className = "",
+    children,
+    ...selectProps
   } = props;
   const generatedId = useId();
   const selectId = id ?? generatedId;
@@ -83,7 +94,10 @@ function NativeMultiSelect(props: MultiSelectProps) {
           name={name}
           multiple
           onChange={props.onChange}
-          aria-describedby={getDescription(props["aria-describedby"], helperText || error ? descriptionId : undefined)}
+          aria-describedby={getDescription(
+            props["aria-describedby"],
+            helperText || error ? descriptionId : undefined,
+          )}
           aria-invalid={error ? true : props["aria-invalid"]}
           className={`w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground shadow-sm md:pointer-fine:text-sm outline-none transition placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
             leadingIcon ? "pl-10" : ""
@@ -107,10 +121,22 @@ function NativeMultiSelect(props: MultiSelectProps) {
 
 function SingleSelect(props: SingleSelectProps) {
   const {
-    id, name, label, helperText,
-    error, leadingIcon, containerClassName = "", className = "",
-    children, value, defaultValue, onValueChange,
-    disabled, required, form, autoComplete,
+    id,
+    name,
+    label,
+    helperText,
+    error,
+    leadingIcon,
+    containerClassName = "",
+    className = "",
+    children,
+    value,
+    defaultValue,
+    onValueChange,
+    disabled,
+    required,
+    form,
+    autoComplete,
     ...accessibilityProps
   } = props;
   const generatedId = useId();
@@ -151,7 +177,11 @@ function SingleSelect(props: SingleSelectProps) {
     if (!open || !container) return;
     function closeFromWrapper(event: MouseEvent) {
       const target = event.target;
-      if (!(target instanceof Element) || target.closest("a, button, input, select, textarea")) return;
+      if (
+        !(target instanceof Element) ||
+        target.closest("a, button, input, select, textarea")
+      )
+        return;
       event.preventDefault();
       setOpen(false);
     }
@@ -161,7 +191,11 @@ function SingleSelect(props: SingleSelectProps) {
 
   // Radix disables pointer events outside the listbox while it is open.
   return (
-    <div ref={containerRef} style={open ? { pointerEvents: "auto" } : undefined} className={`min-w-0 space-y-2 ${containerClassName}`}>
+    <div
+      ref={containerRef}
+      style={open ? { pointerEvents: "auto" } : undefined}
+      className={`min-w-0 ${containerClassName}`}
+    >
       <SelectPrimitive.Root
         open={open}
         onOpenChange={setOpen}
@@ -204,11 +238,18 @@ function SingleSelect(props: SingleSelectProps) {
               if (open) event.preventDefault();
             }}
             onClick={(event) => {
-              if (!open || (!wasOpenOnPointerDown.current && event.detail !== 0)) return;
+              if (
+                !open ||
+                (!wasOpenOnPointerDown.current && event.detail !== 0)
+              )
+                return;
               event.preventDefault();
               setOpen(false);
             }}
-            aria-describedby={getDescription(accessibilityProps["aria-describedby"], helperText || error ? descriptionId : undefined)}
+            aria-describedby={getDescription(
+              accessibilityProps["aria-describedby"],
+              helperText || error ? descriptionId : undefined,
+            )}
             aria-invalid={error ? true : accessibilityProps["aria-invalid"]}
             aria-label={accessibilityProps["aria-label"]}
             aria-required={required}
@@ -236,7 +277,11 @@ function SingleSelect(props: SingleSelectProps) {
             collisionPadding={8}
             onPointerDownOutside={(event) => {
               const target = event.detail.originalEvent.target;
-              if (target instanceof Node && containerRef.current?.contains(target)) event.preventDefault();
+              if (
+                target instanceof Node &&
+                containerRef.current?.contains(target)
+              )
+                event.preventDefault();
             }}
             onKeyDown={(event) => {
               if (event.key === "Tab") {
@@ -295,5 +340,9 @@ function SingleSelect(props: SingleSelectProps) {
 }
 
 export function Select(props: SelectProps) {
-  return props.multiple ? <NativeMultiSelect {...props} /> : <SingleSelect {...props} />;
+  return props.multiple ? (
+    <NativeMultiSelect {...props} />
+  ) : (
+    <SingleSelect {...props} />
+  );
 }

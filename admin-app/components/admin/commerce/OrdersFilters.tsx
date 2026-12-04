@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -10,39 +10,34 @@ import type { OrderBranchOption } from "@/data/commerce/admin-orders";
 import { buildOrdersHref } from "@/lib/commerce";
 import {
   getOrderView,
-  ORDER_VIEW_STATUSES,
+  type OrderCounts,
   type OrderView,
 } from "@/lib/order-queue";
 import { OrderQueueViews } from "./OrderQueueViews";
-import {
-  ORDER_FILTER_STATUSES,
-  type OrderFilters,
-} from "@/lib/validations/order-filters";
+import type { OrderFilters } from "@/lib/validations/order-filters";
 
 const FILTER_DEBOUNCE_MS = 300;
 
 export function OrdersFilters({
   branches,
+  headerAction,
+  counts,
   filters,
   branchLocked = false,
 }: {
   branches: OrderBranchOption[];
+  headerAction?: ReactNode;
+  counts?: OrderCounts;
   filters: OrderFilters;
   branchLocked?: boolean;
 }) {
   const view = getOrderView(filters);
-  const availableStatuses = ORDER_VIEW_STATUSES[view].length
-    ? ORDER_VIEW_STATUSES[view]
-    : ORDER_FILTER_STATUSES;
-  const showStatus = availableStatuses.length > 1;
   const [searchValue, setSearchValue] = useState(filters.q);
-  const [statusValue, setStatusValue] = useState(filters.status);
   const [branchValue, setBranchValue] = useState(filters.branch);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const filterPanelId = useId();
   const activeFilterCount = [
-    showStatus && statusValue,
     !branchLocked && branchValue,
     view !== "today" && filters.startDate,
     view !== "today" && filters.endDate,
@@ -58,13 +53,11 @@ export function OrdersFilters({
   useEffect(() => {
     if (debounceTimer.current) return;
     setSearchValue(filters.q);
-    setStatusValue(filters.status);
     setBranchValue(filters.branch);
   }, [filters]);
 
   const applyFilters = (
     search: string,
-    status: string,
     branchId: string,
     nextView: OrderView,
     startDate = filters.startDate,
@@ -76,7 +69,6 @@ export function OrdersFilters({
       buildOrdersHref({
         view: nextView,
         search,
-        status,
         branchId,
         startDate: nextView === "today" ? undefined : startDate,
         endDate: nextView === "today" ? undefined : endDate,
@@ -87,21 +79,17 @@ export function OrdersFilters({
   const scheduleSearch = (search: string) => {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
     debounceTimer.current = setTimeout(() => {
-      applyFilters(search, statusValue, branchValue, view);
+      applyFilters(search, branchValue, view);
       debounceTimer.current = null;
     }, FILTER_DEBOUNCE_MS);
   };
 
-  const applySelection = (
-    status: string,
-    branchId: string,
-    nextView = view,
-  ) => {
+  const applySelection = (branchId: string, nextView = view) => {
     if (debounceTimer.current) {
       clearTimeout(debounceTimer.current);
       debounceTimer.current = null;
     }
-    applyFilters(searchValue, status, branchId, nextView);
+    applyFilters(searchValue, branchId, nextView);
   };
 
   function clearFilters() {
@@ -109,21 +97,48 @@ export function OrdersFilters({
       clearTimeout(debounceTimer.current);
       debounceTimer.current = null;
     }
-    setStatusValue("");
     if (!branchLocked) setBranchValue("");
-    window.history.replaceState(null, "", buildOrdersHref({ view, search: searchValue }));
+    window.history.replaceState(
+      null,
+      "",
+      buildOrdersHref({ view, search: searchValue }),
+    );
   }
 
   return (
     <>
-      <OrderQueueViews
-        view={view}
-        onChange={(nextView) => {
-          if (nextView === view) return;
-          setStatusValue("");
-          applySelection("", branchValue, nextView);
-        }}
-      />
+      <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="order-2 min-w-0 xl:order-1 xl:flex-1">
+          <OrderQueueViews
+            view={view}
+            counts={counts}
+            onChange={(nextView) => applySelection(branchValue, nextView)}
+          />
+        </div>
+        <div className="order-1 inline-flex max-w-full items-center gap-2 self-end xl:order-2 xl:shrink-0 xl:self-auto">
+          <Select
+            id="branch"
+            name="branch"
+            aria-label="Branch"
+            value={branchValue}
+            className="h-10 py-0"
+            containerClassName="w-36 sm:w-48"
+            disabled={branchLocked}
+            onValueChange={(value) => {
+              setBranchValue(value);
+              applySelection(value);
+            }}
+          >
+            {!branchLocked && <option value="">All branches</option>}
+            {branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </Select>
+          {headerAction}
+        </div>
+      </div>
       <form
         onSubmit={(event) => event.preventDefault()}
         className="space-y-3 rounded-xl border bg-card p-3 sm:p-4"
@@ -156,7 +171,10 @@ export function OrdersFilters({
             <SlidersHorizontal className="size-4" aria-hidden="true" />
             Filters
             {activeFilterCount > 0 && (
-              <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary" aria-label={`${activeFilterCount} active filters`}>
+              <span
+                className="rounded-full bg-primary/10 px-1.5 text-xs text-primary"
+                aria-label={`${activeFilterCount} active filters`}
+              >
                 {activeFilterCount}
               </span>
             )}
@@ -165,50 +183,7 @@ export function OrdersFilters({
 
         <div id={filterPanelId} hidden={!isFiltersOpen}>
           {isFiltersOpen && (
-            <div className="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
-              {showStatus && (
-                <Select
-                  id="status"
-                  name="status"
-                  label="Status"
-                  value={statusValue}
-                  onValueChange={(value) => {
-                    const nextStatus = value as OrderFilters["status"];
-                    setStatusValue(nextStatus);
-                    applySelection(nextStatus, branchValue);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {availableStatuses.map((status) => (
-                    <option key={status} value={status}>
-                      {status
-                        .replaceAll("_", " ")
-                        .replace(/^\w/, (letter) => letter.toUpperCase())}
-                    </option>
-                  ))}
-                </Select>
-              )}
-
-              <Select
-                id="branch"
-                name="branch"
-                label="Branch"
-                value={branchValue}
-                disabled={branchLocked}
-                onValueChange={(value) => {
-                  const nextBranch = value;
-                  setBranchValue(nextBranch);
-                  applySelection(statusValue, nextBranch);
-                }}
-              >
-                {!branchLocked && <option value="">All branches</option>}
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </Select>
-
+            <div className="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-3 ">
               {view !== "today" && (
                 <>
                   <DatePicker
@@ -217,15 +192,10 @@ export function OrdersFilters({
                     value={filters.startDate ?? ""}
                     max={filters.endDate}
                     onChange={(value) => {
-                      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+                      if (debounceTimer.current)
+                        clearTimeout(debounceTimer.current);
                       debounceTimer.current = null;
-                      applyFilters(
-                        searchValue,
-                        statusValue,
-                        branchValue,
-                        view,
-                        value,
-                      );
+                      applyFilters(searchValue, branchValue, view, value);
                     }}
                   />
                   <DatePicker
@@ -234,11 +204,11 @@ export function OrdersFilters({
                     value={filters.endDate ?? ""}
                     min={filters.startDate}
                     onChange={(value) => {
-                      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+                      if (debounceTimer.current)
+                        clearTimeout(debounceTimer.current);
                       debounceTimer.current = null;
                       applyFilters(
                         searchValue,
-                        statusValue,
                         branchValue,
                         view,
                         filters.startDate,
@@ -250,8 +220,13 @@ export function OrdersFilters({
               )}
 
               {activeFilterCount > 0 && (
-                <div className="col-span-full flex justify-end">
-                  <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={clearFilters}>
+                <div className=" flex items-center sm:mt-5 justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    onClick={clearFilters}
+                  >
                     Clear filters
                   </Button>
                 </div>

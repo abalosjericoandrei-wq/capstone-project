@@ -24,7 +24,7 @@ export type CustomerOrder = Pick<
     > & { productId: string | null }
   )[];
   invoiceNo: string | null;
-  documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason'>[];
+  documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason' | 'created_at'>[];
 };
 
 export type CustomerOrdersCursor = {
@@ -123,7 +123,7 @@ export async function getCustomerOrders(
         .select('order_id, invoice_no')
         .in('order_id', orderIds),
       orderId ? supabase.from('order_documents')
-        .select('id, kind, verification_status, rejection_reason').eq('order_id', orderId)
+        .select('id, kind, verification_status, rejection_reason, created_at').eq('order_id', orderId)
         .order('created_at') : null,
     ]);
     if (invoicesResult.error) throw invoicesResult.error;

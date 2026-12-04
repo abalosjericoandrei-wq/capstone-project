@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -251,6 +252,7 @@ export function WalkInSaleForm({
           onRemove={removeFromCart}
           onAssignUnit={assignUnit}
           payment={payment}
+          paymentFooter={<WalkInSaleActions busy={busy} blockingReason={blockingReason} error={error} />}
           onPaymentChange={setPayment}
           cashTenderedMinor={cashTenderedMinor}
           cashIsShort={cashIsShort}
@@ -261,10 +263,10 @@ export function WalkInSaleForm({
           {catalogBusy
             ? 'Loading stock for the selected branch…'
             : 'Select a selling branch to load its stock and begin the sale.'}
+          {" "}<Link href="/admin/orders" className="underline underline-offset-2">Cancel sale</Link>
         </p>
       )}
 
-      <WalkInSaleActions busy={busy} blockingReason={blockingReason} error={error} />
     </form>
   );
 }

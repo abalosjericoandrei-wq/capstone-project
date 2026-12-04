@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerSessionId } from '@/components/dashboard/CustomerSession';
 import { CustomerOrderCard } from '@/components/dashboard/CustomerOrderCard';
 import { ReplaceRejectedOrderId } from "@/components/dashboard/ReplaceRejectedOrderId";
+import { PaymentProofStatus } from '@/components/checkout/PaymentProofStatus';
 import { CustomerOrderPaymentQuery } from '@/components/checkout/CustomerOrderPaymentQuery';
 import { Button } from '@/components/ui/Button';
 import { customerOrdersOptions, customerReceiptOptions, useCustomerOrderDetailsOptions, useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
@@ -68,9 +69,11 @@ export function CustomerOrderDetailQuery({ orderId }: { orderId: string }) {
         <p className="text-sm text-muted-foreground">Private documents automatically removed upon {order.status === "expired" ? "expiration" : "cancellation"}.</p>
       )}
       {active && rejectedIds?.map((document) => (
-        <ReplaceRejectedOrderId key={document.id} orderId={order.id} documentId={document.id} reason={document.rejection_reason ?? ""} />
+        <ReplaceRejectedOrderId key={document.id} orderId={order.id} documentId={document.id} reason={document.rejection_reason ?? ""}
+          hasSelfie={Boolean(order.documents?.some(({ kind }) => kind === "selfie"))} />
       ))}
       {showPayment && <CustomerOrderPaymentQuery userId={userId} orderId={orderId} proof={proof} />}
+      {!showPayment && proof?.verification_status === "approved" && <PaymentProofStatus approved />}
       <ul aria-label="Order details">
         <CustomerOrderCard order={order} isPlaced={false} showDetailsLink={false} />
       </ul>

@@ -52,11 +52,7 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
 
   const toggleTheme = () => {
     const nextPreference =
-      themePreference === "system"
-        ? isDark
-          ? "light"
-          : "dark"
-        : "system";
+      themePreference === "system" ? (isDark ? "light" : "dark") : "system";
     saveAdminThemePreference(nextPreference);
   };
   const themeAction =
@@ -78,8 +74,12 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          <SmartLink prefetch={true} href="/admin" className="text-lg font-bold">
-            Admin Portal
+          <SmartLink
+            prefetch={true}
+            href="/admin"
+            className="text-lg font-bold"
+          >
+            {user?.role_name || "Admin"} Portal
           </SmartLink>
 
           <div className="ml-auto flex items-center gap-3">

@@ -42,7 +42,7 @@ export function WalkInSaleActions({
   }, [error]);
 
   return (
-    <footer className="space-y-3">
+    <footer className="mt-4 space-y-3 border-t border-stone-200/80 pt-4">
       {error && (
         <div
           ref={errorRef}
@@ -68,7 +68,7 @@ export function WalkInSaleActions({
           )}
         </div>
       )}
-      {blockingReason && <p className="text-sm text-muted-foreground sm:text-right" role="status">{blockingReason}</p>}
+      {blockingReason && <p className="text-sm text-muted-foreground text-right" role="status">{blockingReason}</p>}
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
         {busy ? (
           <Button type="button" variant="outline" disabled className="min-h-11">Cancel</Button>

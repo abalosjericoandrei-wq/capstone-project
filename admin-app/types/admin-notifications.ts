@@ -1,5 +1,6 @@
 export type NotificationEventType =
   | 'new_order'
+  | 'order_document_reuploaded'
   | 'service_request'
   | 'technician_assignment'
   | 'low_stock'

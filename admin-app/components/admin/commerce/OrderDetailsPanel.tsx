@@ -10,13 +10,16 @@ import {
   cancelCommerceOrderAction,
   confirmCommerceOrderAction,
 } from "@/data/actions/commerce-admin";
+import { getOrderTab } from "@/lib/order-queue";
+import { startOrderProcessingAction } from "@/data/actions/commerce-orders";
 import { markOrderPhoneManuallyVerifiedAction } from "@/data/actions/phone-verification";
 import { OrderWarrantyHandover } from "@/components/admin/commerce/OrderWarrantyHandover";
 import { CompletedOrderDocuments } from "@/components/admin/commerce/CompletedOrderDocuments";
+import { OrderPhoneVerification } from "@/components/admin/commerce/OrderPhoneVerification";
 import { OrderPrivateDocuments } from "@/components/admin/commerce/OrderPrivateDocuments";
 import { OrderOverviewSections } from "@/components/admin/commerce/OrderOverviewSections";
 import { HomeCreditOrderCompletionForm } from "@/components/admin/commerce/HomeCreditOrderCompletionForm";
-import { OrderCompletionPaymentForm } from "@/components/admin/commerce/OrderCompletionPaymentForm";
+import { OrderCollectionForm } from "@/components/admin/commerce/OrderCompletionPaymentForm";
 import { Button } from "@/components/ui/Button";
 import { CancellationReasonDialog } from "@/components/admin/CancellationReasonDialog";
 import { toast } from "sonner";
@@ -24,7 +27,7 @@ import { toast } from "sonner";
 type OrderAction = (
   payload: unknown,
 ) => Promise<{ success: boolean; error?: string }>;
-export type OrderMutationAction = "confirm" | "cancel" | "release" | "transfer";
+export type OrderMutationAction = "start" | "confirm" | "cancel" | "release" | "transfer";
 
 export function OrderDetailsPanel({
   order,
@@ -60,8 +63,11 @@ export function OrderDetailsPanel({
   const activeReview =
     order.status === "awaiting_payment" ||
     order.status === "awaiting_confirmation";
+  const processingLocked = activeReview && getOrderTab(order) === "pending";
+  const canProcess = canManage && !processingLocked;
+  const collectBeforeConfirmation = canProcess && activeReview && order.payment_method === "cash";
   const documentsApproved = orderDocumentsApproved(order);
-  const unitAssignment = useOrderUnitAssignment(order, canManage);
+  const unitAssignment = useOrderUnitAssignment(order, canProcess);
 
   const markPhoneVerified = async () => {
     setVerifyingPhone(true);
@@ -98,52 +104,31 @@ export function OrderDetailsPanel({
       id={`order-details-${order.id}`}
       className="mt-5 space-y-5 border-t pt-5"
     >
-      <OrderOverviewSections order={order} storeDue={storeDue} />
+      {processingLocked && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/60 p-4">
+          <p className="text-sm">Start processing to review documents, assign a unit, or record payment.</p>
+          {canManage && (
+            <Button type="button" loading={busyAction === "start"} disabled={isAnyOrderBusy}
+              onClick={() => void onUpdateOrder(startOrderProcessingAction, "start")}>
+              Start processing
+            </Button>
+          )}
+        </div>
+      )}
+      <OrderOverviewSections order={order} storeDue={storeDue} units={unitAssignment.units} />
 
       <div
         className={
-          order.order_source === "online" && order.documents.length
+          order.documents.length
             ? "grid grid-cols-1 gap-4 md:grid-cols-2"
             : undefined
         }
       >
-        {order.order_source === "online" && (
-          <section className="min-w-0 space-y-3 rounded-xl border border-border/60 bg-background/60 p-4">
-            <div>
-              <h3 className="text-sm font-semibold">
-                Phone number verification
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {order.phone_verification_status === "manual_pending"
-                  ? "Pending staff verification"
-                  : order.phone_verification_status === "manual_verified"
-                    ? "Verified manually by staff"
-                    : order.phone_verification_status === "otp_verified"
-                      ? "Verified by SMS code"
-                      : "Not required"}
-              </p>
-            </div>
-            {canManage &&
-              order.phone_verification_status === "manual_pending" &&
-              order.status === "awaiting_confirmation" && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-auto w-full whitespace-normal text-left sm:w-auto"
-                  loading={verifyingPhone}
-                  disabled={isAnyOrderBusy}
-                  onClick={markPhoneVerified}
-                >
-                  Mark phone as manually verified
-                </Button>
-              )}
-            {phoneVerificationError && (
-              <p className="text-sm text-destructive" role="alert">
-                {phoneVerificationError}
-              </p>
-            )}
-          </section>
-        )}
+        <OrderPhoneVerification order={order}
+          canMarkVerified={canProcess && Boolean(order.customer_id) && order.order_source === "online" &&
+            order.phone_verification_status === "manual_pending" && order.status === "awaiting_confirmation"}
+          busy={verifyingPhone} disabled={isAnyOrderBusy} error={phoneVerificationError}
+          onVerify={() => void markPhoneVerified()} />
         {documentsRemoved ? (
           <p className="mt-3 px-4 text-sm text-muted-foreground">
             Private documents automatically removed upon{" "}
@@ -152,7 +137,7 @@ export function OrderDetailsPanel({
         ) : (
           <OrderPrivateDocuments
             documents={order.documents}
-            canReview={canManage && activeReview}
+            canReview={canProcess && activeReview}
             onReviewed={onDataChanged}
           />
         )}
@@ -169,10 +154,10 @@ export function OrderDetailsPanel({
       )}
 
       <OrderUnitAssignment state={unitAssignment} disabled={isAnyOrderBusy} />
-      {canManage && !order.completed_at && (
+      {canProcess && !order.completed_at && (
         <OrderStockWorkflow order={order} busyAction={busyAction} disabled={isAnyOrderBusy || verifyingPhone} onUpdateOrder={onUpdateOrder} />
       )}
-      {canManage && order.status === "awaiting_confirmation" && (!documentsApproved || !unitAssignment.complete) && (
+      {canProcess && order.status === "awaiting_confirmation" && (!documentsApproved || !unitAssignment.complete) && (
         <p className="text-sm text-muted-foreground">
           {[
             !documentsApproved && 'Approve all required documents.',
@@ -195,7 +180,7 @@ export function OrderDetailsPanel({
             >
               Cancel order
             </Button>
-            {order.status === "awaiting_confirmation" && (
+            {canProcess && order.status === "awaiting_confirmation" && (
               <Button
                 type="button"
                 className="w-full sm:w-auto"
@@ -212,7 +197,7 @@ export function OrderDetailsPanel({
                 Confirm and reserve stock
               </Button>
             )}
-            {order.status === "confirmed" &&
+            {(order.status === "confirmed" || collectBeforeConfirmation) &&
               (order.payment_method === "home_credit" ? (
                 <Button
                   type="button"
@@ -278,12 +263,13 @@ export function OrderDetailsPanel({
             }}
           />
         )}
-      {order.status === "confirmed" &&
+      {canProcess && (order.status === "confirmed" || collectBeforeConfirmation) &&
         order.payment_method !== "home_credit" &&
         completingSale && (
-          <OrderCompletionPaymentForm
+          <OrderCollectionForm
             orderId={order.id}
-            balanceDueMinor={storeDue}
+            balanceDueMinor={collectBeforeConfirmation ? order.total_minor : storeDue}
+            collectionOnly={collectBeforeConfirmation}
             pickupCard={Boolean(order.pickup_card_payment_name)}
             onCancel={() => setCompletingSale(false)}
             onComplete={() => {

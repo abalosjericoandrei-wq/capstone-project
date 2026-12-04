@@ -19,6 +19,7 @@ export function WalkInSaleSections({
   totalMinor,
   discountTotal,
   couponInput,
+  paymentFooter,
   catalogBusy,
   busy,
   onAdd,
@@ -37,6 +38,7 @@ export function WalkInSaleSections({
   totalMinor: number;
   discountTotal: number;
   couponInput: ReactNode;
+  paymentFooter: ReactNode;
   catalogBusy: boolean;
   busy: boolean;
   onAdd: (product: WalkInCatalogItem) => void;
@@ -71,6 +73,7 @@ export function WalkInSaleSections({
         />
         <WalkInSalePayment
           values={payment}
+          footer={paymentFooter}
           onChange={onPaymentChange}
           totalMinor={totalMinor}
           cashTenderedMinor={cashTenderedMinor}

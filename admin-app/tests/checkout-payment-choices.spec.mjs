@@ -78,14 +78,23 @@ async function verifyCheckout(t, legacyZoneFees) {
     await db.query('update public.delivery_zones set parts_delivery_fee_minor = 1500 where id = $1', [zone]);
   }
 
+  let selfieRequired = false;
   async function checkout({ method, provider = null, recipient = null, timing = null, variant = bike, mixed = false, delivery = false, deliveryQuoteId = zone, address = 'Street',
-    noAddress = false, itemBranch, secondBranch = itemBranch, submission = randomUUID() }) {
+    noAddress = false, itemBranch, secondBranch = itemBranch, submission = randomUUID(), includeSelfie = selfieRequired, faceMatchScore = 91 }) {
     const items = [{ variant_id: variant, quantity: 1, branch_id: itemBranch }];
     if (mixed) items.push({ variant_id: part, quantity: 1, branch_id: secondBranch });
     const identityPath = user + '/' + randomUUID() + '.jpg';
     await db.query('insert into storage.objects values ($1, $2, $3)', [
       'njet-order-documents', identityPath, { size: 100, mimetype: 'image/jpeg' },
     ]);
+    const documents = variant === bike ? [{ kind: 'identity', object_path: identityPath }] : [];
+    if (includeSelfie && variant === bike) {
+      const selfiePath = user + '/' + randomUUID() + '.jpg';
+      await db.query('insert into storage.objects values ($1, $2, $3)', [
+        'njet-order-documents', selfiePath, { size: 100, mimetype: 'image/jpeg' },
+      ]);
+      documents.push({ kind: 'selfie', object_path: selfiePath, face_match_score: faceMatchScore });
+    }
     const { rows: [row] } = await db.query(`
       select public.create_checkout_order(
         'Customer Test', '09171234567', $1, $2, $3, $11, $12, $13, $14, null,
@@ -94,7 +103,7 @@ async function verifyCheckout(t, legacyZoneFees) {
       ) as id
     `, [delivery ? 'delivery' : 'pickup', delivery ? null : branch, delivery ? deliveryQuoteId : null,
       method, provider, recipient, JSON.stringify(items),
-      JSON.stringify(variant === bike ? [{ kind: 'identity', object_path: identityPath }] : []),
+      JSON.stringify(documents),
       submission, timing, ...(noAddress ? [null, null, null, null] : [address, 'Barangay', 'City', 'Province'])]);
     return (await db.query(`
       select * from public.orders where id = $1
@@ -189,6 +198,43 @@ async function verifyCheckout(t, legacyZoneFees) {
   const deliveryOrder = await checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: caviteQuote, itemBranch: branch });
   assert.equal(deliveryOrder.branch_id, branch);
   await assert.rejects(checkout({ method: 'cash', variant: part, delivery: true, deliveryQuoteId: caviteQuote, itemBranch: randomUUID() }), /No branch/);
+  await db.exec("alter table public.order_documents add column verification_status text not null default 'pending'");
+  if (legacyZoneFees) {
+    const { rows: [{ body }] } = await db.query(`
+      select pg_get_functiondef(
+        'public.create_commerce_order(text,text,text,uuid,uuid,text,text,text,text,text,text,text,text,text,text,boolean,boolean,jsonb,jsonb)'::regprocedure
+      ) as body
+    `);
+    await db.exec(body
+      .replace("if v_kind not in ('payment_proof', 'identity')", "IF  v_kind NOT IN ('payment_proof','identity')")
+      .replace('v_identity_count integer;', 'v_identity_count  INTEGER;')
+      .replaceAll('\n', '\r\n'));
+  }
+  await db.exec(await migration('20240101000183_checkout_identity_selfies.sql'));
+  selfieRequired = true;
+  const readFaceResult = async (id) => {
+    const { rows: [selfie] } = await db.query(
+      "select face_match_status, face_match_score, verification_status from public.order_documents where order_id = $1 and kind = 'selfie'", [id],
+    );
+    return selfie;
+  };
+  const options = { ...onlineAccount, timing: 'full', itemBranch: branch };
+  const matched = await checkout(options);
+  assert.deepEqual(await readFaceResult(matched.id), {
+    face_match_status: 'face_verified', face_match_score: 91, verification_status: 'pending',
+  });
+  const flagged = await checkout({ ...options, faceMatchScore: null });
+  assert.deepEqual(await readFaceResult(flagged.id), {
+    face_match_status: 'manual_review', face_match_score: null, verification_status: 'pending',
+  });
+  await assert.rejects(checkout({ ...options, faceMatchScore: 101 }), /selfie comparison score is invalid/);
+  await assert.rejects(checkout({ ...options, includeSelfie: false }), /required identity documents/);
+  const replacementPath = user + '/' + randomUUID() + '.jpg';
+  await db.query("update public.order_documents set object_path = $2 where order_id = $1 and kind = 'identity'",
+    [matched.id, replacementPath]);
+  assert.deepEqual(await readFaceResult(matched.id), {
+    face_match_status: 'manual_review', face_match_score: null, verification_status: 'pending',
+  });
 }
 
 test('checkout preserves payment behavior when upgrading from separate delivery zone rates', (t) => verifyCheckout(t, false));

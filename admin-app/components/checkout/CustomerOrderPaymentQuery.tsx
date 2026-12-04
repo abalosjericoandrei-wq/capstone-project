@@ -29,7 +29,7 @@ export function CustomerOrderPaymentQuery({
 }: {
   userId: string;
   orderId: string;
-  proof?: Pick<OrderDocument, "verification_status" | "rejection_reason">;
+  proof?: Pick<OrderDocument, "verification_status" | "rejection_reason" | "created_at">;
 }) {
   const query = useCustomerOrderPaymentQuery(userId, orderId);
   const invalidatePayment = useInvalidateCustomerOrderPaymentQuery(userId, orderId);

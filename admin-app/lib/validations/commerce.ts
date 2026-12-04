@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkoutFaceStatus } from "../checkout-face-status.ts";
 import { philippineMobileSchema } from "./philippine-mobile.ts";
 
 const addressField = z.string().trim().max(200).nullable();
@@ -56,10 +57,18 @@ export const checkoutSchema = z
       .max(30),
     documents: z
       .array(
-        z.object({
-          kind: z.enum(["payment_proof", "identity"]),
-          objectPath: z.string().min(1).max(160),
-        }),
+        z.discriminatedUnion("kind", [
+          z.object({
+            kind: z.enum(["payment_proof", "identity"]),
+            objectPath: z.string().min(1).max(160),
+          }),
+          z.object({
+            kind: z.literal("selfie"),
+            objectPath: z.string().min(1).max(160),
+            faceMatchScore: z.number().int().min(0).max(100).nullable(),
+            faceMatchStatus: z.enum(["face_verified", "manual_review"]),
+          }),
+        ]),
       )
       .max(6),
   })
@@ -77,6 +86,14 @@ export const checkoutSchema = z
           message: "This address field is required.",
         });
       }
+    }
+    const selfies = value.documents.filter((document) => document.kind === "selfie");
+    if (
+      selfies.length > 1 ||
+      selfies.some((document) => document.faceMatchStatus !== checkoutFaceStatus(document.faceMatchScore)) ||
+      (selfies.length > 0 && !value.documents.some((document) => document.kind === "identity"))
+    ) {
+      context.addIssue({ code: "custom", path: ["documents"], message: "Capture a selfie with your valid ID." });
     }
     if (value.documents.some((document) => document.kind === "payment_proof")) {
       context.addIssue({

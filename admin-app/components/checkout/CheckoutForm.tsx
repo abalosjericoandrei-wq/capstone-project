@@ -14,6 +14,7 @@ import { CheckoutFields } from '@/components/checkout/CheckoutFields';
 import { CheckoutOrderSummary } from '@/components/checkout/CheckoutOrderSummary';
 import { DiscountCodeInput } from '@/components/commerce/DiscountCodeInput';
 import { useCheckoutPolicyConsent } from '@/components/checkout/useCheckoutPolicyConsent';
+import type { CheckoutSelfie } from '@/data/commerce/documents-client';
 import type { CheckoutOptions } from '@/data/commerce/checkout-options';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import type { Fulfillment } from '@/types/commerce-tables';
@@ -45,7 +46,9 @@ export function CheckoutForm({
   const [addressEdits, setAddressEdits] = useState<Partial<PhilippineAddressValues>>({});
   const address = { ...initialAddress, ...addressEdits };
   const delivery = useDeliveryQuote(user?.id ?? '', fulfillment === 'delivery', address, items.map(({ variantId }) => variantId));
+  const [showIdentityErrors, setShowIdentityErrors] = useState(false);
   const [identityFiles, setIdentityFiles] = useState<File[]>([]);
+  const [identitySelfie, setIdentitySelfie] = useState<CheckoutSelfie | null>(null);
   const policyConsent = useCheckoutPolicyConsent(policyVersions);
   const firstCartBranchId = items[0]?.branchId;
   const activeBranchId =
@@ -122,13 +125,23 @@ export function CheckoutForm({
     }
     if (!stockAvailable) return 'The selected fulfillment option does not have enough stock for this cart.';
     if (!paymentAvailable) return 'Choose an active payment account for the selected payment method.';
-    if (hasEbike && !identityFiles.length) return 'Upload at least one valid ID for an e-bike order.';
+    if (hasEbike && !identityFiles.length) return 'Scan or upload a valid ID for your e-bike order.';
+    if (hasEbike && !identitySelfie) return 'Complete the live selfie step before placing your order.';
     return policyConsent.error;
+  }
+
+  function validateIdentity() {
+    if (!hasEbike || (identityFiles.length > 0 && identitySelfie)) return true;
+    setShowIdentityErrors(true);
+    const card = document.getElementById('checkout-identity-heading')?.closest('section');
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+    return false;
   }
 
   function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !items.length || !activeBranchId) return;
+    if (!validateIdentity() || !user || !items.length || !activeBranchId) return;
 
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -137,6 +150,7 @@ export function CheckoutForm({
       form,
       customerId: user.id,
       identityFiles,
+      identitySelfie,
       hasEbike,
       getCheckoutError,
       payload: {
@@ -212,6 +226,10 @@ export function CheckoutForm({
           onFulfillmentChange={setFulfillment}
           onPaymentMethodChange={setSelectedPaymentMethod}
           onPaymentRecipientChange={setPaymentRecipientId}
+          identityFiles={identityFiles}
+          showIdentityErrors={showIdentityErrors}
+          identitySelfie={identitySelfie}
+          onIdentitySelfieChange={setIdentitySelfie}
           onIdentityFilesChange={setIdentityFiles}
           onPhoneVerificationChange={setPhoneVerificationReady}
           legalPolicies={legalPolicies}
@@ -221,6 +239,7 @@ export function CheckoutForm({
       }
       summary={
         <CheckoutOrderSummary
+          onPlaceOrder={(event) => { if (!validateIdentity()) event.preventDefault(); }}
           couponInput={
             <DiscountCodeInput
               key={cartSignature}

@@ -6,9 +6,8 @@ import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ClipboardList, Clock, Upload } from "lucide-react";
 import type {
-  OrderBranchOption,
   StaffOrder,
 } from "@/data/commerce/admin-orders";
 import {
@@ -17,10 +16,9 @@ import {
 } from "@/components/admin/commerce/OrderDetailsPanel";
 import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
 import { OrderStatusBadge } from "@/components/commerce/OrderStatusBadge";
-import { OrdersFilters } from "@/components/admin/commerce/OrdersFilters";
 import { Button } from "@/components/ui/Button";
-import { getOrderNextStep, getOrderView } from "@/lib/order-queue";
-import { formatPhp } from "@/lib/commerce";
+import { getOrderNextStep, getOrderTab, ORDER_TABS } from "@/lib/order-queue";
+import { buildOrdersHref, formatPhp } from "@/lib/commerce";
 import type { OrderFilters } from "@/lib/validations/order-filters";
 
 type OrderAction = (
@@ -29,7 +27,6 @@ type OrderAction = (
 
 export function OrderManager({
   orders,
-  branches,
   filters,
   canManage,
   branchLocked,
@@ -37,7 +34,6 @@ export function OrderManager({
   onDataChanged,
 }: {
   orders: StaffOrder[];
-  branches: OrderBranchOption[];
   filters: OrderFilters;
   canManage: boolean;
   branchLocked: boolean;
@@ -70,7 +66,13 @@ export function OrderManager({
         if (mutation === 'confirm') onDataChanged();
         return message;
       }
-      toast.success(mutation === 'release' ? 'Stock released. The order is back in Needs attention.'
+      if (mutation === "start" && filters.view !== "history") {
+        window.history.replaceState(null, "", buildOrdersHref({
+          view: "in_progress", search: filters.q, branchId: filters.branch,
+          startDate: filters.startDate, endDate: filters.endDate,
+        }));
+      }
+      toast.success(mutation === "start" ? "Order processing started." : mutation === 'release' ? 'Stock released. The order is back in the active queue.'
         : mutation === 'transfer' ? 'Order transferred to the destination branch.'
         : 'Order status updated.');
       onDataChanged();
@@ -91,11 +93,6 @@ export function OrderManager({
 
   return (
     <div className="space-y-4">
-      <OrdersFilters
-        branches={branches}
-        filters={filters}
-        branchLocked={branchLocked}
-      />
       <div className="space-y-4" aria-busy={isUpdating}>
         {isUpdating && (
           <p className="text-sm text-muted-foreground" role="status">
@@ -114,9 +111,7 @@ export function OrderManager({
           <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
             {filters.q || filters.status || (!branchLocked && filters.branch)
               ? "No orders match the selected filters."
-              : getOrderView(filters) === "attention"
-                ? "No orders need attention."
-                : "No orders in this view."}
+              : "No orders in this status."}
           </p>
         )}
         {orders.map((order) => {
@@ -128,6 +123,14 @@ export function OrderManager({
                   ? 0
                   : order.reservation_due_minor);
           const nextStep = getOrderNextStep(order);
+          const tab = getOrderTab(order);
+          const statusLabel = ORDER_TABS.find(({ id }) => id === tab)?.label;
+          const reuploaded = nextStep?.startsWith("Re-uploaded ");
+          const waiting = nextStep?.startsWith("Waiting ");
+          const NextStepIcon = reuploaded ? Upload : waiting ? Clock : ClipboardList;
+          const nextStepColor = reuploaded ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+            : waiting ? "bg-muted text-muted-foreground"
+              : "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100";
           const isExpanded = expandedOrderId === order.id;
           const detailsId = `order-details-${order.id}`;
           return (
@@ -145,24 +148,14 @@ export function OrderManager({
                     <p className="break-words text-sm">{order.customer_name}</p>
                   </div>
                   <p className="mt-1 break-words text-sm text-muted-foreground">
-                    {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}
+                    {order.order_source === "walk_in" ? "Walk-in" : "Online"} &middot; {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}
                     {order.branch_name ? " / " + order.branch_name : ""}
                   </p>
                   <p className="mt-1 text-sm font-semibold">{formatPhp(order.total_minor)}</p>
-                  {nextStep && <p className="mt-1 text-sm text-muted-foreground">{nextStep}</p>}
                 </div>
                 <div className="min-w-0 space-y-1 sm:text-right">
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
-                        order.order_source === "walk_in"
-                          ? "bg-violet-100 text-violet-900 dark:bg-violet-900/30 dark:text-violet-200"
-                          : "bg-secondary text-secondary-foreground"
-                      }`}
-                    >
-                      {order.order_source === "walk_in" ? "Walk-in" : "Online"}
-                    </span>
-                    <OrderStatusBadge status={order.status} />
+                    <OrderStatusBadge status={tab === "in_progress" ? "confirmed" : order.status} label={statusLabel} />
                   </div>
                   <Button
                     variant="link"
@@ -183,6 +176,13 @@ export function OrderManager({
                   </Button>
                 </div>
               </header>
+                  {nextStep && (
+                    <p className={"mt-2 inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-sm font-semibold " + nextStepColor}>
+                      <NextStepIcon className="size-4 shrink-0" aria-hidden="true" />
+                      {nextStep}
+                    </p>
+                  )}
+
               {order.status === "cancelled" && order.cancellation_reason && (
                 <div className="mt-3"><CancellationReason reason={order.cancellation_reason} /></div>
               )}

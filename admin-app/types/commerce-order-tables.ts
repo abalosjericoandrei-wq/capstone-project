@@ -58,6 +58,7 @@ export type Order = {
   sales_agent_id: string | null;
   confirmed_by: string | null;
   confirmed_at: string | null;
+  processing_started_at: string | null;
   cancelled_by: string | null;
   cancellation_reason: string | null;
   cancelled_at: string | null;
@@ -105,9 +106,12 @@ export type OrderPaymentTransaction = {
 export type OrderDocument = {
   id: string;
   order_id: string;
-  kind: 'payment_proof' | 'identity';
+  kind: 'payment_proof' | 'identity' | 'selfie';
+  face_match_score: number | null;
+  face_match_status: 'face_verified' | 'manual_review' | null;
   verification_status: 'pending' | 'approved' | 'rejected';
   rejection_reason: string | null;
+  reuploaded_at: string | null;
   object_path: string;
   content_type: string;
   file_size: number;

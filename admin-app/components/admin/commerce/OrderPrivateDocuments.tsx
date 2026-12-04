@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { OrderDocumentReview } from "./OrderDocumentReview";
+import { OrderDocumentReuploaded } from "./OrderDocumentReuploaded";
+import { OrderDocumentReview, OrderDocumentStatus } from "./OrderDocumentReview";
 import { Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +17,25 @@ const OrderDocumentPreview = dynamic(() =>
 );
 
 type OrderDocument = StaffOrder["documents"][number];
+
+function SelfieComparison({ document }: { document: OrderDocument }) {
+  const matched = document.face_match_status === "face_verified";
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <p className="font-semibold text-foreground">
+        {matched ? "Automated face match" : "Flagged for manual review"}
+        {document.face_match_score !== null && ` · ${document.face_match_score}% similarity`}
+      </p>
+      {document.reuploaded_at && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Pending review with ID</span>
+          <OrderDocumentReuploaded timestamp={document.reuploaded_at} />
+        </div>
+      )}
+      <p>Browser-reported result. Review the selfie and ID together before approving the ID.</p>
+    </div>
+  );
+}
 
 export function OrderPrivateDocuments({
   documents, canReview, onReviewed,
@@ -63,26 +83,31 @@ export function OrderPrivateDocuments({
       <h3 className="text-sm font-semibold">Private documents</h3>
       <ul className="space-y-2">
         {documents.map((document) => {
-          const title = document.kind === "identity" ? "ID" : "Payment proof";
+          const title = document.kind === "selfie" ? "Selfie" : document.kind === "identity" ? "ID" : "Payment proof";
           return (
             <li key={document.id} className="space-y-2 rounded-lg border p-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto min-h-10 w-full gap-1.5 whitespace-normal px-2 py-2 text-center sm:w-auto sm:px-3"
-                loading={pendingId === document.id}
-                disabled={pendingId !== null}
-                onClick={() => void openDocument(document, title)}
-              >
-                <Eye
-                  className="hidden sm:flex size-4 shrink-0"
-                  aria-hidden="true"
-                />
-                {document.kind === "identity"
-                  ? "View ID"
-                  : "View payment proof"}
-              </Button>
-              <OrderDocumentReview key={document.created_at} document={document} canReview={canReview} onReviewed={onReviewed} />
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-10 min-w-0 gap-1.5 whitespace-normal px-2 py-2 text-center sm:px-3"
+                  loading={pendingId === document.id}
+                  disabled={pendingId !== null}
+                  onClick={() => void openDocument(document, title)}
+                >
+                  <Eye
+                    className="hidden sm:flex size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  View {title === "ID" ? title : title.toLowerCase()}
+                </Button>
+                {document.kind !== "selfie" && <OrderDocumentStatus status={document.verification_status} />}
+              </div>
+              {document.kind === "selfie"
+                ? <SelfieComparison document={document} />
+                : document.verification_status !== "approved" && (
+                  <OrderDocumentReview key={document.created_at} document={document} canReview={canReview} onReviewed={onReviewed} showStatus={false} />
+                )}
             </li>
           );
         })}
@@ -92,7 +117,9 @@ export function OrderPrivateDocuments({
       </p>
       {preview && previewDocument && (
         <OrderDocumentPreview {...preview} onClose={() => setPreview(null)}
-          review={<OrderDocumentReview document={previewDocument} canReview={canReview} onReviewed={onReviewed} />} />
+          review={previewDocument.kind === "selfie"
+            ? <SelfieComparison document={previewDocument} />
+            : <OrderDocumentReview document={previewDocument} canReview={canReview} onReviewed={onReviewed} />} />
       )}
     </section>
   );

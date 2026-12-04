@@ -5,7 +5,7 @@ import { queueOrderDocumentRejectionEmail } from '@/data/email/order-document-re
 import { revalidatePath } from 'next/cache';
 import type { ActionResult } from '@/data/actions/auth';
 import { requirePermission } from '@/data/auth/guards';
-import { PERMISSIONS } from '@/lib/permissions';
+import { isStaff, PERMISSIONS } from '@/lib/permissions';
 import {
   orderInvoiceSchema,
 } from '@/lib/validations/order-documents';
@@ -64,10 +64,10 @@ export async function saveOrderInvoiceAction(
 }
 
 export async function getOrderDocumentPreviewAction(documentId: string, uploadedAt: string): Promise<ActionResult<string>> {
-  const { supabase } = await requirePermission(PERMISSIONS.ordersRead, '/admin/orders');
+  const { supabase, profile } = await requirePermission(PERMISSIONS.ordersRead, '/admin/orders');
   const parsed = z.string().uuid().safeParse(documentId);
   const unavailable = { success: false as const, error: 'This private document is unavailable.' };
-  if (!parsed.success) return unavailable;
+  if (!parsed.success || !isStaff(profile)) return unavailable;
 
   const { data: document, error } = await supabase
     .from('order_documents')
@@ -77,11 +77,8 @@ export async function getOrderDocumentPreviewAction(documentId: string, uploaded
     .maybeSingle();
   if (error || !document) return unavailable;
 
-  const { data, error: signingError } = await supabase.storage
-    .from('njet-order-documents')
-    .createSignedUrl(document.object_path, 60);
-  if (signingError || !data?.signedUrl) return unavailable;
-  return { success: true, data: data.signedUrl };
+  const params = new URLSearchParams({ id: parsed.data, uploadedAt });
+  return { success: true, data: '/api/admin/order-document?' + params };
 }
 
 const documentReviewSchema = z.object({
@@ -93,7 +90,7 @@ const documentReviewSchema = z.object({
   ]),
 });
 
-export async function reviewOrderDocumentAction(payload: unknown): Promise<ActionResult> {
+export async function reviewOrderDocumentAction(payload: unknown): Promise<ActionResult & { status?: 400 }> {
   const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
   const parsed = documentReviewSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Enter a valid document decision and rejection reason.' };
@@ -102,6 +99,7 @@ export async function reviewOrderDocumentAction(payload: unknown): Promise<Actio
   const { data, error } = await supabase.rpc('review_order_document', {
     p_document_id: documentId, p_uploaded_at: uploadedAt, p_status: decision.status, p_reason: reason,
   }).single();
+  if (error?.code === 'PT400') return { success: false, status: 400, error: error.message };
   if (error || !data) return { success: false, error: error?.code === 'P0001' ? error.message : 'Could not review this document.' };
   if (reason) queueOrderDocumentRejectionEmail(documentId, uploadedAt, reason);
   revalidatePath('/admin/orders');

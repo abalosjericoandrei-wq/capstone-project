@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
 import { actionContext } from './helpers/admin-action-test.mjs';
 
 const { createRoleAction, deleteRoleAction } = await import('../data/actions/roles.ts');
@@ -73,4 +75,59 @@ test('full access does not bypass audit selection validation', async () => {
     }
   });
   assert.deepEqual(admin.calls, []);
+});
+
+test('role permission updates remove Users read and retain standalone chat access', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const migrations = new URL('../supabase/migrations/', import.meta.url);
+  const original = await readFile(new URL('20240101000005_permissions_functions.sql', migrations), 'utf8');
+  const chat = await readFile(new URL('20240101000077_support_chat_schema.sql', migrations), 'utf8');
+
+  await db.exec(`
+    create table public.roles (id uuid primary key, scope text, is_full_access boolean);
+    create table public.permissions (
+      key text primary key, name text, description text, group_name text, surface text, sort_order integer
+    );
+    create table public.role_permissions (
+      role_id uuid references public.roles, permission_key text references public.permissions,
+      primary key (role_id, permission_key)
+    );
+    create function public.current_user_has_permission(text) returns boolean language sql as
+      $$ select $1 = 'roles.manage' $$;
+    create function public.current_user_is_full_access() returns boolean language sql as $$ select true $$;
+    insert into public.permissions (key, surface)
+    values ('admin.access', 'admin'), ('users.read', 'admin'), ('users.manage', 'admin'),
+      ('products.read', 'admin'), ('products.manage', 'admin');
+  `);
+  for (const name of ['validate_role_permission_set', 'assert_can_grant_permissions', 'set_role_permissions']) {
+    const definition = original.match(new RegExp(
+      `create or replace function public\\.${name}\\([\\s\\S]+?\\$\\$;`,
+    ));
+    assert.ok(definition, `Missing existing function ${name}`);
+    await db.exec(definition[0]);
+  }
+  const roleId = randomUUID();
+  await db.query("insert into public.roles values ($1, 'staff', false)", [roleId]);
+  await db.exec(chat.slice(0, chat.indexOf('create or replace function')));
+  await db.query(`
+    insert into public.role_permissions
+    values ($1, 'admin.access'), ($1, 'users.read'), ($1, 'products.read'), ($1, 'products.manage')
+  `, [roleId]);
+
+  const updatePermissions = (keys) => db.query('select public.set_role_permissions($1, $2)', [roleId, keys]);
+  const remainingKeys = ['admin.access', 'products.manage', 'products.read', 'support.chat.manage'];
+  const missingRead = /Manage permissions require the matching read permission/;
+  await assert.rejects(updatePermissions(remainingKeys), missingRead);
+
+  await db.exec(await readFile(new URL('20240101000182_role_permission_read_pairs.sql', migrations), 'utf8'));
+  await updatePermissions(remainingKeys);
+  const { rows } = await db.query(`
+    select permission_key from public.role_permissions where role_id = $1 order by permission_key
+  `, [roleId]);
+  assert.deepEqual(rows.map((row) => row.permission_key), remainingKeys);
+
+  await assert.rejects(updatePermissions([...remainingKeys, 'users.manage']), missingRead);
+  await assert.rejects(updatePermissions(remainingKeys.filter((key) => key !== 'products.read')), missingRead);
+  await assert.rejects(updatePermissions([...remainingKeys, 'support.chat.read']), /permissions do not exist/);
 });

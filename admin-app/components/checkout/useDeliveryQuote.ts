@@ -64,6 +64,7 @@ export function useDeliveryQuote(userId: string, delivery: boolean, address: Phi
     destination,
     locating: !manualPin && geocode.isFetching,
     pinConfirmed: Boolean(manualPin && chosen?.confirmed),
+    reviewPin: () => setChosen((current) => current?.confirmed ? { ...current, confirmed: false } : current),
     selectPin: (pin: DeliveryPin, selectedAddress = address, confirmed = true) =>
       setChosen({ region: areaKey(selectedAddress), pin, confirmed }),
   };

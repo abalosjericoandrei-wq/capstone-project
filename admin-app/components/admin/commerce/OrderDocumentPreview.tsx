@@ -35,7 +35,7 @@ export function OrderDocumentPreview({ title, url, contentType, onClose, review 
       ) : contentType === "application/pdf" ? (
         <iframe title={title} src={url} referrerPolicy="no-referrer" className="h-[55dvh] w-full rounded-lg border" />
       ) : (
-        // Serve the private image directly from its short-lived signed URL.
+        // Serve the private image through the authenticated preview endpoint.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt={title} referrerPolicy="no-referrer" onError={() => setFailed(true)}
           className="mx-auto max-h-[55dvh] max-w-full rounded-lg object-contain" />

@@ -30,28 +30,6 @@ const MANAGER_REALTIME_TABLES: RealtimeTable[] = [
   'ebike_units',
 ];
 
-function OrdersHeaderAction({
-  canManage,
-  realtimeState,
-}: {
-  canManage: boolean;
-  realtimeState: ReturnType<typeof useRealtimeChanges>;
-}) {
-  return (
-    <div className="space-y-6">
-      <OrdersPageHeader connected={realtimeState === 'connected'} />
-      {canManage && (
-        <div className="flex justify-end">
-        <Button type="button" asChild>
-          <Link prefetch={true} href="/admin/orders/new">Create walk-in sale</Link>
-        </Button>
-        </div>
-
-      )}
-    </div>
-  );
-}
-
 export function OrdersQuery({
   filters,
   canManage,
@@ -75,11 +53,20 @@ export function OrdersQuery({
     invalidateOrders
   );
 
+  const createWalkIn = canManage && (
+    <Button type="button" className="h-10 shrink-0" asChild>
+      <Link prefetch={true} href="/admin/orders/new">Create walk-in sale</Link>
+    </Button>
+  );
+  const header = <OrdersPageHeader connected={realtimeState === 'connected'} />;
+  const orderFilters = <OrdersFilters branches={query.data?.branches ?? []}
+    counts={query.data?.counts} filters={filters} branchLocked={branchLocked} headerAction={createWalkIn} />;
+
   if (!query.data && query.isPending) {
     return (
       <div className="space-y-4">
-        <OrdersHeaderAction canManage={canManage} realtimeState={realtimeState} />
-        <OrdersFilters branches={[]} filters={filters} branchLocked={branchLocked} />
+        {header}
+        {orderFilters}
         <OrdersLoadingSkeleton />
       </div>
     );
@@ -91,7 +78,8 @@ export function OrdersQuery({
       : 'Orders could not be loaded. Please try again later.';
     return (
       <div className="space-y-3">
-        <OrdersHeaderAction canManage={canManage} realtimeState={realtimeState} />
+        {header}
+        {createWalkIn && <div className="flex justify-end">{createWalkIn}</div>}
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
           {message}
         </p>
@@ -103,10 +91,9 @@ export function OrdersQuery({
   }
 
   return (
-    <>
-      <div className="mb-3">
-        <OrdersHeaderAction canManage={canManage} realtimeState={realtimeState} />
-      </div>
+    <div className="space-y-4">
+      {header}
+      {orderFilters}
       {query.isError && (
         <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
           {query.error instanceof AdminOrdersQueryError
@@ -116,7 +103,6 @@ export function OrdersQuery({
       )}
       <OrderManager
         orders={query.data.orders}
-        branches={query.data.branches}
         filters={filters}
         canManage={canManage}
         branchLocked={branchLocked}
@@ -126,6 +112,6 @@ export function OrdersQuery({
           void invalidateProducts();
         }}
       />
-    </>
+    </div>
   );
 }

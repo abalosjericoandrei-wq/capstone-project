@@ -53,10 +53,11 @@ export function ProductEditor({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const markSaved = prepareAdminFormSave(event.currentTarget);
+    const form = event.currentTarget;
+    const markSaved = prepareAdminFormSave(form);
     setBusy(true);
     setError(null);
-    const formData = new FormData(event.currentTarget);
+    const formData = new FormData(form);
     const name = String(formData.get('name') ?? '');
     const generateSlug = !product || name !== product.name;
     const slugValue = !slugEdited && generateSlug
@@ -99,7 +100,7 @@ export function ProductEditor({
       toast.success(product ? 'Product updated.' : 'Product created.');
       void invalidateProducts();
       markSaved();
-      onSaved?.();
+      if (form.isConnected) onSaved?.();
     } catch (saveError) {
       console.error('Could not save product.', saveError);
       if (uploadedPath) {

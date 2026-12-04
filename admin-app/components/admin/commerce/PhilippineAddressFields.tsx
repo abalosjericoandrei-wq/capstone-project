@@ -48,7 +48,7 @@ export function PhilippineAddressFields({
   values: PhilippineAddressValues;
   title?: string;
   fieldErrors?: Partial<Record<keyof PhilippineAddressValues, string[]>>;
-  onChange: (values: PhilippineAddressValues) => void;
+  onChange: (values: PhilippineAddressValues, mode?: "lookup") => void;
   disabled: boolean;
   required?: boolean;
   enableLocationAutofill?: boolean;
@@ -127,7 +127,7 @@ export function PhilippineAddressFields({
                 barangay: location.barangay,
                 postalCode: location.postalCode,
               };
-              onChange(next);
+              onChange(next, "lookup");
               onCurrentLocation?.({ latitude: location.latitude, longitude: location.longitude }, next);
             }}
           />

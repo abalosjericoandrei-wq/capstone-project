@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
+import { OrderDocumentReuploaded } from "./OrderDocumentReuploaded";
 import { reviewOrderDocumentAction } from "@/data/actions/order-documents";
 import { customerOrdersQueryKey, customerOrderPaymentQueryKey } from "@/data/commerce/customer-query-keys";
 import type { StaffOrder } from "@/data/commerce/admin-orders";
@@ -17,10 +18,16 @@ const statuses = {
   rejected: ["Rejected", "bg-destructive/10 text-destructive"],
 };
 
-export function OrderDocumentReview({ document, canReview, onReviewed }: {
+export function OrderDocumentStatus({ status }: { status: StaffOrder["documents"][number]["verification_status"] }) {
+  const [label, color] = statuses[status];
+  return <span className={"shrink-0 rounded-full px-2 py-1 text-xs font-medium " + color}>{label}</span>;
+}
+
+export function OrderDocumentReview({ document, canReview, onReviewed, showStatus = true }: {
   document: StaffOrder["documents"][number];
   canReview: boolean;
   onReviewed: () => void;
+  showStatus?: boolean;
 }) {
   const editForm = useRef<HTMLFormElement>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -29,6 +36,8 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
   const [error, setError] = useState<string>();
   const queryClient = useQueryClient();
   const status = document.verification_status;
+  const awaitingReplacement = status === "rejected";
+  const canDecide = canReview && status === "pending";
   const label = document.kind === "identity" ? "Valid ID" : "Payment proof";
   const presets = [
     "Blurry or unreadable image",
@@ -37,6 +46,7 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
   ];
 
   async function review(next: "approved" | "rejected") {
+    if (!canDecide || busy) return;
     const markSaved = prepareAdminFormSave(editForm.current);
     setBusy(true);
     setError(undefined);
@@ -67,20 +77,22 @@ export function OrderDocumentReview({ document, canReview, onReviewed }: {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-2 py-1 text-xs font-medium ${statuses[status][1]}`}>{statuses[status][0]}</span>
-        {canReview && (
+        {showStatus && <OrderDocumentStatus status={status} />}
+        {status === "pending" && document.reuploaded_at && <OrderDocumentReuploaded timestamp={document.reuploaded_at} />}
+        {canDecide && (
           <>
-            <Button type="button" size="sm" variant="outline" disabled={busy || status === "approved"} onClick={() => void review("approved")}>Approve</Button>
-            <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={busy || status === "rejected"} onClick={() => {
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void review("approved")}>Approve</Button>
+            <Button type="button" size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={() => {
               setError(undefined);
               setRejecting(true);
             }}>Reject</Button>
           </>
         )}
       </div>
-      {document.rejection_reason && <p className="whitespace-pre-wrap break-words text-sm text-destructive">{document.rejection_reason}</p>}
-      {!rejecting && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {rejecting && canReview && (
+      {awaitingReplacement && <p className="text-sm text-muted-foreground">Waiting for customer re-upload</p>}
+      {awaitingReplacement && document.rejection_reason && <p className="whitespace-pre-wrap break-words text-sm text-destructive">{document.rejection_reason}</p>}
+      {canDecide && !rejecting && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {rejecting && canDecide && (
         <Modal open title={`Reject ${label.toLowerCase()}?`} onClose={() => { if (!busy) { setReason(""); setRejecting(false); } }}
           footer={<div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" disabled={busy} data-admin-cancel onClick={() => { setReason(""); setRejecting(false); }}>Go back</Button>

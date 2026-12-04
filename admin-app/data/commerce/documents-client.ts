@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/data/supabase/client';
+import { checkoutFaceStatus, type FaceMatchStatus } from '@/lib/checkout-face-status';
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -8,22 +9,28 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 };
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-export type UploadedDocument = {
-  kind: 'payment_proof' | 'identity';
-  objectPath: string;
-};
+export const orderDocumentImageAccept = Object.keys(MIME_EXTENSIONS).join(',');
+export function isOrderDocumentImage(file: File) {
+  return Object.hasOwn(MIME_EXTENSIONS, file.type) && file.size > 0 && file.size <= MAX_FILE_SIZE;
+}
+
+export type CheckoutSelfie = { file: File; score: number | null };
+
+export type UploadedDocument =
+  | { kind: 'payment_proof' | 'identity'; objectPath: string }
+  | { kind: 'selfie'; objectPath: string; faceMatchScore: number | null; faceMatchStatus: FaceMatchStatus };
 
 export async function uploadOrderDocuments(
   proof: File | null,
-  identity: File[]
+  identity: File[],
+  selfie?: CheckoutSelfie | null
 ): Promise<{ documents: UploadedDocument[]; error: string | null }> {
   const files = [
     ...(proof ? [{ file: proof, kind: 'payment_proof' as const }] : []),
     ...identity.map((file) => ({ file, kind: 'identity' as const })),
+    ...(selfie ? [{ file: selfie.file, kind: 'selfie' as const }] : []),
   ];
-  if (files.some(({ file }) =>
-    !MIME_EXTENSIONS[file.type] || file.size < 1 || file.size > MAX_FILE_SIZE
-  )) {
+  if (files.some(({ file }) => !isOrderDocumentImage(file))) {
     return { documents: [], error: 'Use JPG, PNG, or WebP files no larger than 5 MB each.' };
   }
 
@@ -39,7 +46,12 @@ export async function uploadOrderDocuments(
         .from('njet-order-documents')
         .upload(objectPath, file, { upsert: false, contentType: file.type });
       if (error) throw error;
-      uploaded.push({ kind, objectPath });
+      if (kind === 'selfie') {
+        const faceMatchScore = selfie?.score ?? null;
+        uploaded.push({ kind, objectPath, faceMatchScore, faceMatchStatus: checkoutFaceStatus(faceMatchScore) });
+      } else {
+        uploaded.push({ kind, objectPath });
+      }
     }
     return { documents: uploaded, error: null };
   } catch (uploadError) {

@@ -270,13 +270,14 @@ export function ProductManager({
         size="wide"
         onClose={() => setCreateModalOpen(false)}
       >
-        <ProductEditor
-          key="new-product"
-          categories={categories}
-          subcategories={subcategories}
-          onCancel={() => setCreateModalOpen(false)}
-          onSaved={() => setCreateModalOpen(false)}
-        />
+        {createModalOpen && (
+          <ProductEditor
+            categories={categories}
+            subcategories={subcategories}
+            onCancel={() => setCreateModalOpen(false)}
+            onSaved={() => setCreateModalOpen(false)}
+          />
+        )}
       </Modal>
     </div>
   );

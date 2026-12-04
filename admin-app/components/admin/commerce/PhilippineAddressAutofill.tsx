@@ -79,9 +79,7 @@ export function PhilippineAddressAutofill({
       onAddressFound({ latitude, longitude, ...address });
       const message = !address.barangay
         ? 'Province and city found. Select your barangay and verify the postal code.'
-        : !address.postalCode
-          ? 'Address found. A postal code was not available; enter it manually if known.'
-          : 'Address filled. Please verify it before continuing.';
+        : 'Address filled. Review it and enter any missing details.';
       setFeedback({ type: 'success', message });
     } catch (error) {
       setFeedback({

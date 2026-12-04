@@ -11,7 +11,7 @@ import { createCommerceOrderAction } from '@/data/actions/commerce-checkout';
 import { customerProfileQueryKey } from '@/data/commerce/customer-query-keys';
 import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
 import { useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
-import { uploadOrderDocuments, type UploadedDocument } from '@/data/commerce/documents-client';
+import { uploadOrderDocuments, type CheckoutSelfie, type UploadedDocument } from '@/data/commerce/documents-client';
 import { orderConfirmationPath } from '@/lib/customer-confirmation';
 import { checkoutSchema, type CheckoutInput } from '@/lib/validations/commerce';
 
@@ -27,6 +27,7 @@ type Submission = {
   form: HTMLFormElement;
   customerId: string;
   identityFiles: File[];
+  identitySelfie: CheckoutSelfie | null;
   hasEbike: boolean;
   getCheckoutError: () => string | null;
   payload: Omit<CheckoutInput, 'submissionId' | 'documents' | 'termsAccepted' | 'privacyAccepted'> & {
@@ -39,6 +40,7 @@ type Attempt = {
   signature: string;
   id: string;
   identityFiles: File[];
+  identitySelfie: CheckoutSelfie | null;
   documents?: UploadedDocument[];
 };
 
@@ -69,7 +71,7 @@ export function useCheckoutSubmission(clear: () => { success: boolean }) {
   }, [fieldErrors, submissionError]);
 
   async function submit({
-    form, customerId, identityFiles, hasEbike, getCheckoutError, payload,
+    form, customerId, identityFiles, identitySelfie, hasEbike, getCheckoutError, payload,
   }: Submission) {
     if (busyRef.current) return;
     formRef.current = form;
@@ -80,10 +82,11 @@ export function useCheckoutSubmission(clear: () => { success: boolean }) {
     const signature = JSON.stringify([customerId, payload]);
     let attempt = attemptRef.current;
     const sameAttempt = attempt?.signature === signature &&
+      attempt.identitySelfie === identitySelfie &&
       attempt.identityFiles.length === identityFiles.length &&
       attempt.identityFiles.every((file, index) => file === identityFiles[index]);
     if (!attempt || !sameAttempt) {
-      attempt = { signature, id: crypto.randomUUID(), identityFiles };
+      attempt = { signature, id: crypto.randomUUID(), identityFiles, identitySelfie };
       attemptRef.current = attempt;
       setRetryable(false);
     }
@@ -106,7 +109,7 @@ export function useCheckoutSubmission(clear: () => { success: boolean }) {
     try {
       if (!attempt.documents) {
         const uploaded = hasEbike
-          ? await uploadOrderDocuments(null, identityFiles)
+          ? await uploadOrderDocuments(null, identityFiles, identitySelfie)
           : { documents: [], error: null };
         if (uploaded.error) return setSubmissionError({ message: uploaded.error });
         attempt.documents = uploaded.documents;

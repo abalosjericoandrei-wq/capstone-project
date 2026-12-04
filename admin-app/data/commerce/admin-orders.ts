@@ -1,4 +1,4 @@
-import { getOrderView, ORDER_VIEW_STATUSES } from '@/lib/order-queue';
+import { getOrderView, ORDER_TABS, ORDER_VIEW_STATUSES, type OrderCounts, type OrderView } from '@/lib/order-queue';
 import { addCalendarDays, getManilaToday } from '@/lib/reports/order-sales-dates';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
@@ -11,7 +11,7 @@ type OrderDocumentRow = Database['public']['Tables']['order_documents']['Row'];
 
 export type StaffOrder = Pick<
   OrderRow,
-  | 'id' | 'order_number' | 'customer_name' | 'contact_number' | 'fulfillment'
+  | 'id' | 'processing_started_at' | 'order_number' | 'customer_id' | 'customer_name' | 'contact_number' | 'fulfillment'
   | 'phone_verification_status' | 'phone_verified_at' | 'phone_verified_by'
   | 'order_source' | 'cash_tendered_minor'
   | 'delivery_gateway_name' | 'delivery_distance_km' | 'delivery_latitude' | 'delivery_longitude' | 'delivery_distance_estimated'
@@ -24,19 +24,19 @@ export type StaffOrder = Pick<
   | 'home_credit_downpayment_due_minor' | 'created_at' | 'completed_at' | 'cancelled_at' | 'updated_at'
 > & {
   paymentRecipientName: string | null;
-  items: Pick<
+  items: (Pick<
     OrderItemRow,
     | 'id' | 'order_id' | 'product_name' | 'product_type' | 'variant_name'
     | 'sku' | 'quantity' | 'unit_price_minor' | 'regular_unit_price_minor'
     | 'discount_unit_minor' | 'discount_name_snapshot'
-  >[];
+  > & { imagePath: string | null })[];
   homeCreditDetails: {
     accountNo: string;
     downpaymentMinor: number;
     termsMonths: number;
     monthlyPaymentMinor: number;
   } | null;
-  documents: Pick<OrderDocumentRow, 'id' | 'order_id' | 'kind' | 'content_type' | 'file_size' | 'created_at' | 'verification_status' | 'rejection_reason'>[];
+  documents: Pick<OrderDocumentRow, 'id' | 'order_id' | 'kind' | 'content_type' | 'file_size' | 'created_at' | 'verification_status' | 'rejection_reason' | 'reuploaded_at' | 'face_match_score' | 'face_match_status'>[];
   invoiceNo: string | null;
 };
 
@@ -53,13 +53,19 @@ export async function getCommerceOrders(
 ): Promise<{
   data: StaffOrder[] | null;
   branches: OrderBranchOption[];
+  counts?: OrderCounts;
   error: string | null;
 }> {
   try {
-    let orderQuery = supabase
-      .from('orders')
-      .select(`
-        id, order_number, customer_name, contact_number, phone_verification_status,
+    const view = getOrderView(filters);
+    const today = view === 'today' ? getManilaToday() : undefined;
+    const startDate = today ?? filters.startDate;
+    const endDate = today ?? filters.endDate;
+    const branchId = branchScope ?? filters.branch;
+    const searchTerm = filters.q.replace(/[%,()]/g, ' ').trim();
+    const makeQuery = (tab: OrderView, countOnly = false) => {
+      let query = supabase.from('orders').select(`
+        id, processing_started_at, order_number, customer_id, customer_name, contact_number, phone_verification_status,
         phone_verified_at, phone_verified_by, fulfillment, order_source,
         cash_tendered_minor, branch_id, branch_name,
         delivery_gateway_name, delivery_distance_km, delivery_latitude, delivery_longitude, delivery_distance_estimated,
@@ -69,44 +75,48 @@ export async function getCommerceOrders(
         delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
         home_credit_downpayment_due_minor,
         created_at, completed_at, cancelled_at, updated_at
-      `);
-    const searchTerm = filters.q.replace(/[%,()]/g, ' ').trim();
-    if (searchTerm) {
-      orderQuery = orderQuery.or(
-        `order_number.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%,contact_number.ilike.%${searchTerm}%`
-      );
-    }
-    const view = getOrderView(filters);
-    const viewStatuses = ORDER_VIEW_STATUSES[view];
-    if (viewStatuses.length) orderQuery = orderQuery.in('status', viewStatuses);
-    if (view === 'attention') orderQuery = orderQuery.order('status').order('updated_at', { ascending: false });
-    const today = view === 'today' ? getManilaToday() : undefined;
-    const startDate = today ?? filters.startDate;
-    const endDate = today ?? filters.endDate;
-    if (startDate || endDate) {
-      const start = startDate && startDate + 'T00:00:00+08:00';
-      const end = endDate && addCalendarDays(endDate, 1) + 'T00:00:00+08:00';
-      const dates = ['created_at', 'completed_at', 'cancelled_at', 'updated_at'];
-      orderQuery = orderQuery.or(dates.map((column) => {
-        if (start && end) return `and(${column}.gte.${start},${column}.lt.${end})`;
-        return start ? `${column}.gte.${start}` : `${column}.lt.${end}`;
-      }).join(','));
-    }
-    if (view === 'history' || view === 'today') {
-      orderQuery = orderQuery.order('transaction_at', { ascending: false });
-    }
-    if (filters.status) orderQuery = orderQuery.eq('status', filters.status);
-    const branchId = branchScope ?? filters.branch;
-    if (branchId) orderQuery = orderQuery.eq('branch_id', branchId);
+      `, countOnly ? { count: 'exact', head: true } : undefined);
+      if (searchTerm) {
+        query = query.or(
+          'order_number.ilike.%' + searchTerm + '%,customer_name.ilike.%' + searchTerm + '%,contact_number.ilike.%' + searchTerm + '%'
+        );
+      }
+      const statuses = ORDER_VIEW_STATUSES[tab];
+      if (statuses.length) query = query.in('status', statuses);
+      if (tab === 'pending') query = query.is('processing_started_at', null);
+      if (tab === 'in_progress') query = query.not('processing_started_at', 'is', null);
+      if (!countOnly && filters.status) query = query.eq('status', filters.status);
+      if (branchId) query = query.eq('branch_id', branchId);
+      if (startDate || endDate) {
+        const start = startDate && startDate + 'T00:00:00+08:00';
+        const end = endDate && addCalendarDays(endDate, 1) + 'T00:00:00+08:00';
+        const dates = ['created_at', 'completed_at', 'cancelled_at', 'updated_at'];
+        query = query.or(dates.map((column) => {
+          if (start && end) return `and(${column}.gte.${start},${column}.lt.${end})`;
+          return start ? `${column}.gte.${start}` : `${column}.lt.${end}`;
+        }).join(','));
+      }
+      return query;
+    };
 
+    const fifo = view === 'pending' || view === 'in_progress' || view === 'confirmed';
+    let orderQuery = makeQuery(view);
+    if (view === 'confirmed') orderQuery = orderQuery.order('confirmed_at', { ascending: true, nullsFirst: false });
+    if (!fifo) orderQuery = orderQuery.order('transaction_at', { ascending: false });
     let branchesQuery = supabase.from('branches').select('id, name');
     if (branchScope) branchesQuery = branchesQuery.eq('id', branchScope);
-    const [orderResult, branchResult] = await Promise.all([
-      orderQuery.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50),
+    const [orderResult, branchResult, tabResults] = await Promise.all([
+      orderQuery.order('created_at', { ascending: fifo }).order('id', { ascending: fifo }).limit(50),
       branchesQuery.order('name').limit(200),
+      Promise.all(ORDER_TABS.map(async ({ id }) => {
+        const { error, count } = await makeQuery(id, true);
+        if (error) throw error;
+        return [id, count ?? 0] as const;
+      })),
     ]);
     if (orderResult.error) throw orderResult.error;
     if (branchResult.error) throw branchResult.error;
+    const counts = Object.fromEntries(tabResults) as OrderCounts;
 
     let branches = branchResult.data.map(({ id, name }) => ({ id, name }));
     if (!branches.length) {
@@ -130,7 +140,7 @@ export async function getCommerceOrders(
     }
 
     const orders = orderResult.data;
-    if (!orders.length) return { data: [], branches, error: null };
+    if (!orders.length) return { data: [], branches, counts, error: null };
 
     const orderIds = orders.map((order) => order.id);
     const homeCreditDetailsQuery = canManage
@@ -144,13 +154,13 @@ export async function getCommerceOrders(
       await Promise.all([
         supabase
           .from('order_items')
-          .select('id, order_id, product_name, product_type, variant_name, sku, quantity, unit_price_minor, regular_unit_price_minor, discount_unit_minor, discount_name_snapshot')
+          .select('id, order_id, product_name, product_type, variant_name, sku, quantity, unit_price_minor, regular_unit_price_minor, discount_unit_minor, discount_name_snapshot, variant:product_variants!order_items_variant_id_fkey(image_path, product:products!product_variants_product_id_fkey(image_path))')
           .in('order_id', orderIds)
           .order('created_at')
           .limit(1500),
         supabase
           .from('order_documents')
-          .select('id, order_id, kind, content_type, file_size, created_at, verification_status, rejection_reason')
+          .select('id, order_id, kind, content_type, file_size, created_at, verification_status, rejection_reason, reuploaded_at, face_match_score, face_match_status')
           .in('order_id', orderIds)
           .order('created_at')
           .limit(300),
@@ -191,7 +201,11 @@ export async function getCommerceOrders(
         paymentRecipientName: order.payment_recipient_id
           ? recipientNameById.get(order.payment_recipient_id) ?? null
           : null,
-        items: itemsResult.data.filter((item) => item.order_id === order.id),
+        items: itemsResult.data
+          .filter((item) => item.order_id === order.id)
+          .map(({ variant, ...item }) => ({
+            ...item, imagePath: variant?.image_path ?? variant?.product?.image_path ?? null,
+          })),
         invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,
         homeCreditDetails: (() => {
           const details = homeCreditDetailsByOrderId.get(order.id);
@@ -208,6 +222,7 @@ export async function getCommerceOrders(
           .filter((document) => document.order_id === order.id),
       })),
       branches,
+      counts,
       error: null,
     };
   } catch (error) {

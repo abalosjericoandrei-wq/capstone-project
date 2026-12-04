@@ -1,25 +1,27 @@
-'use client';
+"use client";
 
-import { checkoutOptionsQueryKey } from '@/data/commerce/checkout-options-client';
-import { cartVariantsQueryKey, storefrontCatalogQueryKey } from '@/data/commerce/catalog-query-keys';
-
-import { useQueryClient } from '@tanstack/react-query';
-import Image from 'next/image';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { FileImage } from 'lucide-react';
-import { toast } from 'sonner';
-import { submitOrderPaymentProofAction } from '@/data/actions/commerce-checkout';
-import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
+import { checkoutOptionsQueryKey } from "@/data/commerce/checkout-options-client";
 import {
-  useInvalidateCustomerOrderPaymentQuery,
-} from '@/data/commerce/customer-order-payment-client';
-import { useInvalidateCustomerOrdersQuery } from '@/data/commerce/customer-orders-client';
-import { uploadOrderDocuments } from '@/data/commerce/documents-client';
-import type { OrderDocument } from '@/types/commerce-order-tables';
-import type { CustomerOrderPayment } from '@/data/commerce/customer-payment';
-import { formatPhp } from '@/lib/commerce';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
+  cartVariantsQueryKey,
+  storefrontCatalogQueryKey,
+} from "@/data/commerce/catalog-query-keys";
+
+import { useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { FileImage } from "lucide-react";
+import { toast } from "sonner";
+import { submitOrderPaymentProofAction } from "@/data/actions/commerce-checkout";
+import { adminOrdersQueryKey } from "@/data/commerce/admin-orders-client";
+import { useInvalidateCustomerOrderPaymentQuery } from "@/data/commerce/customer-order-payment-client";
+import { useInvalidateCustomerOrdersQuery } from "@/data/commerce/customer-orders-client";
+import { uploadOrderDocuments } from "@/data/commerce/documents-client";
+import type { OrderDocument } from "@/types/commerce-order-tables";
+import type { CustomerOrderPayment } from "@/data/commerce/customer-payment";
+import { formatPhp } from "@/lib/commerce";
+import { PaymentProofStatus } from "@/components/checkout/PaymentProofStatus";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 
 export function OrderPaymentPanel({
   details,
@@ -32,45 +34,49 @@ export function OrderPaymentPanel({
   serverClockOffsetMs: number;
   userId: string;
   orderId: string;
-  proofReview?: Pick<OrderDocument, "verification_status" | "rejection_reason">;
+  proofReview?: Pick<OrderDocument, "verification_status" | "rejection_reason" | "created_at">;
 }) {
   const queryClient = useQueryClient();
   const invalidateCustomerOrders = useInvalidateCustomerOrdersQuery();
   const invalidatePaymentDetails = useInvalidateCustomerOrderPaymentQuery(
     userId,
-    orderId
+    orderId,
   );
   const deadlineMs = details.payment_expires_at
     ? Date.parse(details.payment_expires_at)
     : null;
   const [now, setNow] = useState(() => Date.now() + serverClockOffsetMs);
-  const [reference, setReference] = useState(details.payment_reference ?? '');
+  const [reference, setReference] = useState(details.payment_reference ?? "");
   const [proof, setProof] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [submission, setSubmission] = useState<{ previousVersion?: string; reference: string }>();
   const refreshedAtExpiry = useRef(false);
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now() + serverClockOffsetMs), 1000);
+    const interval = window.setInterval(
+      () => setNow(Date.now() + serverClockOffsetMs),
+      1000,
+    );
     return () => window.clearInterval(interval);
   }, [serverClockOffsetMs]);
 
-  const secondsLeft = deadlineMs === null
-    ? 0
-    : Math.max(0, Math.ceil((deadlineMs - now) / 1000));
-  const awaitingPayment = details.status === 'awaiting_payment';
-  const expired = details.status === 'expired' ||
+  const secondsLeft =
+    deadlineMs === null ? 0 : Math.max(0, Math.ceil((deadlineMs - now) / 1000));
+  const awaitingPayment = details.status === "awaiting_payment";
+  const expired =
+    details.status === "expired" ||
     (awaitingPayment && (deadlineMs === null || secondsLeft === 0));
   const proofApproved = proofReview?.verification_status === "approved";
-  const proofRejected = proofReview?.verification_status === "rejected";
-  const canSubmit = !proofApproved && !expired && (
-    (awaitingPayment && secondsLeft > 0) ||
-    details.status === 'awaiting_confirmation'
-  );
-  const showPaymentInstructions = !expired &&
-    (awaitingPayment || details.status === 'awaiting_confirmation');
+  const justSubmitted = submission && submission.previousVersion === proofReview?.created_at;
+  const proofRejected = !justSubmitted && proofReview?.verification_status === "rejected";
+  const proofPending = !proofApproved && !proofRejected &&
+    (justSubmitted || proofReview?.verification_status === "pending" || details.has_payment_proof);
+  const canSubmit =
+    !proofApproved && !proofPending &&
+    !expired &&
+    ((awaitingPayment && secondsLeft > 0) ||
+      details.status === "awaiting_confirmation");
 
   useEffect(() => {
     if (awaitingPayment && secondsLeft === 0 && !refreshedAtExpiry.current) {
@@ -83,11 +89,13 @@ export function OrderPaymentPanel({
     event.preventDefault();
     if (busy) return;
     setError(null);
-    setMessage(null);
-    if (!proof) return setError('Choose a payment proof image to continue.');
+    if (!proof) return setError("Choose a payment proof image to continue.");
     if (awaitingPayment && secondsLeft === 0) {
-      return setError('The one-hour payment window expired. This order can no longer accept payment.');
+      return setError(
+        "The one-hour payment window expired. This order can no longer accept payment.",
+      );
     }
+    if (!canSubmit) return;
 
     setBusy(true);
     try {
@@ -96,9 +104,11 @@ export function OrderPaymentPanel({
         setError(upload.error);
         return;
       }
-      const uploadedProof = upload.documents.find((document) => document.kind === 'payment_proof');
+      const uploadedProof = upload.documents.find(
+        (document) => document.kind === "payment_proof",
+      );
       if (!uploadedProof) {
-        setError('The payment proof could not be uploaded. Please try again.');
+        setError("The payment proof could not be uploaded. Please try again.");
         return;
       }
 
@@ -109,14 +119,17 @@ export function OrderPaymentPanel({
       });
       if (!result.success) {
         setError(result.error);
-        void Promise.all([invalidateCustomerOrders(), invalidatePaymentDetails()]);
+        void Promise.all([
+          invalidateCustomerOrders(),
+          invalidatePaymentDetails(),
+        ]);
         return;
       }
-      const successMessage = result.data.warning
-        ?? 'Payment proof submitted. Staff will review your order.';
-      setMessage(successMessage);
+      setSubmission({ previousVersion: proofReview?.created_at, reference: reference.trim() });
+      setProof(null);
       if (result.data.warning) toast.warning(result.data.warning);
-      else toast.success('Payment proof submitted.');
+      else toast.success("Payment proof submitted.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: adminOrdersQueryKey }),
         queryClient.invalidateQueries({ queryKey: checkoutOptionsQueryKey }),
@@ -125,11 +138,9 @@ export function OrderPaymentPanel({
         invalidateCustomerOrders(),
         invalidatePaymentDetails(),
       ]);
-      setProof(null);
-      setFileInputKey((key) => key + 1);
     } catch (submitError) {
-      console.error('Could not submit payment proof.', submitError);
-      setError('Payment proof could not be submitted. Please try again.');
+      console.error("Could not submit payment proof.", submitError);
+      setError("Payment proof could not be submitted. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -137,65 +148,86 @@ export function OrderPaymentPanel({
 
   return (
     <div className="space-y-5">
-      {awaitingPayment && !expired && (
+      {awaitingPayment && canSubmit && (
         <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">Complete payment within one hour</p>
           <p className="mt-1 text-sm">
-            Submit your payment proof before the countdown ends or this order will expire.
+            Submit your payment proof before the countdown ends or this order
+            will expire.
           </p>
           <p
-            className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${secondsLeft <= 300 ? 'text-destructive' : ''}`}
+            className={`mt-3 font-mono text-2xl font-semibold tabular-nums ${secondsLeft <= 300 ? "text-destructive" : ""}`}
             role="timer"
             aria-label="Time remaining to submit payment proof"
           >
-            {String(Math.floor(secondsLeft / 3600)).padStart(2, '0')}:
-            {String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0')}:
-            {String(secondsLeft % 60).padStart(2, '0')}
+            {String(Math.floor(secondsLeft / 3600)).padStart(2, "0")}:
+            {String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, "0")}:
+            {String(secondsLeft % 60).padStart(2, "0")}
           </p>
         </section>
       )}
 
       {expired ? (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="status">
-          The one-hour payment window has expired. This order can no longer accept payment.
+        <p
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
+          role="status"
+        >
+          The one-hour payment window has expired. This order can no longer
+          accept payment.
         </p>
       ) : canSubmit && proofRejected ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
-          <p className="font-semibold text-destructive">Payment proof rejected</p>
-          <p className="mt-1 whitespace-pre-wrap break-words">{proofReview.rejection_reason}</p>
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
+          role="alert"
+        >
+          <p className="font-semibold text-destructive">
+            Payment proof rejected
+          </p>
+          <p className="mt-1 whitespace-pre-wrap break-words">
+            {proofReview.rejection_reason}
+          </p>
           <p className="mt-2">Upload a corrected payment proof below.</p>
         </div>
-      ) : proofApproved ? (
-        <p className="rounded-lg border bg-accent p-4 text-sm" role="status">Payment proof approved.</p>
-      ) : details.status === 'awaiting_confirmation' && details.has_payment_proof ? (
-        <p className="rounded-lg border border-border bg-accent p-4 text-sm" role="status">
-          Your payment proof is submitted and awaiting staff review. You can replace it below until the order is confirmed.
-        </p>
+      ) : proofApproved || proofPending ? (
+        <PaymentProofStatus approved={proofApproved}
+          reference={justSubmitted ? submission.reference : details.payment_reference} />
       ) : null}
 
-      {showPaymentInstructions && (
+      {canSubmit && (
         <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">
               {details.payment_method_name}
             </p>
             <h2 className="mt-1 text-xl font-semibold">
-              Pay {details.recipient_name} for your {details.payment_method === 'home_credit' ? 'Home Credit downpayment' : 'order'}
+              Pay {details.recipient_name} for your{" "}
+              {details.payment_method === "home_credit"
+                ? "Home Credit downpayment"
+                : "order"}
             </h2>
           </div>
-          <div className={`grid gap-5 ${details.payment_qr_url ? "sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center" : ""}` }>
+          <div
+            className={`grid gap-5 ${details.payment_qr_url ? "sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center" : ""}`}
+          >
             <div className="space-y-3">
-              <p className="break-words text-sm"><strong>Account number</strong> {details.account_details}</p>
+              <p className="break-words text-sm">
+                <strong>Account number</strong> {details.account_details}
+              </p>
               {details.instructions && (
                 <p className="whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">
                   {details.instructions}
                 </p>
               )}
               <p className="text-sm">
-                Amount to pay: <strong>{formatPhp(details.payment_due_minor)}</strong>
+                Amount to pay:{" "}
+                <strong>{formatPhp(details.payment_due_minor)}</strong>
               </p>
               <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>{details.payment_qr_url ? 'Scan the QR code or use the account number above.' : 'Use the account number above.'}</li>
+                <li>
+                  {details.payment_qr_url
+                    ? "Scan the QR code or use the account number above."
+                    : "Use the account number above."}
+                </li>
                 <li>Pay the exact amount shown.</li>
                 <li>Enter the payment reference and upload your receipt.</li>
               </ol>
@@ -215,7 +247,10 @@ export function OrderPaymentPanel({
       )}
 
       {canSubmit ? (
-        <form onSubmit={submitProof} className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
+        <form
+          onSubmit={submitProof}
+          className="space-y-4 rounded-xl border bg-card p-5 sm:p-6"
+        >
           <Input
             label="Payment reference (optional)"
             value={reference}
@@ -223,23 +258,30 @@ export function OrderPaymentPanel({
             maxLength={120}
           />
           <Input
-            key={fileInputKey}
-            label={details.has_payment_proof ? 'Replace payment proof' : 'Payment proof'}
+            label={
+              proofRejected
+                ? "Replace payment proof"
+                : "Payment proof"
+            }
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(event) => setProof(event.target.files?.[0] ?? null)}
             helperText="JPG, PNG, or WebP, up to 5 MB."
             leadingIcon={<FileImage className="h-4 w-4" />}
           />
-          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-          {message && <p className="text-sm text-foreground" role="status">{message}</p>}
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
           <Button type="submit" loading={busy} disabled={busy || !proof}>
-            {details.has_payment_proof ? 'Replace proof' : 'Submit payment proof'}
+            {proofRejected ? "Replace proof" : "Upload proof"}
           </Button>
         </form>
-      ) : !expired && details.status !== 'awaiting_confirmation' ? (
+      ) : !expired && !proofApproved && !proofPending && details.status !== "awaiting_confirmation" ? (
         <p className="rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          This order is {details.status.replaceAll('_', ' ')} and can no longer accept payment proof or show payment instructions.
+          This order is {details.status.replaceAll("_", " ")} and can no longer
+          accept payment proof or show payment instructions.
         </p>
       ) : null}
     </div>

@@ -16,11 +16,18 @@ import { StaffChatEmptyState } from '@/components/support-chat/StaffChatEmptySta
 import { useChatViewport } from '@/components/support-chat/useChatViewport';
 import type { SupportChatThread } from '@/types/support-chat';
 
-export function StaffChatInbox({ userId }: { userId: string }) {
+export type StaffChatSelection = Pick<SupportChatThread,
+  'id' | 'channel' | 'customer_kind' | 'customer_name' | 'guest_email' | 'guest_phone' | 'status'>;
+
+export function StaffChatInbox({ userId, initialThread }: {
+  userId: string;
+  initialThread?: StaffChatSelection | null;
+}) {
   const viewportRef = useChatViewport();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showMobileConversation, setShowMobileConversation] = useState(false);
-  const [status, setStatus] = useState<InboxStatus>('open');
+  const [selectedId, setSelectedId] = useState<string | null>(initialThread?.id ?? null);
+  const [linkedThread, setLinkedThread] = useState(initialThread);
+  const [showMobileConversation, setShowMobileConversation] = useState(Boolean(initialThread));
+  const [status, setStatus] = useState<InboxStatus>(initialThread ? 'all' : 'open');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [realtime, setRealtime] = useState<'connecting' | 'connected' | 'offline'>('connecting');
@@ -91,7 +98,8 @@ export function StaffChatInbox({ userId }: { userId: string }) {
     }, 30_000);
     return () => clearInterval(timer);
   }, [client, realtime, scope]);
-  const selectedThread = selectedId === groupThread?.id ? groupThread : threads.find((thread) => thread.id === selectedId);
+  const selectedThread = selectedId === groupThread?.id ? groupThread
+    : threads.find((thread) => thread.id === selectedId) ?? (linkedThread?.id === selectedId ? linkedThread : null);
   const selectThread = (thread: SupportChatThread) => {
     setSelectedId(thread.id);
     setShowMobileConversation(true);
@@ -123,6 +131,7 @@ export function StaffChatInbox({ userId }: { userId: string }) {
     if (hasMore && !query.isFetching) void query.fetchNextPage({ cancelRefetch: false });
   };
   const updateStatus = (next: 'open' | 'resolved') => {
+    setLinkedThread((current) => current && current.id === selectedId ? { ...current, status: next } : current);
     client.setQueriesData<InfiniteData<SupportChatThread[], InboxCursor>>(
       { queryKey: scope },
       (current) => current && ({
