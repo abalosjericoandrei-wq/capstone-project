@@ -37,9 +37,22 @@ export async function getAdminCrmFollowUps(userId: string, input: unknown) {
   return result.data ?? [];
 }
 
+export async function getAdminCrmFollowUpCount(userId: string) {
+  const { supabase, profile } = await crmReader(userId);
+  let query = supabase.from('crm_follow_ups').select('id', { count: 'exact', head: true }).eq('status', 'open');
+  if (!profile.is_full_access) {
+    query = profile.branch_id
+      ? query.or(`assignee_id.eq.${profile.id},branch_id.eq.${profile.branch_id}`)
+      : query.eq('assignee_id', profile.id);
+  }
+  const { count, error } = await query;
+  if (error) throw new Error('The open follow-up count could not be loaded.');
+  return count ?? 0;
+}
+
 export async function getAdminCrmCustomer(userId: string, customerId: string) {
   const { supabase, profile } = await crmReader(userId);
-  const result = await getCrmProfile(supabase, z.uuid().parse(customerId), hasPermission(profile, PERMISSIONS.crmManage));
+  const result = await getCrmProfile(supabase, z.uuid().parse(customerId), hasPermission(profile, PERMISSIONS.crmManage), hasPermission(profile, PERMISSIONS.crmFollowUpsCreate));
   if (!result.customer && result.error) throw new Error('Customer profile could not be loaded.');
   return { ...result, error: Boolean(result.error) };
 }

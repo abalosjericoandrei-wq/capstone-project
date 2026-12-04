@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Boxes } from "lucide-react";
@@ -52,6 +53,7 @@ function BatchStockForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -69,6 +71,7 @@ function BatchStockForm({
       toast.success("Stock quantity saved.");
       void invalidateProducts();
       void invalidateValuation();
+      markSaved();
       onSaved();
     } catch (saveError) {
       console.error("Could not update batch stock.", saveError);
@@ -81,7 +84,7 @@ function BatchStockForm({
   };
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <form data-admin-edit className="space-y-4" onSubmit={submit}>
       <Input
         name="stock"
         label="Adjusted on-hand quantity"
@@ -106,7 +109,7 @@ function BatchStockForm({
         <Button
           type="button"
           variant="outline"
-          onClick={onCancel}
+          data-admin-cancel onClick={onCancel}
           disabled={busy}
         >
           Cancel
@@ -175,7 +178,7 @@ export function InventoryEditor({
       bodyClassName="max-h-[75vh] supports-[height:100dvh]:max-h-[75dvh]"
       footer={mode === "receipt" ? (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose} disabled={receiptBusy}>
+          <Button type="button" variant="outline" data-admin-cancel onClick={onClose} disabled={receiptBusy}>
             Cancel
           </Button>
           <Button type="submit" form={receiptFormId} loading={receiptBusy}>

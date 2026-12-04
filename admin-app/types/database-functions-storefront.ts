@@ -165,7 +165,7 @@ export type DatabaseStorefrontFunctions = {
     }[];
   };
   customer_service_appointment_slots: {
-    Args: { p_branch_id: string; p_date: string };
+    Args: { p_branch_id: string; p_date: string; p_technician_id?: string; p_exclude_appointment_id?: string };
     Returns: {
       hours_configured: boolean;
       branch_open: boolean;

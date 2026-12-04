@@ -21,6 +21,10 @@ import {
 } from '@/lib/validations/commerce-admin';
 
 const orderIdSchema = z.object({ orderId: z.string().uuid() });
+const confirmOrderSchema = orderIdSchema.extend({
+  unitAssignments: z.array(z.object({ item_id: z.string().uuid(), unit_id: z.string().uuid() }))
+    .max(2970).default([]),
+});
 const productImagePathSchema = z.string().regex(/^images\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/);
 
 async function updateCommerceOrderStatus(
@@ -30,13 +34,18 @@ async function updateCommerceOrderStatus(
   const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
   const parsed = orderIdSchema.safeParse(payload);
   const reason = orderIdSchema.extend({ reason: cancellationReasonSchema }).safeParse(payload);
+  const confirmation = confirmOrderSchema.safeParse(payload);
+  if (rpc === 'confirm_commerce_order' && !confirmation.success) return { success: false, error: 'Select valid physical units before confirming.' };
   if (!parsed.success) return { success: false, error: 'Select a valid order.' };
   if (rpc === 'cancel_commerce_order' && !reason.success) return { success: false, error: cancellationReasonError };
   try {
     const orderId = parsed.data.orderId;
     const { error } = rpc === 'cancel_commerce_order' && reason.success
       ? await supabase.rpc('cancel_commerce_order', { p_order_id: orderId, p_reason: reason.data.reason })
-      : await supabase.rpc('confirm_commerce_order', { p_order_id: orderId });
+      : await supabase.rpc('confirm_commerce_order', {
+        p_order_id: orderId,
+        p_unit_assignments: confirmation.success ? confirmation.data.unitAssignments : [],
+      });
     if (error) return failure(error, 'Could not update the order status.');
     if (rpc === 'cancel_commerce_order') queueOrderDocumentCleanup(orderId);
     queueOrderStatusEmail(parsed.data.orderId, rpc === 'confirm_commerce_order' ? 'confirmed' : 'cancelled');
@@ -221,14 +230,14 @@ export async function saveDeliveryZoneAction(payload: unknown): Promise<ActionRe
   const { supabase } = await requirePermission(PERMISSIONS.deliveryZonesManage, '/admin/delivery-zones');
   const parsed = deliveryZoneAdminSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Check the delivery zone details.', fieldErrors: parsed.error.flatten().fieldErrors };
-  const { id, name, feeMinor, active } = parsed.data;
+  const { id, name, feeMinor, partsDeliveryFeeMinor, active } = parsed.data;
   try {
     const result = id
       ? await supabase.from('delivery_zones').update({
-          name, fee_minor: feeMinor, active,
+          name, fee_minor: feeMinor, parts_delivery_fee_minor: partsDeliveryFeeMinor, active,
         }).eq('id', id)
       : await supabase.from('delivery_zones').insert({
-          name, fee_minor: feeMinor,
+          name, fee_minor: feeMinor, parts_delivery_fee_minor: partsDeliveryFeeMinor, active,
         });
     if (result.error) return failure(result.error, 'Could not save this delivery zone.');
     revalidatePath('/admin/delivery-zones');

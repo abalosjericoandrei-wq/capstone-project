@@ -12,7 +12,8 @@ import { customerServiceAvailabilityQueryKey } from '@/data/appointments/query-k
 export function useCustomerServiceAppointmentSlotsQuery(
   userId: string,
   branchId: string,
-  date: string
+  date: string,
+  liveConnected: boolean,
 ) {
   return useQuery({
     queryKey: [
@@ -30,14 +31,16 @@ export function useCustomerServiceAppointmentSlotsQuery(
     enabled: Boolean(userId && branchId && date),
     retry: false,
     staleTime: 15_000,
-    refetchInterval: 30_000,
+    refetchInterval: liveConnected ? false : 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 
 export function useStaffServiceAppointmentSlotsQuery(
   userId: string,
   branchId: string,
-  date: string
+  date: string,
+  options?: { technicianId?: string; excludeAppointmentId?: string },
 ) {
   return useQuery({
     queryKey: [
@@ -46,9 +49,10 @@ export function useStaffServiceAppointmentSlotsQuery(
       userId,
       branchId,
       date,
+      options,
     ],
     queryFn: async () => {
-      const result = await getStaffServiceAppointmentSlotsAction({ branchId, date });
+      const result = await getStaffServiceAppointmentSlotsAction({ branchId, date, ...options });
       if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
       return result.data;
     },
@@ -56,6 +60,7 @@ export function useStaffServiceAppointmentSlotsQuery(
     retry: false,
     staleTime: 15_000,
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -83,5 +88,6 @@ export function useCustomerServiceAppointmentAvailabilityQuery(
     retry: false,
     staleTime: 10_000,
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }

@@ -14,12 +14,19 @@ export type WalkInBranchOption = {
 
 export type WalkInCatalogItem =
   Database['public']['Functions']['walk_in_catalog']['Returns'][number] & {
+    physicalUnits?: WalkInPhysicalUnit[];
     list_price_minor: number;
     discount_unit_minor: number;
     discount_name: string | null;
   };
 
+type WalkInPhysicalUnit = Pick<
+  Database['public']['Functions']['list_walk_in_physical_units']['Returns'][number],
+  'id' | 'serial_number' | 'motor_number'
+>;
+
 export type WalkInCartLine = {
+  unitIds?: (string | null)[];
   variantId: string;
   quantity: number;
 };
@@ -82,6 +89,41 @@ export async function getWalkInBranchOptions(supabase: SupabaseClient) {
   }
 }
 
+async function getWalkInUnits(supabase: SupabaseClient, branchId: string, variants: string[]) {
+  const unitsByVariant = new Map<string, WalkInPhysicalUnit[]>();
+  if (!variants.length) return unitsByVariant;
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.rpc('list_walk_in_physical_units', {
+      p_branch_id: branchId, p_variant_ids: variants,
+    }).order('id').range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    for (const { variant_id, ...unit } of data) {
+      const units = unitsByVariant.get(variant_id) ?? [];
+      units.push(unit);
+      unitsByVariant.set(variant_id, units);
+    }
+    if (data.length < pageSize) return unitsByVariant;
+  }
+}
+
+export function walkInUnitsComplete(cart: WalkInCartLine[], products: WalkInCatalogItem[]) {
+  const byVariant = new Map(products.map((product) => [product.variant_id, product]));
+  const selected = new Set<string>();
+  return cart.every((line) => {
+    const product = byVariant.get(line.variantId);
+    const ids = line.unitIds ?? [];
+    if (product?.product_type !== 'ebike') return ids.length === 0;
+    if (ids.length !== line.quantity) return false;
+    const available = new Set(product.physicalUnits?.map((unit) => unit.id));
+    return ids.every((id) => {
+      if (!id || selected.has(id) || !available.has(id)) return false;
+      selected.add(id);
+      return true;
+    });
+  });
+}
+
 export async function getWalkInCatalog(
   supabase: SupabaseClient,
   branchId: string
@@ -91,12 +133,13 @@ export async function getWalkInCatalog(
       p_branch_id: branchId,
     });
     if (error) throw error;
-    const discountResult = data.length
-      ? await supabase.rpc('active_variant_discounts', {
-          p_variant_ids: data.map((item) => item.variant_id),
-          p_channel: 'walk_in',
-        })
-      : { data: [], error: null };
+    const [discountResult, units] = await Promise.all([
+      data.length ? supabase.rpc('active_variant_discounts', {
+        p_variant_ids: data.map((item) => item.variant_id),
+        p_channel: 'walk_in',
+      }) : { data: [], error: null },
+      getWalkInUnits(supabase, branchId, data.filter(({ product_type }) => product_type === 'ebike').map(({ variant_id }) => variant_id)),
+    ]);
     if (discountResult.error) throw discountResult.error;
     const discounts = activeVariantDiscountRowsSchema.safeParse(discountResult.data);
     if (!discounts.success) throw new Error('Walk-in discount response failed validation.');
@@ -107,8 +150,11 @@ export async function getWalkInCatalog(
     return {
       data: data.map((item) => {
         const discount = byVariant.get(item.variant_id);
+        const physicalUnits = units.get(item.variant_id) ?? [];
         return {
           ...item,
+          physicalUnits,
+          stock: item.product_type === 'ebike' ? Math.min(item.stock, physicalUnits.length) : item.stock,
           price_minor: discount?.unit_price_minor ?? item.price_minor,
           list_price_minor: discount?.list_price_minor ?? item.price_minor,
           discount_unit_minor: discount?.discount_unit_minor ?? 0,

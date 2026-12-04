@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeftRight, Eye } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Database } from "@/types/database";
 
@@ -9,31 +10,43 @@ type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Branch = Database["public"]["Tables"]["branches"]["Row"];
 type Inventory = Database["public"]["Tables"]["branch_inventory"]["Row"];
 
-export type InventoryStock = { available: number; onHand: number; needsIds: number; isEbike: boolean };
+export type InventoryStock = {
+  available: number;
+  onHand: number;
+  needsIds: number;
+  isEbike: boolean;
+};
 
-function StockBadge({ stock, onView }: { stock: InventoryStock; onView: () => void }) {
+function StockBadge({
+  stock,
+  desktop = false,
+}: {
+  stock: InventoryStock;
+  desktop?: boolean;
+}) {
   return (
-    <div className="flex flex-col items-end gap-1">
-      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-        stock.available > 0
-          ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
-          : 'bg-muted text-muted-foreground'
-      }`}>
-        {stock.available > 0 ? `${stock.available} in stock` : 'Out of stock'}
+    <div
+      className={`flex flex-col gap-1 ${desktop ? "items-start" : "items-end"}`}
+    >
+      <span
+        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${
+          stock.available > 0
+            ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+            : "bg-muted text-muted-foreground"
+        }`}
+      >
+        {stock.available > 0 ? `${stock.available} in stock` : "Out of stock"}
       </span>
       {stock.isEbike && (
-        <>
-          <span className={`text-xs ${
-            stock.needsIds > 0 ? 'font-medium text-amber-800 dark:text-amber-200' : 'text-muted-foreground'
-          }`}>
-            {stock.needsIds > 0 ? `${stock.needsIds} need IDs` : 'No missing IDs'}
-          </span>
-          {stock.onHand > 0 && stock.available > 0 && (
-            <Button type="button" variant="link" size={null} className="min-h-8 px-1 text-xs" onClick={onView}>
-              View IDs
-            </Button>
-          )}
-        </>
+        <span
+          className={`whitespace-nowrap text-xs ${
+            stock.needsIds > 0
+              ? "font-medium text-amber-800 dark:text-amber-200"
+              : "text-muted-foreground"
+          }`}
+        >
+          {stock.needsIds > 0 ? `${stock.needsIds} need IDs` : "No missing IDs"}
+        </span>
       )}
     </div>
   );
@@ -64,92 +77,119 @@ export function BranchInventoryRows({
   const variantById = new Map(variants.map((variant) => [variant.id, variant]));
   const productById = new Map(products.map((product) => [product.id, product]));
 
-  const canTransfer = (row: Inventory) => row.stock > 0 &&
-    stockFor(row).available > 0 && activeTransferBranchIds.length > 1 &&
+  const canTransfer = (row: Inventory) =>
+    row.stock > 0 &&
+    stockFor(row).available > 0 &&
+    activeTransferBranchIds.length > 1 &&
     activeTransferBranchIds.includes(row.branch_id);
+
+  const inventoryTrigger = (row: Inventory) => ({
+    tabIndex: 0,
+    "aria-haspopup": "dialog" as const,
+    onClick: () => onView(row),
+    onKeyDown: (event: KeyboardEvent) => {
+      if (
+        event.target !== event.currentTarget ||
+        (event.key !== "Enter" && event.key !== " ")
+      )
+        return;
+      event.preventDefault();
+      onView(row);
+    },
+  });
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted/40 text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
-                Branch
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                Product
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                Variant
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                SKU
-              </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
-                Stock
-              </th>
-              {canManage && (
-                <th scope="col" className="px-4 py-3 text-right font-medium">
-                  Actions
+      <div className="hidden min-w-0 overflow-hidden rounded-xl border bg-card lg:block">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-5 py-3.5">
+                  Branch
                 </th>
-              )}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {rows.map((row) => {
-              const variant = variantById.get(row.variant_id);
-              const product = variant
-                ? productById.get(variant.product_id)
-                : null;
-              return (
-                <tr
-                  key={`${row.branch_id}-${row.variant_id}`}
-                  className="hover:bg-accent/50"
-                >
-                  <td className="px-4 py-3">
-                    {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Button type="button" variant="link" size={null} className="text-left whitespace-normal" onClick={() => onView(row)}>
-                      {product?.name ?? "Inactive product"}
-                    </Button>
-                  </td>
-                  <td className="px-4 py-3">
-                    {variant?.name ?? "Inactive variant"}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {variant?.sku ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold">
-                    <StockBadge stock={stockFor(row)} onView={() => onView(row)} />
-                  </td>
-
-                  {canManage && (
-                    <td className="text-right py-4">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={`Transfer ${variant?.name ?? "inventory"} from ${branchById.get(row.branch_id)?.name ?? "branch"}`}
-                        title="Transfer inventory"
-                        disabled={!variant || !canTransfer(row)}
-                        onClick={() =>
-                          onTransfer(row.branch_id, row.variant_id)
-                        }
-                      >
-                        <ArrowLeftRight
-                          className="mr-2 size-4"
-                          aria-hidden="true"
-                        />
-                        Transfer
-                      </Button>
+                <th scope="col" className="px-5 py-3.5">
+                  Product
+                </th>
+                <th scope="col" className="px-5 py-3.5">
+                  Variant / SKU
+                </th>
+                <th scope="col" className="px-5 py-3.5">
+                  Stock
+                </th>
+                {canManage && (
+                  <th scope="col" className="px-5 py-3.5 text-right">
+                    Actions
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((row) => {
+                const variant = variantById.get(row.variant_id);
+                const product = variant
+                  ? productById.get(variant.product_id)
+                  : null;
+                return (
+                  <tr
+                    key={`${row.branch_id}-${row.variant_id}`}
+                    {...inventoryTrigger(row)}
+                    className="cursor-pointer bg-card transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <td className="px-5 py-3.5">
+                      {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
                     </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="px-5 py-3.5">
+                      {product?.name ?? "Inactive product"}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      {variant?.name ?? "Inactive variant"}
+                      {variant?.sku && (
+                        <span
+                          title={variant.sku}
+                          className="block max-w-32 truncate whitespace-nowrap font-mono text-xs text-muted-foreground xl:max-w-48"
+                        >
+                          {variant.sku}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StockBadge desktop stock={stockFor(row)} />
+                    </td>
+
+                    {canManage && (
+                      <td
+                        className="px-5 py-3.5 text-right"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 rounded-md px-3 text-sm font-medium whitespace-nowrap text-primary hover:bg-accent disabled:opacity-40"
+                          aria-label={`Transfer ${variant?.name ?? "inventory"} from ${branchById.get(row.branch_id)?.name ?? "branch"}`}
+                          title="Transfer inventory"
+                          disabled={!variant || !canTransfer(row)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onTransfer(row.branch_id, row.variant_id);
+                          }}
+                          onKeyDown={(event) => event.stopPropagation()}
+                        >
+                          <ArrowLeftRight
+                            className="mr-2 size-4"
+                            aria-hidden="true"
+                          />
+                          Transfer
+                        </Button>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
       <ul className="space-y-3 lg:hidden">
         {rows.map((row) => {
@@ -158,52 +198,61 @@ export function BranchInventoryRows({
           return (
             <li
               key={`${row.branch_id}-${row.variant_id}`}
-              className="rounded-xl border bg-card p-4"
+              {...inventoryTrigger(row)}
+              className="cursor-pointer rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-semibold">
-                    <Button type="button" variant="link" size={null} className="text-left whitespace-normal" onClick={() => onView(row)}>
-                      {product?.name ?? "Inactive product"}
-                    </Button>
+                    {product?.name ?? "Inactive product"}
                   </h3>
-                  <p className="mt-1 text-sm">
+                  <p
+                    className="truncate text-sm"
+                    title={
+                      variant ? `${variant.name} · ${variant.sku}` : undefined
+                    }
+                  >
                     {variant?.name ?? "Inactive variant"}
+                    {variant?.sku && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {variant.sku}
+                      </span>
+                    )}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {variant?.sku ?? "—"}
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
+                    {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
                   </p>
                 </div>
-                <StockBadge stock={stockFor(row)} onView={() => onView(row)} />
+                <StockBadge stock={stockFor(row)} />
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
-              </p>
-              <div className="mt-3 flex flex-wrap  gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onView(row)}
+              {canManage && (
+                <div
+                  className="mt-2 flex flex-wrap gap-2"
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  <Eye className="mr-2 size-4" aria-hidden="true" />
-                  View inventory
-                </Button>
-                {canManage && (
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    className="size-9"
+                    size="sm"
+                    className="h-9 rounded-md px-3 text-sm font-medium whitespace-nowrap text-primary hover:bg-accent disabled:opacity-40"
                     aria-label={`Transfer ${variant?.name ?? "inventory"} from ${branchById.get(row.branch_id)?.name ?? "branch"}`}
                     title="Transfer inventory"
                     disabled={!variant || !canTransfer(row)}
-                    onClick={() => onTransfer(row.branch_id, row.variant_id)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onTransfer(row.branch_id, row.variant_id);
+                    }}
+                    onKeyDown={(event) => event.stopPropagation()}
                   >
-                    <ArrowLeftRight className="size-4" aria-hidden="true" />
+                    <ArrowLeftRight
+                      className="mr-2 size-4"
+                      aria-hidden="true"
+                    />
+                    Transfer
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </li>
           );
         })}

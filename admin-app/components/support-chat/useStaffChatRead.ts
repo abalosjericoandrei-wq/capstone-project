@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { markSupportChatThreadReadAction } from '@/data/actions/support-chat';
+import { createClient } from '@/data/supabase/client';
 
 export function useStaffChatRead(threadId: string, messageId: string | undefined) {
   const conversation = useRef<HTMLElement>(null);
@@ -10,14 +10,16 @@ export function useStaffChatRead(threadId: string, messageId: string | undefined
 
     let active = true;
     let started = false;
+    const controller = new AbortController();
     const markRead = () => {
       if (!active || started || document.visibilityState !== 'visible'
         || !document.hasFocus() || !element.getClientRects().length) return;
 
       started = true;
-      void markSupportChatThreadReadAction({ threadId, messageId })
-        .then((result) => { if (!result.success) started = false; })
-        .catch(() => { started = false; });
+      void createClient().rpc('support_chat_mark_thread_read', {
+        p_thread_id: threadId, p_message_id: messageId,
+      }).abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
+        .then(({ error }) => { if (error) started = false; }, () => { started = false; });
     };
 
     const observer = new ResizeObserver(markRead);
@@ -28,6 +30,7 @@ export function useStaffChatRead(threadId: string, messageId: string | undefined
 
     return () => {
       active = false;
+      controller.abort();
       observer.disconnect();
       window.removeEventListener('focus', markRead);
       document.removeEventListener('visibilitychange', markRead);

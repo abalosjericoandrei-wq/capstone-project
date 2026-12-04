@@ -42,8 +42,13 @@ export const serviceAppointmentSlotsSchema = z.object({
   date: z.iso.date(),
 }).strict();
 
+export const staffServiceAppointmentSlotsSchema = serviceAppointmentSlotsSchema.extend({
+  technicianId: z.string().uuid().optional(),
+  excludeAppointmentId: z.string().uuid().optional(),
+});
+
 export const serviceAppointmentClosureCreateSchema = z.object({
-  branchId: z.string().uuid(),
+  branchIds: z.array(z.string().uuid()).min(1, 'Select at least one branch.'),
   startsAt: z.string().datetime({ offset: true }).refine((value) => {
     const time = new Date(value);
     return [0, 30].includes(time.getUTCMinutes()) && time.getUTCSeconds() === 0;
@@ -72,5 +77,6 @@ export const serviceAppointmentClosureCreateSchema = z.object({
 
 export const serviceAppointmentClosureIdSchema = z.string().uuid();
 export const serviceAppointmentClosuresFilterSchema = z.object({
-  branchId: z.union([z.string().uuid(), z.literal('')]).catch(''),
+  branchId: z.string().uuid(),
+  month: z.iso.date().refine((value) => value.endsWith('-01')),
 }).strict();

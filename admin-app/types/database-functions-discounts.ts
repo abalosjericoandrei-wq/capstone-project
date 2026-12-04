@@ -2,7 +2,7 @@ import type { Json } from './database';
 import type { PaymentMethod, PaymentProvider } from './commerce-tables';
 
 export type DatabaseDiscountFunctions = {
-  create_commerce_order_with_discount: {
+  create_checkout_order: {
     Args: {
       p_customer_name: string;
       p_contact_number: string;
@@ -26,7 +26,8 @@ export type DatabaseDiscountFunctions = {
       p_items: Json;
       p_documents: Json;
       p_coupon_code: string | null;
-      p_submission_id?: string;
+      p_submission_id: string;
+      p_payment_timing: string | null;
     };
     Returns: string;
   };

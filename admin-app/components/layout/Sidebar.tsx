@@ -21,9 +21,14 @@ import {
   LayoutDashboard,
   MessageSquareText,
   CircleHelp,
+  Camera,
+  BadgeDollarSign,
+  IdCard,
+  Contact,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
+import { CrmFollowUpCount } from '@/components/admin/crm/CrmFollowUpCount';
 import { SupportChatUnreadCount } from "@/components/support-chat/SupportChatUnreadCount";
 import type { UserProfile } from "@/types/database";
 
@@ -70,12 +75,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
         icon: ClipboardList,
         permission: PERMISSIONS.ordersRead,
       },
-      {
-        name: "Customer releases",
-        href: "/admin/customer-releases",
-        icon: Package,
-        permission: PERMISSIONS.ordersRead,
-      },
+
       {
         name: "Products & stock",
         href: "/admin/products",
@@ -85,7 +85,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
       {
         name: "Inventory valuation",
         href: "/admin/inventory",
-        icon: Package,
+        icon: BadgeDollarSign,
         permission: PERMISSIONS.productsManage,
       },
       {
@@ -120,10 +120,16 @@ const ADMIN_NAVIGATION: NavGroup[] = [
     name: "Customers & Support",
     items: [
       {
-        name: "Customer CRM",
+        name: "CRM",
         href: "/admin/crm",
-        icon: Users,
+        icon: Contact,
         permission: PERMISSIONS.crmRead,
+      },
+      {
+        name: "Customer releases",
+        href: "/admin/customer-releases",
+        icon: Camera,
+        permission: PERMISSIONS.ordersRead,
       },
       {
         name: "Customer chats",
@@ -156,7 +162,7 @@ const ADMIN_NAVIGATION: NavGroup[] = [
       {
         name: "Users",
         href: "/admin/users",
-        icon: Users,
+        icon: IdCard,
         permission: PERMISSIONS.usersRead,
       },
       {
@@ -188,12 +194,6 @@ const ADMIN_NAVIGATION: NavGroup[] = [
         icon: CircleHelp,
         permission: PERMISSIONS.adminAccess,
       },
-      {
-        name: "Storefront preview",
-        href: "/",
-        icon: ShoppingBag,
-        permission: PERMISSIONS.storefrontAccess,
-      },
     ],
   },
 ];
@@ -209,7 +209,9 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
       (item) =>
         (!item.permission || hasPermission(user, item.permission)) &&
         (!item.additionalPermissions ||
-          item.additionalPermissions.every((permission) => hasPermission(user, permission))) &&
+          item.additionalPermissions.every((permission) =>
+            hasPermission(user, permission),
+          )) &&
         (!item.fullAccessOnly || user?.is_full_access === true) &&
         (!item.role || user?.role === item.role) &&
         (!item.excludedRole || user?.role !== item.excludedRole),
@@ -218,6 +220,7 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
 
   const renderLink = (item: NavItem) => {
     const isCustomerChats = item.href === "/admin/chats";
+    const isCrm = item.href === '/admin/crm';
     const active =
       item.href === "/admin" || item.href === "/"
         ? pathname === item.href
@@ -225,14 +228,15 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
 
     return (
       <li key={item.name}>
-        <SmartLink prefetch={true}
+        <SmartLink
+          prefetch={true}
           href={item.href}
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}
-          aria-label={isCustomerChats && collapsed ? item.name : undefined}
+          aria-label={(isCustomerChats || isCrm) && collapsed ? item.name : undefined}
           className={cn(
             "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-            isCustomerChats && "relative",
+            (isCustomerChats || isCrm) && "relative",
             "hover:bg-accent hover:text-accent-foreground",
             active
               ? "bg-accent text-accent-foreground"
@@ -242,14 +246,17 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
         >
           <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
           {!collapsed && <span>{item.name}</span>}
+          {isCrm && user && <CrmFollowUpCount profile={user} compact={collapsed} />}
           {isCustomerChats && (
-            <SupportChatUnreadCount userId={user?.id ?? null} compact={collapsed} />
+            <SupportChatUnreadCount
+              userId={user?.id ?? null}
+              compact={collapsed}
+            />
           )}
         </SmartLink>
       </li>
     );
   };
-
   return (
     <aside
       className={cn(
@@ -271,7 +278,6 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
           </div>
         ))}
       </nav>
-
       {isCollapsible && (
         <div className="border-t p-3">
           <button

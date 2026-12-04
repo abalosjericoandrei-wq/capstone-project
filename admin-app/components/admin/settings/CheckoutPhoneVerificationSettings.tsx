@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -23,6 +24,7 @@ export function CheckoutPhoneVerificationSettings({
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy || required === savedRequired) return;
     setBusy(true);
     setError(null);
@@ -31,6 +33,7 @@ export function CheckoutPhoneVerificationSettings({
         phoneVerificationRequired: required,
       });
       if (!result.success) throw new Error(result.error);
+      markSaved();
       await Promise.all([invalidateSettings(), invalidateCheckoutOptions()]);
       setSavedRequired(required);
       toast.success('Checkout phone verification setting saved.');
@@ -55,7 +58,7 @@ export function CheckoutPhoneVerificationSettings({
           Decide whether customers must verify their mobile number by SMS before placing an order.
         </p>
       </header>
-      <form className="space-y-4" onSubmit={save}>
+      <form data-admin-edit className="space-y-4" onSubmit={save}>
         <label className="flex items-start gap-3">
           <input
             type="checkbox"

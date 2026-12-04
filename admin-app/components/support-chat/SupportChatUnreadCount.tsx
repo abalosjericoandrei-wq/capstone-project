@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getSupportChatUnreadCountAction } from '@/data/actions/support-chat';
+import { useQuery } from '@tanstack/react-query';
+import { createClient } from '@/data/supabase/client';
+import { REALTIME_FALLBACK_MS, createVisibleRefresh } from '@/data/visible-refresh';
 import { subscribeStaffChatInbox } from '@/data/support-chat/staff-inbox-realtime';
 
 interface SupportChatUnreadCountProps {
@@ -13,57 +15,36 @@ export function SupportChatUnreadCount({
   userId,
   compact = false,
 }: SupportChatUnreadCountProps) {
-  const [count, setCount] = useState<number | null>(null);
-  const [hasError, setHasError] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const { data: count = null, isError: hasError, refetch } = useQuery({
+    queryKey: ['staff-chat-unread-count', userId],
+    enabled: Boolean(userId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await createClient().rpc('support_chat_unread_count').abortSignal(signal);
+      if (error || data == null) throw new Error('Unread chats could not be loaded.');
+      return data;
+    },
+    staleTime: REALTIME_FALLBACK_MS,
+    refetchInterval: connected ? false : REALTIME_FALLBACK_MS,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
 
   useEffect(() => {
     if (!userId) return;
-
-    let active = true;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let pollTimer: ReturnType<typeof setInterval> | undefined;
-    let refreshId = 0;
-    const refresh = async () => {
-      const id = ++refreshId;
-      try {
-        const result = await getSupportChatUnreadCountAction();
-        if (!active || id !== refreshId) return;
-        if (!result.success) {
-          setHasError(true);
-          return;
-        }
-        setCount(result.data);
-        setHasError(false);
-      } catch {
-        if (active && id === refreshId) setHasError(true);
-      }
-    };
-    const startPolling = () => {
-      if (!pollTimer) pollTimer = setInterval(() => void refresh(), 30_000);
-    };
-    const stopPolling = () => {
-      if (pollTimer) clearInterval(pollTimer);
-      pollTimer = undefined;
-    };
-
-    void refresh();
+    const refresh = createVisibleRefresh(() => refetch({ cancelRefetch: false }));
     const unsubscribe = subscribeStaffChatInbox((event) => {
-      if (event === 'offline') {
-        startPolling();
-        return;
+      if (event === 'offline') setConnected(false);
+      else {
+        if (event === 'connected') setConnected(true);
+        refresh.request();
       }
-      if (event === 'connected') stopPolling();
-      if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => void refresh(), 200);
     });
-
     return () => {
-      active = false;
-      if (refreshTimer) clearTimeout(refreshTimer);
-      stopPolling();
+      refresh.dispose();
       unsubscribe();
     };
-  }, [userId]);
+  }, [refetch, userId]);
 
   if ((count === null || count === 0) && !hasError) return null;
 

@@ -1,10 +1,15 @@
 "use client";
 
+import { useAdminProfile } from '@/components/providers/AdminProvider';
+import { useOrderRemainingCollection } from '@/data/commerce/order-collection-client';
+import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { recordOrderPaymentTransactionAction } from "@/data/actions/order-sales-report";
 import { completeCommerceOrderWithPaymentAction } from "@/data/actions/commerce-order-completion";
 import { formatPhp, parsePhpAmount } from "@/lib/commerce";
 
@@ -13,27 +18,33 @@ type PaymentMethod = "cash" | "online" | "other";
 export function OrderCompletionPaymentForm({
   orderId,
   balanceDueMinor,
+  pickupCard = false,
+  collectionOnly = false,
   onCancel,
   onComplete,
 }: {
   orderId: string;
   balanceDueMinor: number;
+  pickupCard?: boolean;
+  collectionOnly?: boolean;
   onCancel: () => void;
   onComplete: () => void;
 }) {
   const [amount, setAmount] = useState((balanceDueMinor / 100).toFixed(2));
-  const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [provider, setProvider] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>(pickupCard ? "online" : "cash");
+  const [provider, setProvider] = useState(pickupCard ? "card" : "");
   const [reference, setReference] = useState("");
+  const actionRef = useRevealOrderAction<HTMLFormElement>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountMinor = parsePhpAmount(amount);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
-    if (amountMinor === null || amountMinor < 0) {
-      setError("Enter a valid amount received.");
+    if (amountMinor === null || amountMinor < (collectionOnly ? 1 : 0)) {
+      setError(collectionOnly ? "Enter an amount greater than zero." : "Enter a valid amount received.");
       return;
     }
     if (amountMinor > balanceDueMinor) {
@@ -44,16 +55,17 @@ export function OrderCompletionPaymentForm({
     setBusy(true);
     setError(null);
     try {
-      const result = await completeCommerceOrderWithPaymentAction({
+      const paymentProvider = amountMinor > 0 && method === "online" ? provider || null : null;
+      const paymentReference = amountMinor > 0 && method === "online" ? reference.trim() || null : null;
+      const result = collectionOnly ? await recordOrderPaymentTransactionAction({
+        orderId, amountMinor, paymentMethod: method, paymentProvider,
+        reference: paymentReference, transactionType: "collection", isDownpayment: false, note: null,
+      }) : await completeCommerceOrderWithPaymentAction({
         orderId,
         amountMinor,
         paymentMethod: amountMinor > 0 ? method : null,
-        paymentProvider:
-          amountMinor > 0 && method === "online" ? provider || null : null,
-        reference:
-          amountMinor > 0 && method === "online"
-            ? reference.trim() || null
-            : null,
+        paymentProvider,
+        reference: paymentReference,
       });
       if (!result.success) {
         setError(result.error);
@@ -61,27 +73,28 @@ export function OrderCompletionPaymentForm({
         return;
       }
 
-      toast.success("Order completed and payment recorded.");
+      markSaved();
+      toast.success(collectionOnly ? "Payment recorded." : "Order completed and payment recorded.");
       onComplete();
     } catch (actionError) {
       console.error(
-        "Could not complete the order with its payment.",
+        "Could not save the order payment.",
         actionError,
       );
-      setError("Could not complete the order. Please try again.");
-      toast.error("Could not complete the order. Please try again.");
+      setError("Could not save the payment. Please try again.");
+      toast.error("Could not save the payment. Please try again.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form
-      className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4"
+    <form ref={actionRef} data-admin-edit
+      className="scroll-mt-20 space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4"
       onSubmit={submit}
     >
       <div>
-        <h3 className="font-semibold">Complete sale and record payment</h3>
+        <h3 className="font-semibold">{collectionOnly ? "Record payment" : "Complete sale and record payment"}</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Balance due: {formatPhp(balanceDueMinor)}. Any unpaid remainder stays
           due.
@@ -91,7 +104,7 @@ export function OrderCompletionPaymentForm({
         name="amount"
         label="Amount received now (PHP)"
         type="number"
-        min="0"
+        min={collectionOnly ? "0.01" : "0"}
         max={(balanceDueMinor / 100).toFixed(2)}
         onWheel={(event) => event.currentTarget.blur()}
         value={amount}
@@ -112,7 +125,7 @@ export function OrderCompletionPaymentForm({
             required
           >
             <option value="cash">Cash</option>
-            <option value="online">Online</option>
+            <option value="online">{pickupCard ? "Card / electronic payment" : "Online"}</option>
             <option value="other">Other / unspecified</option>
           </Select>
           {method === "online" && (
@@ -145,17 +158,38 @@ export function OrderCompletionPaymentForm({
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={busy}>
-          Complete sale
+          {collectionOnly ? "Save payment" : "Complete sale"}
         </Button>
         <Button
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={onCancel}
+          data-admin-cancel onClick={onCancel}
         >
           Cancel
         </Button>
       </div>
     </form>
   );
+}
+
+export function OrderCollectionForm(props: Parameters<typeof OrderCompletionPaymentForm>[0]) {
+  const profile = useAdminProfile();
+  const remaining = useOrderRemainingCollection(profile.id, props.orderId, true);
+  if (remaining.isError) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        {remaining.error.message}
+        <Button type="button" size="sm" variant="outline" onClick={() => void remaining.refetch()}>Retry</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={props.onCancel}>Cancel</Button>
+      </div>
+    );
+  }
+  if (remaining.isFetching || remaining.data === undefined) {
+    return <p role="status" className="text-sm text-muted-foreground">Loading remaining balance...</p>;
+  }
+  if (props.collectionOnly && remaining.data === 0) {
+    return <p role="status" className="text-sm text-muted-foreground">No balance remains to collect.</p>;
+  }
+  return <OrderCompletionPaymentForm {...props} balanceDueMinor={Math.min(props.balanceDueMinor, remaining.data)} />;
 }

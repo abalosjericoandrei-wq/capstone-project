@@ -1,5 +1,7 @@
 'use client';
 
+import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -31,9 +33,11 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
   });
   const units = query.data ?? [];
   const pending = units.filter((unit) => !unit.handover_on);
+  const actionRef = useRevealOrderAction<HTMLDivElement>(showHandover && open && !query.isPending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (saving) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     setSaving(true);
@@ -42,7 +46,10 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
       const result = await recordWarrantyHandoverAction({ ...fields, orderId });
       setFailed(!result.success);
       setFeedback(result.success ? 'Verified handover recorded.' : result.error);
-      if (result.success) await query.refetch();
+      if (result.success) {
+        markSaved();
+        await query.refetch();
+      }
     } catch {
       setFailed(true);
       setFeedback('Could not record the handover. Check the current record before retrying.');
@@ -54,7 +61,7 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
   return (
     <>
       {showHandover && open && (
-        <div className="space-y-3">
+        <div ref={actionRef} className="scroll-mt-20 space-y-3">
           {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading purchased bikes...</p>}
           {query.isError && (
             <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +74,7 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
             <p key={unit.unit_id} className="break-words text-sm">{unit.model} / {unit.serial} / {unit.wheel_count} wheels / {formatWarrantyDate(unit.handover_on!)}</p>
           ))}
           {pending.length > 0 && (
-            <form key={pending.map((unit) => unit.unit_id).join(':')} onSubmit={submit} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+            <form data-admin-edit key={pending.map((unit) => unit.unit_id).join(':')} onSubmit={submit} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
               <p className="text-sm text-muted-foreground sm:col-span-2">Record the date the buyer actually received the unit. Verify the serial and wheel count before saving.</p>
               <Select name="unitId" label="Purchased bike" className="min-h-11" required>
                 {pending.map((unit) => <option key={unit.unit_id} value={unit.unit_id}>{unit.model} / {unit.serial}</option>)}

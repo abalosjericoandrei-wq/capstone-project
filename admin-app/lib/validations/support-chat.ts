@@ -42,7 +42,7 @@ export const supportChatDeleteSchema = z.object({
 });
 
 export const supportChatInboxSchema = z.object({
-  status: z.enum(['open', 'resolved', 'all']),
+  status: z.enum(['open', 'resolved', 'all', 'staff_group']),
   search: z.string().trim().max(100),
   beforeLastMessageAt: z.string().datetime({ offset: true }).optional(),
   beforeThreadId: z.string().uuid().optional(),

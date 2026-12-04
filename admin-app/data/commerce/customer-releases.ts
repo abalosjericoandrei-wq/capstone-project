@@ -1,3 +1,5 @@
+import { listOrderPhysicalUnits } from '@/data/commerce/order-physical-units';
+import { formatOrderUnit } from '@/lib/order-unit-label';
 import { createPublicClient } from '@/data/supabase/public';
 import { getAuthContext } from '@/data/auth/guards';
 import { createClient } from '@/data/supabase/server';
@@ -60,6 +62,7 @@ async function getReleaseOrderOptions(client: Supabase): Promise<ReleaseOrderOpt
   if (itemsError) throw itemsError;
   const variants = (items?.length && await client.from('product_variants').select('id, product_id')
     .in('id', [...new Set(items.map(({ variant_id }) => variant_id))])) || null;
+  const units = await listOrderPhysicalUnits(client, orders.map(({ id }) => id), false);
   const products = new Map(variants?.data?.map((variant) => [variant.id, variant.product_id]));
 
   return orders.flatMap((order) => {
@@ -73,6 +76,9 @@ async function getReleaseOrderOptions(client: Supabase): Promise<ReleaseOrderOpt
         customerName: shortName(order.customer_name),
         productId: products.get(item.variant_id) ?? null,
         modelName: item.product_name,
+        units: units.filter((unit) => items?.some((line) =>
+          line.id === unit.order_item_id && line.order_id === order.id && line.product_name === item.product_name
+        )).map((unit) => ({ id: unit.id, label: formatOrderUnit(unit) })),
         branchId: order.branch_id,
         branchName: order.branch_name,
       });

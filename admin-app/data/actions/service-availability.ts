@@ -8,8 +8,10 @@ import { requireCustomer, requireFullAccess, requirePermission } from '@/data/au
 import { PERMISSIONS } from '@/lib/permissions';
 import {
   branchServiceHoursSchema,
+  serviceAppointmentClosureIdSchema,
   customerServiceAvailabilitySchema,
   serviceAppointmentSlotsSchema,
+  staffServiceAppointmentSlotsSchema,
 } from '@/lib/validations/service-availability';
 
 export type CustomerServiceAppointmentSlots = {
@@ -22,7 +24,7 @@ export type CustomerServiceAppointmentSlots = {
 export type StaffServiceAppointmentSlots = Omit<
   CustomerServiceAppointmentSlots,
   'closures'
->;
+> & { hasClosure: boolean; closureReasons: string[] };
 
 export type CustomerServiceAvailability = {
   branchName: string;
@@ -84,7 +86,7 @@ export async function getStaffServiceAppointmentSlotsAction(
     PERMISSIONS.serviceAppointmentsManage,
     '/admin/appointments'
   );
-  const parsed = serviceAppointmentSlotsSchema.safeParse(payload);
+  const parsed = staffServiceAppointmentSlotsSchema.safeParse(payload);
   if (!parsed.success) {
     return { success: false, error: 'Choose a valid branch and service date.' };
   }
@@ -93,6 +95,8 @@ export async function getStaffServiceAppointmentSlotsAction(
     const { data, error } = await supabase.rpc('customer_service_appointment_slots', {
       p_branch_id: parsed.data.branchId,
       p_date: parsed.data.date,
+      p_technician_id: parsed.data.technicianId,
+      p_exclude_appointment_id: parsed.data.excludeAppointmentId,
     });
     if (error) throw error;
     const rows = data ?? [];
@@ -100,12 +104,28 @@ export async function getStaffServiceAppointmentSlotsAction(
       return { success: false, error: 'Service times are unavailable for this branch.' };
     }
 
+    const times = rows.flatMap((row) => row.slot_time ? [row.slot_time] : []);
+    const closures = [];
+    if (!times.length && rows[0].hours_configured) {
+      const start = new Date(parsed.data.date + 'T00:00:00+08:00');
+      const end = new Date(start.getTime() + 86_400_000);
+      const result = await supabase.from('service_appointment_closures')
+        .select('reason')
+        .eq('branch_id', parsed.data.branchId)
+        .lt('starts_at', end.toISOString())
+        .gt('ends_at', start.toISOString());
+      if (result.error) throw result.error;
+      closures.push(...result.data);
+    }
+
     return {
       success: true,
       data: {
         hoursConfigured: rows[0].hours_configured,
         branchOpen: rows[0].branch_open,
-        times: rows.flatMap((row) => row.slot_time ? [row.slot_time] : []),
+        times,
+        hasClosure: closures.length > 0,
+        closureReasons: [...new Set(closures.map(({ reason }) => reason.trim()).filter(Boolean))],
       },
     };
   } catch (error) {
@@ -163,10 +183,24 @@ export async function getCustomerServiceAppointmentAvailabilityAction(
   }
 }
 
+export async function getBranchServiceHoursAction(branchId: unknown) {
+  const { supabase } = await requireFullAccess('/admin/appointments');
+  const parsed = serviceAppointmentClosureIdSchema.safeParse(branchId);
+  if (!parsed.success) return { success: false as const, error: 'Choose a valid service branch.' };
+  const { data, error } = await supabase.from('branch_service_hours')
+    .select('day_of_week, is_open, opens_at, closes_at')
+    .eq('branch_id', parsed.data);
+  if (error) {
+    console.error('Could not load branch service hours.', error);
+    return { success: false as const, error: 'Branch service hours could not be loaded.' };
+  }
+  return { success: true as const, data };
+}
+
 export async function saveBranchServiceHoursAction(
   payload: unknown
 ): Promise<ActionResult> {
-  const { supabase } = await requireFullAccess('/admin/settings');
+  const { supabase } = await requireFullAccess('/admin/appointments');
   const parsed = branchServiceHoursSchema.safeParse(payload);
   if (!parsed.success) {
     return {
@@ -195,7 +229,7 @@ export async function saveBranchServiceHoursAction(
     };
   }
 
-  revalidatePath('/admin/settings');
+  revalidatePath('/admin/appointments');
   revalidatePath('/appointments/new');
   return { success: true, data: undefined };
 }

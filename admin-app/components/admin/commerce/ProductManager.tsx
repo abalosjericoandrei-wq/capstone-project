@@ -1,42 +1,54 @@
-'use client';
+"use client";
 
-import dynamic from 'next/dynamic';
+import dynamic from "next/dynamic";
 
-import { useState, type KeyboardEvent } from 'react';
-import { ProductCatalogTab } from '@/components/admin/commerce/ProductCatalogTab';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
-import type { ProductDiscountAdminRow } from '@/lib/validations/product-discount';
-import type { Database } from '@/types/database';
+import { useState, type KeyboardEvent } from "react";
+import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
+import { Modal } from "@/components/ui/Modal";
+import type { ProductDiscountAdminRow } from "@/lib/validations/product-discount";
+import type { Database } from "@/types/database";
 
-type Product = Database['public']['Tables']['products']['Row'];
-type Variant = Database['public']['Tables']['product_variants']['Row'];
-type Branch = Database['public']['Tables']['branches']['Row'];
-type Inventory = Database['public']['Tables']['branch_inventory']['Row'];
-type Category = Database['public']['Tables']['product_categories']['Row'];
-type Subcategory = Database['public']['Tables']['product_subcategories']['Row'];
-type Unit = Database['public']['Tables']['ebike_units']['Row'];
-type Movement = Database['public']['Tables']['inventory_movements']['Row'];
-type Transfer = Database['public']['Tables']['branch_transfers']['Row'];
-type TransferItem = Database['public']['Tables']['branch_transfer_items']['Row'];
+type Product = Database["public"]["Tables"]["products"]["Row"];
+type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
+type Branch = Database["public"]["Tables"]["branches"]["Row"];
+type Inventory = Database["public"]["Tables"]["branch_inventory"]["Row"];
+type Category = Database["public"]["Tables"]["product_categories"]["Row"];
+type Subcategory = Database["public"]["Tables"]["product_subcategories"]["Row"];
+type Unit = Database["public"]["Tables"]["ebike_units"]["Row"];
+type Movement = Database["public"]["Tables"]["inventory_movements"]["Row"];
+type Transfer = Database["public"]["Tables"]["branch_transfers"]["Row"];
+type TransferItem =
+  Database["public"]["Tables"]["branch_transfer_items"]["Row"];
 
 const PRODUCT_TABS = [
-  { id: 'catalog', label: 'Product Catalog' },
-  { id: 'reviews', label: 'Reviews' },
-  { id: 'variants', label: 'Variants' },
-  { id: 'stock', label: 'Stock' },
-  { id: 'non-sellable', label: 'Non-sellable stock' },
-  { id: 'discounts', label: 'Discounts' },
+  { id: "catalog", label: "Product Catalog" },
+  { id: "variants", label: "Variants" },
+  { id: "stock", label: "Stock" },
+  { id: "non-sellable", label: "Non-sellable stock" },
+  { id: "discounts", label: "Discounts" },
+  { id: "reviews", label: "Reviews" },
 ] as const;
 
-type ProductTab = (typeof PRODUCT_TABS)[number]['id'];
+type ProductTab = (typeof PRODUCT_TABS)[number]["id"];
 
-const ProductEditor = dynamic(() => import('./ProductEditor').then((module) => module.ProductEditor));
-const ProductStockTab = dynamic(() => import('./ProductStockTab').then((module) => module.ProductStockTab));
-const ProductVariantsTab = dynamic(() => import('./ProductVariantsTab').then((module) => module.ProductVariantsTab));
-const ProductDiscountsTab = dynamic(() => import('./ProductDiscountsTab').then((module) => module.ProductDiscountsTab));
-const WarrantyReturnsTab = dynamic(() => import('./WarrantyReturnsTab').then((module) => module.WarrantyReturnsTab));
-const ProductReviewsTab = dynamic(() => import('./ProductReviewsTab').then((module) => module.ProductReviewsTab));
+const ProductEditor = dynamic(() =>
+  import("./ProductEditor").then((module) => module.ProductEditor),
+);
+const ProductStockTab = dynamic(() =>
+  import("./ProductStockTab").then((module) => module.ProductStockTab),
+);
+const ProductVariantsTab = dynamic(() =>
+  import("./ProductVariantsTab").then((module) => module.ProductVariantsTab),
+);
+const ProductDiscountsTab = dynamic(() =>
+  import("./ProductDiscountsTab").then((module) => module.ProductDiscountsTab),
+);
+const WarrantyReturnsTab = dynamic(() =>
+  import("./WarrantyReturnsTab").then((module) => module.WarrantyReturnsTab),
+);
+const ProductReviewsTab = dynamic(() =>
+  import("./ProductReviewsTab").then((module) => module.ProductReviewsTab),
+);
 
 export function ProductManager({
   products,
@@ -81,27 +93,36 @@ export function ProductManager({
   isBranchScopedStaff: boolean;
   assignedBranchId: string | null;
 }) {
-  const [activeTab, setActiveTab] = useState<ProductTab>('catalog');
+  const [activeTab, setActiveTab] = useState<ProductTab>("catalog");
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const selectedTab = activeTab === 'reviews' && !canModerateProductReviews
-    ? 'catalog'
-    : activeTab === 'non-sellable' && !canManageProducts ? 'catalog' : activeTab;
-  const tabs = PRODUCT_TABS.filter((tab) => (tab.id !== 'reviews' || canModerateProductReviews)
-    && (tab.id !== 'non-sellable' || canManageProducts));
+  const selectedTab =
+    activeTab === "reviews" && !canModerateProductReviews
+      ? "catalog"
+      : activeTab === "non-sellable" && !canManageProducts
+        ? "catalog"
+        : activeTab;
+  const tabs = PRODUCT_TABS.filter(
+    (tab) =>
+      (tab.id !== "reviews" || canModerateProductReviews) &&
+      (tab.id !== "non-sellable" || canManageProducts),
+  );
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
     let nextIndex: number;
     switch (event.key) {
-      case 'ArrowRight':
+      case "ArrowRight":
         nextIndex = (index + 1) % tabs.length;
         break;
-      case 'ArrowLeft':
+      case "ArrowLeft":
         nextIndex = (index - 1 + tabs.length) % tabs.length;
         break;
-      case 'Home':
+      case "Home":
         nextIndex = 0;
         break;
-      case 'End':
+      case "End":
         nextIndex = tabs.length - 1;
         break;
       default:
@@ -115,24 +136,10 @@ export function ProductManager({
 
   return (
     <div className="space-y-6">
-      <Select
-        label="Products section"
-        value={selectedTab}
-        onValueChange={(value) => {
-          const tab = tabs.find((option) => option.id === value);
-          if (tab) setActiveTab(tab.id);
-        }}
-        containerClassName="md:hidden"
-        className="min-h-11"
-      >
-        {tabs.map((tab) => (
-          <option key={tab.id} value={tab.id}>{tab.label}</option>
-        ))}
-      </Select>
       <div
         role="tablist"
         aria-label="Product management"
-        className="hidden flex-wrap gap-2 border-b md:flex"
+        className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b"
       >
         {tabs.map((tab, index) => (
           <button
@@ -145,10 +152,10 @@ export function ProductManager({
             tabIndex={selectedTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
               selectedTab === tab.id
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             {tab.label}
@@ -161,9 +168,9 @@ export function ProductManager({
         role="tabpanel"
         aria-labelledby="product-catalog-tab"
         tabIndex={0}
-        hidden={selectedTab !== 'catalog'}
+        hidden={selectedTab !== "catalog"}
       >
-        {selectedTab === 'catalog' && (
+        {selectedTab === "catalog" && (
           <ProductCatalogTab
             products={products}
             variants={variants}
@@ -179,9 +186,9 @@ export function ProductManager({
         role="tabpanel"
         aria-labelledby="product-variants-tab"
         tabIndex={0}
-        hidden={selectedTab !== 'variants'}
+        hidden={selectedTab !== "variants"}
       >
-        {selectedTab === 'variants' && (
+        {selectedTab === "variants" && (
           <ProductVariantsTab
             products={products}
             variants={variants}
@@ -195,9 +202,9 @@ export function ProductManager({
         role="tabpanel"
         aria-labelledby="product-stock-tab"
         tabIndex={0}
-        hidden={selectedTab !== 'stock'}
+        hidden={selectedTab !== "stock"}
       >
-        {selectedTab === 'stock' && (
+        {selectedTab === "stock" && (
           <ProductStockTab
             products={products}
             variants={variants}
@@ -216,9 +223,16 @@ export function ProductManager({
         )}
       </section>
       {canManageProducts && (
-        <section id="product-non-sellable-panel" role="tabpanel" aria-labelledby="product-non-sellable-tab"
-          tabIndex={0} hidden={selectedTab !== 'non-sellable'}>
-          {selectedTab === 'non-sellable' && <WarrantyReturnsTab userId={userId} />}
+        <section
+          id="product-non-sellable-panel"
+          role="tabpanel"
+          aria-labelledby="product-non-sellable-tab"
+          tabIndex={0}
+          hidden={selectedTab !== "non-sellable"}
+        >
+          {selectedTab === "non-sellable" && (
+            <WarrantyReturnsTab userId={userId} />
+          )}
         </section>
       )}
       <section
@@ -226,9 +240,9 @@ export function ProductManager({
         role="tabpanel"
         aria-labelledby="product-discounts-tab"
         tabIndex={0}
-        hidden={selectedTab !== 'discounts'}
+        hidden={selectedTab !== "discounts"}
       >
-        {selectedTab === 'discounts' && (
+        {selectedTab === "discounts" && (
           <ProductDiscountsTab
             discounts={productDiscounts}
             products={products}
@@ -244,11 +258,9 @@ export function ProductManager({
           role="tabpanel"
           aria-labelledby="product-reviews-tab"
           tabIndex={0}
-          hidden={selectedTab !== 'reviews'}
+          hidden={selectedTab !== "reviews"}
         >
-          {selectedTab === 'reviews' && (
-            <ProductReviewsTab userId={userId} />
-          )}
+          {selectedTab === "reviews" && <ProductReviewsTab userId={userId} />}
         </section>
       )}
 
@@ -258,13 +270,14 @@ export function ProductManager({
         size="wide"
         onClose={() => setCreateModalOpen(false)}
       >
-        <ProductEditor
-          key="new-product"
-          categories={categories}
-          subcategories={subcategories}
-          onCancel={() => setCreateModalOpen(false)}
-          onSaved={() => setCreateModalOpen(false)}
-        />
+        {createModalOpen && (
+          <ProductEditor
+            categories={categories}
+            subcategories={subcategories}
+            onCancel={() => setCreateModalOpen(false)}
+            onSaved={() => setCreateModalOpen(false)}
+          />
+        )}
       </Modal>
     </div>
   );

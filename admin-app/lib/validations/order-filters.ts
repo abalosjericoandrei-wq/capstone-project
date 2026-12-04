@@ -14,8 +14,9 @@ export const ORDER_FILTER_STATUSES = [
 export const orderFiltersSchema = z
   .object({
     view: z.preprocess((view) => {
-      if (view === 'confirmed') return 'upcoming';
-      if (view === 'all' || view === 'completed' || view === 'closed') return 'history';
+      if (view === 'attention') return 'pending';
+      if (view === 'upcoming') return 'confirmed';
+      if (view === 'all' || view === 'closed') return 'history';
       return view;
     }, z.enum(ORDER_VIEWS).optional().catch(undefined)),
     q: z.string().trim().max(100).catch(''),
@@ -23,6 +24,8 @@ export const orderFiltersSchema = z
       .union([z.enum(ORDER_FILTER_STATUSES), z.literal('')])
       .catch(''),
     branch: z.string().uuid().catch(''),
+    startDate: z.iso.date().optional().catch(undefined),
+    endDate: z.iso.date().optional().catch(undefined),
   })
   .strict()
   .transform((filters) => {

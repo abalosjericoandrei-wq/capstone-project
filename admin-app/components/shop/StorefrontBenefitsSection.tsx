@@ -19,7 +19,7 @@ const benefits = [
   },
 ];
 
-export function StorefrontBenefitsSection() {
+export function StorefrontBenefitsSection({ paymentOptions }: { paymentOptions: string[] }) {
   return (
     <section aria-labelledby="storefront-benefits-title" className="space-y-4">
       <h2 id="storefront-benefits-title" className="text-xs font-semibold tracking-wider text-accent-foreground">
@@ -41,8 +41,8 @@ export function StorefrontBenefitsSection() {
       </ul>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3">
-        <h3 className="text-sm font-semibold text-foreground">Accepted payment options</h3>
-        <PaymentOptionBadges />
+        <h3 className="text-sm font-semibold text-foreground">Flexible payment &amp; installment options available:</h3>
+        <PaymentOptionBadges labels={paymentOptions} />
       </div>
     </section>
   );

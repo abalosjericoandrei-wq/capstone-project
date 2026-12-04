@@ -5,6 +5,7 @@ export type SupportChatMessage = {
   sender_role: 'customer' | 'staff';
   sender_user_id: string | null;
   sender_name: string;
+  sender_avatar_url?: string | null;
   body: string | null;
   deleted_at: string | null;
   created_at: string;
@@ -12,7 +13,7 @@ export type SupportChatMessage = {
 
 export type SupportChatThread = {
   id: string;
-  channel: 'web' | 'messenger';
+  channel: 'web' | 'messenger' | 'staff_group';
   is_unread: boolean;
   customer_kind: 'account' | 'guest';
   customer_name: string;

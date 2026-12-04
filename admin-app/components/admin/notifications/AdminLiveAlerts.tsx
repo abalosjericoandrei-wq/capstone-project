@@ -47,8 +47,10 @@ export function AdminLiveAlerts() {
         if (seenIds.has(id)) return;
         seenIds.add(id);
         visible.add(id);
-        if (order) void queryClient.invalidateQueries({ queryKey: [...adminOrdersQueryKey, userId] });
-        else void invalidateAppointments();
+        if (document.visibilityState === 'visible') {
+          if (order) void queryClient.invalidateQueries({ queryKey: [...adminOrdersQueryKey, userId] }, { cancelRefetch: false });
+          else void invalidateAppointments();
+        }
 
         const href = (order ? '/admin/orders' : '/admin/appointments') +
           '?view=history&q=' + encodeURIComponent(reference);

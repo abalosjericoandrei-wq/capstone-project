@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
@@ -29,6 +30,7 @@ function SubcategoryForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -49,6 +51,7 @@ function SubcategoryForm({
         toast.error(result.error);
         return;
       }
+      markSaved();
       toast.success(subcategory ? 'Subcategory updated.' : 'Subcategory added.');
       void invalidateProducts();
     } catch (saveError) {
@@ -62,7 +65,7 @@ function SubcategoryForm({
   };
 
   return (
-    <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+    <form data-admin-edit className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
       <Select
         name="categoryId"
         label="Main category"

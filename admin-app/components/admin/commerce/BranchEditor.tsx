@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -55,6 +56,7 @@ export function BranchEditor({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -87,6 +89,7 @@ export function BranchEditor({
         queryClient.invalidateQueries({ queryKey: adminOrdersQueryKey }),
       ]);
       router.refresh();
+      markSaved();
       onSaved();
     } catch (saveError) {
       console.error('Could not save branch.', saveError);
@@ -99,7 +102,7 @@ export function BranchEditor({
   };
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <form data-admin-edit className="space-y-4" onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           name="name"
@@ -161,7 +164,7 @@ export function BranchEditor({
       </label>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+        <Button type="button" variant="outline" data-admin-cancel onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
         <Button type="submit" loading={busy} disabled={addressResolving}>

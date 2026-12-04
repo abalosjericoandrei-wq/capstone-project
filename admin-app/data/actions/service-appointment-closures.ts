@@ -19,16 +19,16 @@ type Closure = Pick<
   'id' | 'branch_id' | 'starts_at' | 'ends_at' | 'reason'
 >;
 
-async function getAccessibleBranchIds(
+async function getAccessibleBranches(
   supabase: SupabaseClient
 ) {
   try {
     const { data, error } = await supabase.rpc('service_appointment_branch_options');
     if (error) throw error;
-    return { ids: data.map((branch) => branch.id), error: null };
+    return { branches: data, error: null };
   } catch (error) {
     console.error('Could not verify appointment closure branch access.', error);
-    return { ids: null, error: 'Branch access could not be verified.' };
+    return { branches: null, error: 'Branch access could not be verified.' };
   }
 }
 
@@ -40,29 +40,34 @@ export async function getServiceAppointmentClosuresAction(
     '/admin/appointments'
   );
   const parsed = serviceAppointmentClosuresFilterSchema.safeParse(payload);
-  if (!parsed.success) return { success: false, error: 'Choose a valid branch filter.' };
+  if (!parsed.success) return { success: false, error: 'Choose a valid branch and calendar month.' };
 
-  const accessible = await getAccessibleBranchIds(supabase);
-  if (!accessible.ids) return { success: false, error: accessible.error };
-  if (parsed.data.branchId && !accessible.ids.includes(parsed.data.branchId)) {
+  const accessible = await getAccessibleBranches(supabase);
+  if (!accessible.branches) return { success: false, error: accessible.error };
+  if (!accessible.branches.some(({ id }) => id === parsed.data.branchId)) {
     return { success: false, error: 'You cannot manage closures for that branch.' };
   }
-  if (!accessible.ids.length) return { success: true, data: [] };
-
-  let query = supabase
-    .from('service_appointment_closures')
-    .select('id, branch_id, starts_at, ends_at, reason')
-    .gte('ends_at', new Date().toISOString())
-    .order('starts_at')
-    .limit(100);
-  query = parsed.data.branchId
-    ? query.eq('branch_id', parsed.data.branchId)
-    : query.in('branch_id', accessible.ids);
+  const start = parsed.data.month + 'T00:00:00+08:00';
+  const nextMonth = new Date(parsed.data.month + 'T00:00:00Z');
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+  const end = nextMonth.toISOString().slice(0, 10) + 'T00:00:00+08:00';
 
   try {
-    const { data, error } = await query;
-    if (error) throw error;
-    return { success: true, data };
+    const closures: Closure[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase.from('service_appointment_closures')
+        .select('id, branch_id, starts_at, ends_at, reason')
+        .eq('branch_id', parsed.data.branchId)
+        .lt('starts_at', end)
+        .gt('ends_at', start)
+        .order('starts_at')
+        .order('id')
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      closures.push(...data);
+      if (data.length < pageSize) return { success: true, data: closures };
+    }
   } catch (error) {
     console.error('Could not load service appointment closures.', error);
     return { success: false, error: 'Branch closures could not be loaded.' };
@@ -71,7 +76,7 @@ export async function getServiceAppointmentClosuresAction(
 
 export async function createServiceAppointmentClosureAction(
   payload: unknown
-): Promise<ActionResult<{ id: string }>> {
+): Promise<ActionResult<{ savedBranchIds: string[]; errors: string[] }>> {
   const { supabase, profile } = await requirePermission(
     PERMISSIONS.serviceAppointmentsManage,
     '/admin/appointments'
@@ -85,33 +90,35 @@ export async function createServiceAppointmentClosureAction(
     };
   }
 
-  const accessible = await getAccessibleBranchIds(supabase);
-  if (!accessible.ids) return { success: false, error: accessible.error };
-  if (!accessible.ids.includes(parsed.data.branchId)) {
-    return { success: false, error: 'You cannot manage closures for that branch.' };
+  const accessible = await getAccessibleBranches(supabase);
+  if (!accessible.branches) return { success: false, error: accessible.error };
+  const { branchIds, startsAt, endsAt, reason } = parsed.data;
+  const branches = new Map(accessible.branches.map(({ id, name }) => [id, name]));
+  const uniqueBranchIds = [...new Set(branchIds)];
+  if (uniqueBranchIds.some((id) => !branches.has(id))) {
+    return { success: false, error: 'You cannot manage closures for one or more selected branches.' };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('service_appointment_closures')
-      .insert({
-        branch_id: parsed.data.branchId,
-        starts_at: parsed.data.startsAt,
-        ends_at: parsed.data.endsAt,
-        reason: parsed.data.reason,
+  const savedBranchIds: string[] = [];
+  const errors: string[] = [];
+  for (const branchId of uniqueBranchIds) {
+    try {
+      const { error } = await supabase.from('service_appointment_closures').insert({
+        branch_id: branchId,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        reason,
         created_by: profile.id,
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    return { success: true, data: { id: data.id } };
-  } catch (error) {
-    console.error('Could not create service appointment closure.', error);
-    return {
-      success: false,
-      error: toUserFriendlyError(error, 'Branch closure could not be created.'),
-    };
+      });
+      if (error) throw error;
+      savedBranchIds.push(branchId);
+    } catch (error) {
+      console.error('Could not create service appointment closure.', error);
+      const message = toUserFriendlyError(error, 'Branch closure could not be created.');
+      errors.push(`${branches.get(branchId)}: ${message}`);
+    }
   }
+  return { success: true, data: { savedBranchIds, errors } };
 }
 
 export async function deleteServiceAppointmentClosureAction(

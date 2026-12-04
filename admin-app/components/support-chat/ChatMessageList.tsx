@@ -2,6 +2,7 @@
 
 import { MESSENGER_PHOTO_BODY } from "@/lib/support-chat/messenger-images";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/Avatar';
 import { ChatMessageImages } from '@/components/support-chat/ChatMessageImages';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +18,7 @@ import type { SupportChatMessage } from '@/types/support-chat';
 
 interface ChatMessageListProps {
   messages: SupportChatMessage[];
+  showStaffAvatars?: boolean;
   sentMessageId: string | null;
   mode: 'customer' | 'staff';
   userId: string | null;
@@ -39,6 +41,7 @@ function relativeAge(value: string, now: number) {
 
 export function ChatMessageList({
   messages,
+  showStaffAvatars = false,
   sentMessageId,
   mode,
   userId,
@@ -208,7 +211,13 @@ export function ChatMessageList({
                 <div className={`flex ${outbound ? 'justify-end' : 'justify-start'}`}>
                   <article className="group min-w-0 max-w-[calc(88vw-2.5rem)] sm:max-w-[min(76vw,38rem)]">
                     {showSenderLabel && (
-                      <p className={`mb-1 px-1 text-xs font-medium ${outbound ? 'text-right text-muted-foreground' : 'text-muted-foreground'}`}>
+                      <p className={`mb-1 flex items-center gap-1.5 px-1 text-xs font-medium ${outbound ? 'justify-end text-muted-foreground' : 'text-muted-foreground'}`}>
+                        {showStaffAvatars && (
+                          <Avatar className="size-5 border-0">
+                            <AvatarImage src={message.sender_avatar_url ?? undefined} alt="" />
+                            <AvatarFallback className="text-[10px]">{message.sender_name.slice(0, 1).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                        )}
                         {mine ? 'You' : message.sender_name}
                       </p>
                     )}

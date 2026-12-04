@@ -16,14 +16,14 @@ function isOrderStatus(status: string): status is OrderStatus {
   return Object.prototype.hasOwnProperty.call(ORDER_STATUS_COLORS, status);
 }
 
-export function OrderStatusBadge({ status }: { status: string }) {
+export function OrderStatusBadge({ status, label }: { status: string; label?: string }) {
   const colorClass = isOrderStatus(status)
     ? ORDER_STATUS_COLORS[status]
     : 'bg-secondary text-secondary-foreground';
 
   return (
     <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${colorClass}`}>
-      {status.replaceAll('_', ' ')}
+      {label ?? status.replaceAll('_', ' ')}
     </span>
   );
 }

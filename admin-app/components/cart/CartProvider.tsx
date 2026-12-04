@@ -31,6 +31,7 @@ interface CartContextValue {
     maxQuantity?: number | null,
     branchId?: string
   ) => CartResult;
+  replaceWithItem: (variantId: string, maxQuantity: number | null, branchId: string) => CartResult;
   setQuantity: (
     variantId: string,
     quantity: number,
@@ -72,6 +73,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return result.success ? commit(result.items) : result;
   };
 
+  const replaceWithItem = (variantId: string, maxQuantity: number | null, branchId: string): CartResult => {
+    const result = addCartItem([], variantId, maxQuantity, branchId);
+    return result.success ? commit(result.items) : result;
+  };
+
   const setQuantity = (
     variantId: string,
     quantity: number,
@@ -98,7 +104,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <CartContext.Provider
-      value={{ items, itemCount, error, addItem, setQuantity, removeItem, clear }}
+      value={{ items, itemCount, error, addItem, replaceWithItem, setQuantity, removeItem, clear }}
     >
       {children}
     </CartContext.Provider>

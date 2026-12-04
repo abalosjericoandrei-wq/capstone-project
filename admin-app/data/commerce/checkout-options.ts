@@ -9,7 +9,6 @@ export type LegalPolicyVersions = Record<LegalPolicySlug, string>;
 
 export type CheckoutOptions = {
   branches: { id: string; name: string; address: string }[];
-  zones: { id: string; name: string; fee_minor: number }[];
   phoneVerificationRequired: boolean;
   customerPhoneNumber: string | null;
   customerPhoneVerified: boolean;
@@ -17,8 +16,10 @@ export type CheckoutOptions = {
   paymentRecipients: {
     id: string;
     provider: PaymentProvider;
+    paymentMethodName: string;
     recipientName: string;
-    accountDetails: string;
+    accountNumber: string;
+    instructions: string | null;
   }[];
   policyVersions: LegalPolicyVersions;
   legalPolicies: LegalPolicy[];
@@ -32,7 +33,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
     const supabase = await createClient();
     const [
       { data: branches, error: branchError },
-      { data: zones, error: zoneError },
       { data: recipients, error: recipientError },
       legalPolicies,
       { data: businessSettings, error: businessSettingsError },
@@ -46,14 +46,8 @@ export async function getCheckoutOptions(userId: string): Promise<{
           .order('name')
           .limit(100),
         supabase
-          .from('delivery_zones')
-          .select('id, name, fee_minor')
-          .eq('active', true)
-          .order('name')
-          .limit(100),
-        supabase
           .from('payment_recipients')
-          .select('id, provider, recipient_name, account_details')
+          .select('id, provider, payment_method_name, recipient_name, account_details, instructions')
           .eq('active', true)
           .order('provider')
           .order('created_at')
@@ -71,7 +65,6 @@ export async function getCheckoutOptions(userId: string): Promise<{
           .maybeSingle(),
       ]);
     if (branchError) throw branchError;
-    if (zoneError) throw zoneError;
     if (recipientError) throw recipientError;
     if (businessSettingsError) throw businessSettingsError;
     if (customerError) throw customerError;
@@ -81,13 +74,14 @@ export async function getCheckoutOptions(userId: string): Promise<{
     const paymentRecipients = recipients.map((recipient) => ({
       id: recipient.id,
       provider: recipient.provider,
+      paymentMethodName: recipient.payment_method_name,
       recipientName: recipient.recipient_name,
-      accountDetails: recipient.account_details,
+      accountNumber: recipient.account_details,
+      instructions: recipient.instructions,
     }));
     return {
       data: {
         branches,
-        zones,
         phoneVerificationRequired: businessSettings.phone_verification_required,
         customerPhoneNumber: customer.phone_number,
         initialAddress: resolveCheckoutAddress(customer),

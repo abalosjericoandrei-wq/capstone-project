@@ -36,7 +36,7 @@ export function useCommerceOrdersQuery(
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: [...adminOrdersQueryKey, userId],
-        }),
+        }, { cancelRefetch: false }),
         queryClient.invalidateQueries({ queryKey: customerOrdersQueryKey }),
       ]);
     },

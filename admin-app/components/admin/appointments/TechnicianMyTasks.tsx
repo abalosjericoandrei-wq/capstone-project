@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -108,13 +109,7 @@ export function TechnicianMyTasks({ userId }: { userId: string }) {
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-            Workshop operations
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">My tasks</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Service work assigned to you, including recent completions.
-          </p>
+          <AdminPageHeader eyebrow="Workshop" title="My tasks" subtitle="Service work assigned to you, including recent completions." />
         </div>
         {!initialLoading && <RealtimeStatus state={realtimeState} />}
       </header>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useCallback, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,10 @@ import {
 } from "lucide-react";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { useAdminProfile } from "@/components/providers/AdminProvider";
-import { adminDashboardOptions, useAdminDashboardQuery } from "@/data/dashboard/admin-dashboard-client";
+import {
+  adminDashboardOptions,
+  useAdminDashboardQuery,
+} from "@/data/dashboard/admin-dashboard-client";
 import type { DashboardBranchContext } from "@/data/dashboard/branch-context";
 import type { RealtimeTable } from "@/types/realtime";
 import { DashboardBranchSelector } from "./DashboardBranchSelector";
@@ -33,12 +37,17 @@ export function StaffLandingPage() {
   const adjacentBranches = useMemo(() => {
     if (!canWarmBranches || !branchOptions) return [];
     const branches = [null, ...branchOptions.map(({ id }) => id)];
-    const current = Math.max(0, branches.indexOf(requestedBranchId === "all" ? null : requestedBranchId));
+    const current = Math.max(
+      0,
+      branches.indexOf(requestedBranchId === "all" ? null : requestedBranchId),
+    );
     return [branches[current + 1], branches[current - 1], branches[current + 2]]
-      .filter((branch) => branch !== undefined).slice(0, 2);
+      .filter((branch) => branch !== undefined)
+      .slice(0, 2);
   }, [branchOptions, canWarmBranches, requestedBranchId]);
   const warmBranches = useCallback(() => {
-    for (const branch of adjacentBranches) void client.prefetchQuery(adminDashboardOptions(profile, branch));
+    for (const branch of adjacentBranches)
+      void client.prefetchQuery(adminDashboardOptions(profile, branch));
   }, [adjacentBranches, client, profile]);
 
   useEffect(() => {
@@ -78,7 +87,8 @@ export function StaffLandingPage() {
   const showJobs =
     canLoadBranchData &&
     hasPermission(profile, PERMISSIONS.serviceAppointmentsRead) &&
-    (!isTechnician || hasPermission(profile, PERMISSIONS.serviceAppointmentsWork));
+    (!isTechnician ||
+      hasPermission(profile, PERMISSIONS.serviceAppointmentsWork));
   const showInventory =
     canLoadBranchData &&
     (hasPermission(profile, PERMISSIONS.productsRead) ||
@@ -91,11 +101,13 @@ export function StaffLandingPage() {
       ? [{ href: "/admin/orders", label: "Sales orders", icon: ShoppingBag }]
       : []),
     ...(showJobs
-      ? [{
-          href: isTechnician ? "/admin/my-tasks" : "/admin/appointments",
-          label: isTechnician ? "My tasks" : "Service queue",
-          icon: Wrench,
-        }]
+      ? [
+          {
+            href: isTechnician ? "/admin/my-tasks" : "/admin/appointments",
+            label: isTechnician ? "My tasks" : "Service queue",
+            icon: Wrench,
+          },
+        ]
       : []),
     ...(showInventory
       ? [{ href: "/admin/products", label: "Inventory", icon: Boxes }]
@@ -150,7 +162,8 @@ export function StaffLandingPage() {
       >
         <div className="flex w-max min-w-full gap-2">
           {quickActions.map((action) => (
-            <SmartLink prefetch={true}
+            <SmartLink
+              prefetch={true}
               key={action.href}
               href={action.href}
               className="flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-3 py-3 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -171,38 +184,36 @@ export function StaffLandingPage() {
     <div className="mx-auto max-w-7xl space-y-8">
       <header className="flex flex-col gap-5 border-b border-border/80 pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-              {roleName} workspace
-            </span>
-            <DashboardRealtimeRefresh
-              profile={profile}
-              tables={realtimeTables}
-            />
-          </div>
-          <p className="text-sm font-medium text-muted-foreground">
+          <AdminPageHeader
+            eyebrow="Overview"
+            title={`Welcome back, ${profile.full_name?.split(" ")[0] || "there"}.`}
+            subtitle={
+              isSales
+                ? "Keep customer orders moving and stay ahead of the day."
+                : isTechnician
+                  ? "Your service queue, inventory, and schedule at a glance."
+                  : "A clear view of today across sales, service, and operations."
+            }
+          />
+          <p className="mt-2 text-xs text-muted-foreground">
             {today} · Daily overview
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-            Welcome back, {profile.full_name?.split(" ")[0] || "there"}.
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            {isSales
-              ? "Keep customer orders moving and stay ahead of the day."
-              : isTechnician
-                ? "Your service queue, inventory, and schedule at a glance."
-                : "A clear view of today across sales, service, and operations."}
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 self-start sm:w-auto sm:flex-row sm:items-end sm:self-auto">
           <DashboardBranchSelector
             context={branchContext}
-            value={(query.isPlaceholderData && branchOptions?.some(({ id }) => id === requestedBranchId)
-              ? requestedBranchId : query.isPlaceholderData ? null : branchContext.selectedBranchId) ?? "all"}
+            value={
+              (query.isPlaceholderData &&
+              branchOptions?.some(({ id }) => id === requestedBranchId)
+                ? requestedBranchId
+                : query.isPlaceholderData
+                  ? null
+                  : branchContext.selectedBranchId) ?? "all"
+            }
             updating={query.isPlaceholderData && query.isFetching}
             onWarm={warmBranches}
           />
-          {isAdmin && (
+          {/* {isAdmin && (
             <SmartLink prefetch={true}
               href="/"
               className="hidden min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
@@ -211,7 +222,7 @@ export function StaffLandingPage() {
               Preview storefront
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </SmartLink>
-          )}
+          )} */}
         </div>
       </header>
 

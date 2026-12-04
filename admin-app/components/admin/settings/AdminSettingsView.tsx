@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
@@ -13,11 +14,7 @@ export function AdminSettingsView() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Global</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Manage business information, service hours, payment accounts, and storefront policies.
-        </p>
+        <AdminPageHeader eyebrow="Administration" title="Settings" subtitle="Manage business information, service hours, payment accounts, and storefront policies." />
       </header>
       <section className="rounded-xl border bg-card p-5">
         <h2 className="text-lg font-semibold">Customer Releases / Purchase Gallery</h2>

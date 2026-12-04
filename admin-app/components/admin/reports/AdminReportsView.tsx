@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import { OrderSalesReport } from '@/components/admin/reports/OrderSalesReport';
@@ -11,11 +12,7 @@ export function AdminReportsView() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Commerce</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Sales report</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Review completed order sales, verified collections, cost-backed profit, and outstanding balances.
-        </p>
+        <AdminPageHeader eyebrow="Sales & Inventory" title="Sales report" subtitle="Review completed order sales, verified collections, cost-backed profit, and outstanding balances." />
       </header>
       <OrderSalesReport
         userId={profile.id}

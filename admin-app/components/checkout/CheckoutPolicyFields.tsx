@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -20,7 +20,33 @@ export function CheckoutPolicyFields({
   const id = useId();
   const [openPolicy, setOpenPolicy] = useState<'terms' | 'privacy' | null>(null);
   const policy = legalPolicies.find(({ slug }) => slug === openPolicy);
-  const closePolicy = () => setOpenPolicy(null);
+  const policyBodyRef = useRef<HTMLDivElement>(null);
+  const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+  const openPolicyDialog = (slug: 'terms' | 'privacy' | null) => {
+    setHasScrolledToBottom(false);
+    setOpenPolicy(slug);
+  };
+  const closePolicy = () => openPolicyDialog(null);
+
+  useEffect(() => {
+    const body = policyBodyRef.current;
+    if (!policy || !body) return;
+
+    body.scrollTop = 0;
+    const checkBottom = () => {
+      if (body.clientHeight > 0 && body.scrollTop + body.clientHeight >= body.scrollHeight - 16) {
+        setHasScrolledToBottom(true);
+      }
+    };
+    const frame = requestAnimationFrame(checkBottom);
+    body.addEventListener('scroll', checkBottom, { passive: true });
+    window.addEventListener('resize', checkBottom);
+    return () => {
+      cancelAnimationFrame(frame);
+      body.removeEventListener('scroll', checkBottom);
+      window.removeEventListener('resize', checkBottom);
+    };
+  }, [policy]);
   const error = [
     ...(fieldErrors?.termsAccepted ?? []),
     ...(fieldErrors?.termsVersion ?? []),
@@ -46,10 +72,10 @@ export function CheckoutPolicyFields({
         />
         <span id={id + '-agreement'}>
           <label htmlFor={id}>I have read and agree to the</label>{' '}
-          <Button type="button" variant="link" size={null} className="underline" aria-haspopup="dialog" onClick={() => setOpenPolicy('terms')}>
+          <Button type="button" variant="link" size={null} className="underline" aria-haspopup="dialog" onClick={() => openPolicyDialog('terms')}>
             Terms &amp; Conditions
           </Button>{' and '}
-          <Button type="button" variant="link" size={null} className="underline" aria-haspopup="dialog" onClick={() => setOpenPolicy('privacy')}>
+          <Button type="button" variant="link" size={null} className="underline" aria-haspopup="dialog" onClick={() => openPolicyDialog('privacy')}>
             Privacy Policy
           </Button>.
         </span>
@@ -60,13 +86,19 @@ export function CheckoutPolicyFields({
         title={policy?.title ?? ''}
         onClose={closePolicy}
         size="wide"
+        bodyRef={policyBodyRef}
         footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={closePolicy}>Close</Button>
-            <Button type="button" onClick={() => {
-              onAcceptedChange(true);
-              closePolicy();
-            }}>I Agree</Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className={`text-xs text-muted-foreground ${hasScrolledToBottom ? 'invisible' : ''}`}>
+              Scroll to the bottom to enable I Agree.
+            </p>
+            <div className="flex shrink-0 justify-end gap-2">
+              <Button type="button" variant="outline" onClick={closePolicy}>Close</Button>
+              <Button type="button" disabled={!hasScrolledToBottom} onClick={() => {
+                onAcceptedChange(true);
+                closePolicy();
+              }}>I Agree</Button>
+            </div>
           </div>
         }
       >

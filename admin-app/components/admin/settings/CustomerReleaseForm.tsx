@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -90,6 +91,7 @@ export function CustomerReleaseForm({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (saving) return;
     const form = event.currentTarget;
     setError(null);
@@ -98,7 +100,10 @@ export function CustomerReleaseForm({
       if (release) {
         const result = await updateCustomerRelease(release.id, fields);
         if (result.error) setError(result.error);
-        else onSaved();
+        else {
+          markSaved();
+          onSaved();
+        }
         return;
       }
       const extension = file ? extensions.get(file.type) : null;
@@ -121,6 +126,7 @@ export function CustomerReleaseForm({
           return;
         }
         saved = true;
+        markSaved();
         form.reset();
         setFile(null);
         setOrderKey("none");
@@ -146,8 +152,10 @@ export function CustomerReleaseForm({
     }
   }
 
+  const linkedUnits = orders.find((option) => option.key === orderKey)?.units ?? [];
+
   return (
-    <form onSubmit={save} className="space-y-4">
+    <form data-admin-edit onSubmit={save} className="space-y-4">
       <Select
         label="Link to Completed Order"
         value={orderKey}
@@ -166,6 +174,11 @@ export function CustomerReleaseForm({
           </option>
         ))}
       </Select>
+      {linkedUnits.length > 0 && (
+        <ul aria-label="Assigned physical units" className="space-y-1 rounded-lg border p-3 text-sm text-muted-foreground">
+          {linkedUnits.map((unit) => <li key={unit.id} className="break-words">{unit.label}</li>)}
+        </ul>
+      )}
       {!release && (
         <Input
           label="Release photo"

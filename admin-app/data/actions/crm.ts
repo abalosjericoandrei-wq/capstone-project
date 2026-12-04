@@ -33,31 +33,9 @@ export async function addCrmNote(customerId: string, _: FormState, form: FormDat
   return { error: false, message: 'Note saved.' };
 }
 
-export async function addCrmFollowUp(customerId: string, _: FormState, form: FormData): Promise<FormState> {
-  const { supabase } = await requireCrmManager();
-  const [branchId, assigneeId] = String(form.get('assignment') ?? '').split(':');
-  const parsed = customerBranch.extend({
-    assigneeId: z.uuid(),
-    dueOn: z.iso.date(),
-    nextAction: z.string().trim().min(1).max(300),
-  }).safeParse({ ...Object.fromEntries(form), customerId, branchId, assigneeId });
-  if (!parsed.success) return { error: true, message: 'Choose a staff member and due date, and describe the next action.' };
-
-  const row = parsed.data;
-  const result = await supabase.from('crm_follow_ups').insert({
-    customer_id: row.customerId,
-    branch_id: row.branchId,
-    assignee_id: row.assigneeId,
-    due_on: row.dueOn,
-    next_action: row.nextAction,
-  });
-  if (result.error) return { error: true, message: toUserFriendlyError(result.error, 'Could not create the follow-up.') };
-  refreshCrm(row.customerId);
-  return { error: false, message: 'Follow-up created.' };
-}
-
 export async function setCrmFollowUpStatus(followUpId: string, nextStatus: string, _: FormState, _form: FormData): Promise<FormState> {
-  const { supabase } = await requireCrmManager();
+  await requirePermission(PERMISSIONS.adminAccess, '/admin/crm');
+  const { supabase } = await requirePermission(PERMISSIONS.crmRead, '/admin/crm');
   const parsed = z.object({ id: z.uuid(), status: z.enum(['open', 'completed']) })
     .safeParse({ id: followUpId, status: nextStatus });
   if (!parsed.success) return { error: true, message: 'Choose a valid follow-up.' };

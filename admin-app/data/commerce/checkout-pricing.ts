@@ -47,17 +47,10 @@ export function getCheckoutCartPricing({
     (sum, item) => sum + (item.variant?.discount_unit_minor ?? 0) * item.quantity,
     0
   );
-  const pickupReservationAmount = fulfillment === 'pickup'
-    ? cartItems.reduce((sum, item) =>
+  const reservationAmount = cartItems.reduce((sum, item) =>
         sum + (item.variant?.productType === 'ebike'
           ? item.variant.reservation_minor * item.quantity
-          : 0), 0)
-    : 0;
-  const homeCreditDownpayment = cartItems.reduce(
-    (sum, item) =>
-      sum + (item.variant?.home_credit_downpayment_minor ?? 0) * item.quantity,
-    0
-  );
+          : 0), 0);
   const pickupAvailable = allVariantsLoaded && cartItems.every((item) =>
     (item.variant?.stockByBranch.find((stock) => stock.branchId === branchId)?.stock ?? 0) >= item.quantity
   );
@@ -73,8 +66,7 @@ export function getCheckoutCartPricing({
     hasEbike,
     subtotal,
     discountTotal,
-    pickupReservationAmount,
-    homeCreditDownpayment,
+    reservationAmount,
     deliveryFee,
     total: subtotal + deliveryFee,
     stockAvailable: fulfillment === 'pickup' ? pickupAvailable : deliveryAvailable,

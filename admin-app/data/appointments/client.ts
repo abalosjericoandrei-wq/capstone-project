@@ -61,14 +61,16 @@ export function customerAppointmentsOptions(userId: string) {
 
 export function useStaffServiceAppointmentsQuery(
   userId: string,
-  filters: ServiceAppointmentFilters
+  filters: ServiceAppointmentFilters,
+  liveConnected: boolean,
 ) {
   const { branch_id, is_full_access } = useAdminProfile();
   return useQuery({
     queryKey: [...staffServiceAppointmentsQueryKey, userId, branch_id, is_full_access, filters],
     placeholderData: keepPreviousData,
     refetchOnMount: 'always',
-    refetchInterval: filters.view && filters.view !== 'history' ? 60_000 : false,
+    refetchInterval: !liveConnected && filters.view && filters.view !== 'history' ? 60_000 : false,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const result = await getStaffServiceAppointmentsAction(filters);
       if (!result.success) throw new ServiceAppointmentsQueryError(result.error);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkoutFaceStatus } from "../checkout-face-status.ts";
 import { philippineMobileSchema } from "./philippine-mobile.ts";
 
 const addressField = z.string().trim().max(200).nullable();
@@ -15,7 +16,7 @@ export const checkoutSchema = z
     contactNumber: philippineMobileSchema,
     fulfillment: z.enum(["pickup", "delivery"]),
     branchId: z.string().uuid().nullable(),
-    deliveryZoneId: z.string().uuid().nullable(),
+    deliveryQuoteId: z.string().uuid().nullable(),
     addressLine1: addressField,
     // Missing codes are supported for older checkout clients.
     provinceCode: z
@@ -34,7 +35,8 @@ export const checkoutSchema = z
     city: addressField,
     province: addressField,
     postalCode: z.string().trim().max(20).nullable(),
-    paymentMethod: z.enum(["cash", "online", "home_credit"]),
+    paymentMethod: z.enum(["cash", "online", "home_credit", "store_card"]),
+    paymentTiming: z.enum(["reservation", "full"]).nullable().default(null),
     paymentProvider: z.enum(["gcash", "bank_transfer", "card"]).nullable(),
     paymentRecipientId: z.string().uuid().nullable(),
     termsVersion: z.string().min(1).max(100),
@@ -47,6 +49,7 @@ export const checkoutSchema = z
       .array(
         z.object({
           variantId: z.string().uuid(),
+          branchId: z.string().uuid(),
           quantity: z.number().int().min(1).max(99),
         }),
       )
@@ -54,10 +57,18 @@ export const checkoutSchema = z
       .max(30),
     documents: z
       .array(
-        z.object({
-          kind: z.enum(["payment_proof", "identity"]),
-          objectPath: z.string().min(1).max(160),
-        }),
+        z.discriminatedUnion("kind", [
+          z.object({
+            kind: z.enum(["payment_proof", "identity"]),
+            objectPath: z.string().min(1).max(160),
+          }),
+          z.object({
+            kind: z.literal("selfie"),
+            objectPath: z.string().min(1).max(160),
+            faceMatchScore: z.number().int().min(0).max(100).nullable(),
+            faceMatchStatus: z.enum(["face_verified", "manual_review"]),
+          }),
+        ]),
       )
       .max(6),
   })
@@ -76,6 +87,14 @@ export const checkoutSchema = z
         });
       }
     }
+    const selfies = value.documents.filter((document) => document.kind === "selfie");
+    if (
+      selfies.length > 1 ||
+      selfies.some((document) => document.faceMatchStatus !== checkoutFaceStatus(document.faceMatchScore)) ||
+      (selfies.length > 0 && !value.documents.some((document) => document.kind === "identity"))
+    ) {
+      context.addIssue({ code: "custom", path: ["documents"], message: "Capture a selfie with your valid ID." });
+    }
     if (value.documents.some((document) => document.kind === "payment_proof")) {
       context.addIssue({
         code: "custom",
@@ -83,13 +102,16 @@ export const checkoutSchema = z
         message: "Payment proof must be submitted after placing the order.",
       });
     }
+    if (value.fulfillment === 'delivery' && !value.deliveryQuoteId) {
+      context.addIssue({ code: 'custom', path: ['deliveryQuoteId'], message: 'Confirm your delivery quote first.' });
+    }
+    const branchIds = new Set(value.items.map((item) => item.branchId));
+    if (branchIds.size !== 1 || (value.fulfillment === 'pickup' && !branchIds.has(value.branchId ?? ''))) {
+      context.addIssue({ code: 'custom', path: ['items'], message: 'Choose cart items and pickup from the same branch.' });
+    }
     const hasPaymentProvider = Boolean(value.paymentProvider);
     const hasPaymentRecipient = Boolean(value.paymentRecipientId);
-    if (
-      value.paymentMethod === "online" ||
-      (value.paymentMethod === "home_credit" &&
-        (hasPaymentProvider || hasPaymentRecipient))
-    ) {
+    if (value.paymentMethod === "online" || value.paymentMethod === "store_card") {
       if (!value.paymentProvider) {
         context.addIssue({
           code: "custom",
@@ -108,9 +130,20 @@ export const checkoutSchema = z
       context.addIssue({
         code: "custom",
         path: ["paymentRecipientId"],
-        message:
-          "A recipient is only valid for online or Home Credit downpayment.",
+        message: "A recipient is only valid for online or pickup card payments.",
       });
+    }
+    if (value.paymentMethod === "online" ? !value.paymentTiming || value.paymentProvider === "card" : value.paymentTiming !== null) {
+      context.addIssue({ code: "custom", path: ["paymentTiming"], message: "Choose a valid online payment option." });
+    }
+    if (value.fulfillment === "delivery" && value.paymentMethod === "online" && value.paymentTiming === "reservation") {
+      context.addIssue({ code: "custom", path: ["paymentTiming"], message: "Online payment for delivery orders must be paid in full." });
+    }
+    if ((value.paymentMethod === "home_credit" || value.paymentMethod === "store_card") && value.fulfillment !== "pickup") {
+      context.addIssue({ code: "custom", path: ["paymentMethod"], message: "This payment method requires store pickup." });
+    }
+    if (value.paymentMethod === "store_card" && value.paymentProvider !== "card") {
+      context.addIssue({ code: "custom", path: ["paymentRecipientId"], message: "Choose an active card payment account." });
     }
   });
 
@@ -142,9 +175,11 @@ export const customerOrderPaymentDetailsSchema = z
     payment_expires_at: z.string().datetime({ offset: true }).nullable(),
     payment_provider: z.enum(["gcash", "bank_transfer", "card"]),
     payment_reference: z.string().nullable(),
+    payment_method_name: z.string().min(1),
     recipient_name: z.string().min(1),
     account_details: z.string(),
-    payment_qr_path: z.string().min(1),
+    instructions: z.string().nullable(),
+    payment_qr_path: z.string().min(1).nullable(),
     has_payment_proof: z.boolean(),
   })
   .strict();

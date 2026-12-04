@@ -3,6 +3,16 @@
 import { z } from 'zod';
 
 const API_BASE_URL = 'https://psgc.gitlab.io/api';
+// The PSGC API lists these cities without a province. Their postal addresses use these provinces.
+const provinceByIndependentCity: Record<string, string> = {
+  '099701000': '150700000', // Isabela City, Basilan
+  '129804000': '153800000', // Cotabato City, Maguindanao
+};
+const independentCityOptions = [
+  { code: '099701000', name: 'City of Isabela' },
+  { code: '129804000', name: 'City of Cotabato' },
+];
+
 const locationCodeSchema = z.string().regex(/^\d{9}$/);
 const locationOptionsSchema = z
   .array(z.object({ code: locationCodeSchema, name: z.string().trim().min(1).max(120) }))
@@ -24,6 +34,8 @@ const reverseAddressSchema = z.object({
     village: z.string().trim().max(120).optional(),
     city_district: z.string().trim().max(120).optional(),
     postcode: z.string().trim().max(20).optional(),
+    road: z.string().trim().max(200).optional(),
+    house_number: z.string().trim().max(40).optional(),
   }).passthrough(),
 });
 
@@ -41,6 +53,7 @@ export type PhilippineReverseGeocode = {
   cityCandidates: string[];
   barangayCandidates: string[];
   postalCode: string;
+  streetAddress: string;
 };
 
 type ReverseGeocodeResult =
@@ -95,7 +108,16 @@ export async function getPhilippineCitiesAction(
   const path = parsedCode.data === '130000000'
     ? '/regions/130000000/cities-municipalities/'
     : `/provinces/${parsedCode.data}/cities-municipalities/`;
-  return fetchLocations(path, 'Could not load cities and municipalities.');
+  const result = await fetchLocations(path, 'Could not load cities and municipalities.');
+  if (!result.success) return result;
+  const additional = independentCityOptions.filter(({ code }) =>
+    provinceByIndependentCity[code] === parsedCode.data &&
+    !result.data.some((city) => city.code === code)
+  );
+  return {
+    success: true,
+    data: [...result.data, ...additional].sort((first, second) => first.name.localeCompare(second.name)),
+  };
 }
 
 export async function getPhilippineBarangaysAction(
@@ -176,6 +198,7 @@ export async function reverseGeocodePhilippineLocationAction(
           address.city_district
         ),
         postalCode: address.postcode ?? '',
+        streetAddress: address.road ? [address.house_number, address.road].filter(Boolean).join(' ').slice(0, 200) : '',
       },
     };
   } catch {
@@ -184,5 +207,30 @@ export async function reverseGeocodePhilippineLocationAction(
       success: false,
       error: 'Could not look up your location. Check your connection and try again.',
     };
+  }
+}
+
+export async function getPhilippineMunicipalitiesAction() {
+  const schema = z.array(z.object({
+    code: locationCodeSchema,
+    name: z.string().trim().min(1).max(120),
+    provinceCode: locationCodeSchema.nullish().or(z.literal('')),
+    regionCode: locationCodeSchema,
+  })).max(2500);
+  try {
+    const response = await fetch(API_BASE_URL + '/cities-municipalities/', {
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return { success: false as const, error: 'Could not load cities and municipalities.' };
+    return {
+      success: true as const,
+      data: schema.parse(await response.json()).flatMap(({ code, name, provinceCode, regionCode }) => {
+        const parent = regionCode === '130000000' ? regionCode : provinceCode || provinceByIndependentCity[code];
+        return parent ? [{ code, name, provinceCode: parent }] : [];
+      }),
+    };
+  } catch {
+    return { success: false as const, error: 'Could not load cities and municipalities.' };
   }
 }

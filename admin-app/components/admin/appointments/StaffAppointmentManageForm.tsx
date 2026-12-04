@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { getScheduleBlockingReason } from "@/components/admin/appointments/schedule-save-availability";
@@ -67,7 +68,7 @@ export function StaffAppointmentManageForm({
   const showSlotPicker = (needsInitialBooking || rescheduling) && status !== 'no_show' && status !== 'completed';
   const scheduledDate = showSlotPicker ? date : initialDateTime.date;
   const scheduledTime = showSlotPicker ? time : initialDateTime.time;
-  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, appointment.branch_id, showSlotPicker ? date : '');
+  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, appointment.branch_id, showSlotPicker ? date : '', { excludeAppointmentId: appointment.id });
   const keepCurrentTime = Boolean(
     appointment.scheduled_at && scheduledTime &&
     scheduledDate === initialDateTime.date && scheduledTime === initialDateTime.time,
@@ -104,6 +105,7 @@ export function StaffAppointmentManageForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (saving || blockingReason) return;
     setError("");
 
@@ -138,6 +140,7 @@ export function StaffAppointmentManageForm({
         setError(result.error);
         return;
       }
+      markSaved();
       await invalidate();
       toast.success("Appointment changes saved.");
     } catch (updateError) {
@@ -149,7 +152,7 @@ export function StaffAppointmentManageForm({
   }
 
   return (
-    <form
+    <form data-admin-edit
       onSubmit={submit}
       className="grid gap-4 border-t p-4 sm:grid-cols-2"
     >

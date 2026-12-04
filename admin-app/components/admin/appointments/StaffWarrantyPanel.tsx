@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
@@ -87,6 +88,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing }: 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (!mode || saving) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
     setSaving(true);
@@ -99,6 +101,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing }: 
         return;
       }
       setMode(null);
+      markSaved();
       setFeedback('Warranty assessment updated.');
       await query.refetch();
     } catch {
@@ -121,7 +124,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing }: 
         {canReview && <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={() => open('review')}>Record decision</Button>}
       </div>
       {mode && (
-        <form key={mode} onSubmit={submit} className="space-y-3 rounded-xl border p-4">
+        <form data-admin-edit key={mode} onSubmit={submit} className="space-y-3 rounded-xl border p-4">
           {mode === 'review' ? (
             <>
               <Select name="decision" label="Warranty decision" className="min-h-11" required>

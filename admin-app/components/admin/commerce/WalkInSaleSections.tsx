@@ -19,11 +19,13 @@ export function WalkInSaleSections({
   totalMinor,
   discountTotal,
   couponInput,
+  paymentFooter,
   catalogBusy,
   busy,
   onAdd,
   onQuantityChange,
   onRemove,
+  onAssignUnit,
   payment,
   onPaymentChange,
   cashTenderedMinor,
@@ -36,11 +38,13 @@ export function WalkInSaleSections({
   totalMinor: number;
   discountTotal: number;
   couponInput: ReactNode;
+  paymentFooter: ReactNode;
   catalogBusy: boolean;
   busy: boolean;
   onAdd: (product: WalkInCatalogItem) => void;
   onQuantityChange: (variantId: string, quantity: number) => void;
   onRemove: (variantId: string) => void;
+  onAssignUnit: (variantId: string, slot: number, unitId: string) => void;
   payment: WalkInSalePaymentValues;
   onPaymentChange: (values: WalkInSalePaymentValues) => void;
   cashTenderedMinor: number | null;
@@ -65,9 +69,11 @@ export function WalkInSaleSections({
           disabled={busy || catalogBusy}
           onQuantityChange={onQuantityChange}
           onRemove={onRemove}
+          onAssignUnit={onAssignUnit}
         />
         <WalkInSalePayment
           values={payment}
+          footer={paymentFooter}
           onChange={onPaymentChange}
           totalMinor={totalMinor}
           cashTenderedMinor={cashTenderedMinor}

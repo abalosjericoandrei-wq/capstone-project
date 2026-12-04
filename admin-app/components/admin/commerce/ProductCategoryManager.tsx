@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,7 @@ function CategoryForm({ category }: { category?: Category }) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -41,6 +43,7 @@ function CategoryForm({ category }: { category?: Category }) {
         toast.error(result.error);
         return;
       }
+      markSaved();
       toast.success(category ? 'Main category updated.' : 'Main category added.');
       void invalidateProducts();
     } catch (saveError) {
@@ -54,7 +57,7 @@ function CategoryForm({ category }: { category?: Category }) {
   };
 
   return (
-    <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
+    <form data-admin-edit className="grid gap-3 sm:grid-cols-2" onSubmit={submit}>
       <Input
         name="name"
         label="Category name"

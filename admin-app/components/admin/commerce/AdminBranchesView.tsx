@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import { BranchesContent } from '@/components/admin/commerce/BranchesContent';
@@ -10,9 +11,7 @@ export function AdminBranchesView() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Locations</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Branches</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Manage customer pickup locations and branch details.</p>
+        <AdminPageHeader eyebrow="Locations & Delivery" title="Branches" subtitle="Manage customer pickup locations and branch details." />
       </header>
       <BranchesContent />
     </div>

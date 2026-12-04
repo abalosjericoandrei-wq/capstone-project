@@ -137,6 +137,9 @@ export function addCartItem(
     return { success: false, error: 'This store branch is invalid.' };
   }
 
+  if (items.some((item) => item.branchId !== branchId)) {
+    return { success: false, error: 'Your cart can only contain items from one branch.' };
+  }
   const existing = items.find((item) => item.variantId === variantId);
   if (
     maxQuantity !== undefined &&

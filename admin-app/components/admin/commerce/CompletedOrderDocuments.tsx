@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { saveOrderInvoiceAction } from '@/data/actions/order-documents';
@@ -15,6 +16,7 @@ export function CompletedOrderDocuments({ orderId, invoiceNo, canManage, onDataC
 
   async function saveInvoice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (busy) return;
     setBusy(true);
     try {
@@ -23,6 +25,7 @@ export function CompletedOrderDocuments({ orderId, invoiceNo, canManage, onDataC
         toast.error(result.error);
         return;
       }
+      markSaved();
       setSavedInvoice(invoiceNumber.trim());
       toast.success('Invoice number saved.');
       onDataChanged();
@@ -37,7 +40,7 @@ export function CompletedOrderDocuments({ orderId, invoiceNo, canManage, onDataC
     <section className="space-y-3 border-t pt-4">
       <h3 className="text-sm font-semibold">Sales Receipt</h3>
       {canManage ? (
-        <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={saveInvoice}>
+        <form data-admin-edit className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={saveInvoice}>
           <Input label="Invoice number" value={invoiceNumber} maxLength={80} required disabled={busy}
             onChange={(event) => setInvoiceNumber(event.target.value)} />
           <Button type="submit" loading={busy} disabled={!invoiceNumber.trim() || invoiceNumber.trim() === savedInvoice}>

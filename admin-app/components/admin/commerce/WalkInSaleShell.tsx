@@ -1,3 +1,4 @@
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
@@ -7,15 +8,7 @@ export function WalkInSaleShell({ children }: { children?: ReactNode }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-            Commerce · Orders
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            New walk-in sale
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Select branch stock, record payment, and complete the sale.
-          </p>
+          <AdminPageHeader eyebrow="Sales & Inventory" title="New walk-in sale" subtitle="Select branch stock, record payment, and complete the sale." />
         </div>
         <Button type="button" variant="outline" asChild>
           <Link prefetch={true} href="/admin/orders">Back to orders</Link>

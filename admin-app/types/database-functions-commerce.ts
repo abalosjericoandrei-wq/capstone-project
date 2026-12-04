@@ -141,9 +141,11 @@ export type DatabaseCommerceFunctions = {
       payment_expires_at: string | null;
       payment_provider: string;
       payment_reference: string | null;
+      payment_method_name: string;
       recipient_name: string;
       account_details: string;
-      payment_qr_path: string;
+      instructions: string | null;
+      payment_qr_path: string | null;
       has_payment_proof: boolean;
     }[];
   };
@@ -158,6 +160,10 @@ export type DatabaseCommerceFunctions = {
   replace_rejected_order_id: {
     Args: { p_document_id: string; p_object_path: string };
     Returns: string;
+  };
+  replace_rejected_order_identity: {
+    Args: { p_document_id: string; p_object_path: string; p_selfie_path: string | null };
+    Returns: string[];
   };
   order_document_rejection_email: {
     Args: { p_document_id: string; p_uploaded_at: string; p_reason: string };
@@ -174,6 +180,10 @@ export type DatabaseCommerceFunctions = {
   walk_in_branch_options: {
     Args: Record<PropertyKey, never>;
     Returns: { id: string; name: string }[];
+  };
+  list_walk_in_physical_units: {
+    Args: { p_branch_id: string; p_variant_ids: string[] };
+    Returns: { id: string; variant_id: string; serial_number: string; motor_number: string }[];
   };
   walk_in_catalog: {
     Args: { p_branch_id: string };
@@ -226,9 +236,31 @@ export type DatabaseCommerceFunctions = {
     };
     Returns: string;
   };
+  order_remaining_collection_minor: { Args: { p_order_id: string }; Returns: number | null };
+  start_order_processing: { Args: { p_order_id: string }; Returns: undefined };
   confirm_commerce_order: {
+    Args: { p_order_id: string; p_unit_assignments?: { item_id: string; unit_id: string }[] };
+    Returns: undefined;
+  };
+  reassign_order_physical_units: {
+    Args: { p_order_id: string; p_assignments: { item_id: string; previous_unit_id: string; unit_id: string }[] };
+    Returns: undefined;
+  };
+  list_order_physical_units: {
+    Args: { p_order_ids: string[]; p_include_available: boolean };
+    Returns: { id: string; order_item_id: string; serial_number: string; motor_number: string; assigned: boolean }[];
+  };
+  release_order_reservation: {
     Args: { p_order_id: string };
     Returns: undefined;
+  };
+  transfer_order_branch: {
+    Args: { p_order_id: string; p_target_branch_id: string; p_reason?: string };
+    Returns: undefined;
+  };
+  list_order_transfer_branches: {
+    Args: { p_order_id: string };
+    Returns: { id: string; name: string }[];
   };
   cancel_commerce_order: {
     Args: { p_order_id: string; p_reason: string };

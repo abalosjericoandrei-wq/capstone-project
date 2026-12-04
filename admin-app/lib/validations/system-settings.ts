@@ -34,16 +34,22 @@ export const phoneVerificationSettingsSchema = z.object({
 export const paymentRecipientSettingsSchema = z.object({
   id: z.string().uuid().nullable(),
   provider: z.enum(['gcash', 'bank_transfer', 'card']),
+  paymentMethodName: z.string().trim().min(1).max(120).refine(
+    (value) => !/[\u0000-\u001f\u007f]/.test(value)
+  ),
   recipientName: z.string().trim().min(1).max(120).refine(
     (value) => !/[\u0000-\u001f\u007f]/.test(value)
   ),
-  accountDetails: z.string().trim().min(1).max(500).refine(
+  accountNumber: z.string().trim().min(1).max(500).refine(
     (value) => !/[\u0000-\u001f\u007f]/.test(value)
   ),
-  paymentQrPath: z.string(),
+  instructions: z.string().trim().max(500).refine(
+    (value) => !/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]/.test(value)
+  ).nullable(),
+  paymentQrPath: z.string().nullable(),
   active: z.boolean(),
 }).strict().superRefine((value, context) => {
-  if (!new RegExp(`^recipients/${value.provider}/qr/${uuid}\\.(jpg|png|webp)$`).test(value.paymentQrPath)) {
+  if (value.paymentQrPath !== null && !new RegExp(`^recipients/${value.provider}/qr/${uuid}\\.(jpg|png|webp)$`).test(value.paymentQrPath)) {
     context.addIssue({
       code: 'custom',
       path: ['paymentQrPath'],

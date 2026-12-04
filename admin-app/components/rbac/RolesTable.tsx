@@ -1,7 +1,7 @@
-import Link from 'next/link';
-import type { RoleWithUsage } from '@/data/rbac/queries';
-import { RoleBadges } from '@/components/rbac/RoleBadges';
-import { DeleteRoleButton } from '@/components/rbac/DeleteRoleButton';
+import Link from "next/link";
+import type { RoleWithUsage } from "@/data/rbac/queries";
+import { RoleBadges } from "@/components/rbac/RoleBadges";
+import { DeleteRoleButton } from "@/components/rbac/DeleteRoleButton";
 
 interface RolesTableProps {
   roles: RoleWithUsage[];
@@ -9,9 +9,9 @@ interface RolesTableProps {
 }
 
 function permissionSummary(role: RoleWithUsage): string {
-  if (role.is_full_access) return 'All permissions';
+  if (role.is_full_access) return "All permissions";
   const count = role.permissions.length;
-  return `${count} permission${count === 1 ? '' : 's'}`;
+  return `${count} permission${count === 1 ? "" : "s"}`;
 }
 
 export function RolesTable({ roles, canManage }: RolesTableProps) {
@@ -21,19 +21,19 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3">
                 Role
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3">
                 Access
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3">
                 Permissions
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3">
                 Users
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-4 py-3 text-right">
                 Actions
               </th>
             </tr>
@@ -43,13 +43,16 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
               const deleteDisabled =
                 !canManage || role.is_system || role.userCount > 0;
               const deleteReason = !canManage
-                ? 'You do not have permission to manage roles.'
+                ? "You do not have permission to manage roles."
                 : role.is_system
-                  ? 'System roles cannot be deleted.'
-                  : 'Reassign users before deleting this role.';
+                  ? "System roles cannot be deleted."
+                  : "Reassign users before deleting this role.";
 
               return (
-                <tr key={role.id} className="transition-colors hover:bg-muted/30">
+                <tr
+                  key={role.id}
+                  className="transition-colors bg-card hover:bg-muted/30"
+                >
                   <td className="px-4 py-3">
                     <p className="font-medium">{role.name}</p>
                     <p className="font-mono text-xs text-muted-foreground">
@@ -71,11 +74,12 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Link prefetch={true}
+                      <Link
+                        prefetch={true}
                         href={`/admin/roles/${role.id}`}
                         className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
                       >
-                        {canManage ? 'Edit' : 'View'}
+                        {canManage ? "Edit" : "View"}
                       </Link>
                       {canManage && (
                         <DeleteRoleButton
@@ -99,10 +103,10 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
           const deleteDisabled =
             !canManage || role.is_system || role.userCount > 0;
           const deleteReason = !canManage
-            ? 'You do not have permission to manage roles.'
+            ? "You do not have permission to manage roles."
             : role.is_system
-              ? 'System roles cannot be deleted.'
-              : 'Reassign users before deleting this role.';
+              ? "System roles cannot be deleted."
+              : "Reassign users before deleting this role.";
 
           return (
             <li key={role.id} className="rounded-xl border bg-card p-4">
@@ -114,7 +118,7 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
                   </p>
                 </div>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {role.userCount} user{role.userCount === 1 ? '' : 's'}
+                  {role.userCount} user{role.userCount === 1 ? "" : "s"}
                 </span>
               </div>
 
@@ -131,11 +135,12 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
               </p>
 
               <div className="mt-3 flex items-center gap-1">
-                <Link prefetch={true}
+                <Link
+                  prefetch={true}
                   href={`/admin/roles/${role.id}`}
                   className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
                 >
-                  {canManage ? 'Edit' : 'View'}
+                  {canManage ? "Edit" : "View"}
                 </Link>
                 {canManage && (
                   <DeleteRoleButton

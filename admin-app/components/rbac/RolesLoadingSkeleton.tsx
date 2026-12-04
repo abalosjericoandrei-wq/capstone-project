@@ -13,12 +13,14 @@ function AccessSkeleton() {
 
 function RoleRowSkeleton({ canManage }: { canManage: boolean }) {
   return (
-    <tr className="border-t">
+    <tr className="border-t bg-card">
       <td className="space-y-2 px-4 py-4">
         <div className="h-4 w-24 animate-pulse rounded bg-muted" />
         <div className="h-3 w-20 animate-pulse rounded bg-muted" />
       </td>
-      <td className="px-4 py-4"><AccessSkeleton /></td>
+      <td className="px-4 py-4">
+        <AccessSkeleton />
+      </td>
       <td className="px-4 py-4">
         <div className="h-4 w-28 animate-pulse rounded bg-muted" />
       </td>
@@ -59,14 +61,12 @@ function RoleCardSkeleton({ canManage }: { canManage: boolean }) {
   );
 }
 
-export function RolesLoadingSkeleton({
-  canManage,
-}: {
-  canManage: boolean;
-}) {
+export function RolesLoadingSkeleton({ canManage }: { canManage: boolean }) {
   return (
     <div className="space-y-6" aria-busy="true">
-      <p className="sr-only" role="status">Loading roles</p>
+      <p className="sr-only" role="status">
+        Loading roles
+      </p>
 
       {canManage && (
         <div className="flex justify-end" aria-hidden="true">
@@ -74,15 +74,24 @@ export function RolesLoadingSkeleton({
         </div>
       )}
 
-      <div className="hidden overflow-hidden rounded-xl border md:block" aria-hidden="true">
+      <div
+        className="hidden overflow-hidden rounded-xl border md:block"
+        aria-hidden="true"
+      >
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              {['Role', 'Access', 'Permissions', 'Users', 'Actions'].map((heading) => (
-                <th key={heading} scope="col" className="px-4 py-3 font-medium">
-                  {heading}
-                </th>
-              ))}
+              {["Role", "Access", "Permissions", "Users", "Actions"].map(
+                (heading) => (
+                  <th
+                    key={heading}
+                    scope="col"
+                    className={`px-4 py-3 ${heading === "Actions" ? "text-right" : "text-left"}`}
+                  >
+                    {heading}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>

@@ -144,7 +144,7 @@ type InventoryMovement = {
   variant_id: string;
   quantity_delta: number;
   movement_type: 'opening_balance' | 'adjustment' | 'order_confirmed'
-    | 'order_cancelled' | 'serial_identified' | 'serial_stock_received'
+    | 'order_cancelled' | 'order_reservation_released' | 'serial_identified' | 'serial_stock_received'
     | 'stock_received' | 'transfer_dispatched' | 'transfer_received'
     | 'warranty_return_received' | 'warranty_replacement_reserved' | 'warranty_reservation_released' | 'warranty_replacement_handed_over';
   reference_id: string | null;
@@ -177,10 +177,32 @@ type BranchTransferUnit = {
   unit_id: string;
 };
 
+export type DeliveryGateway = {
+  id: string; name: string; latitude: number; longitude: number; is_active: boolean;
+  created_at: string; updated_at: string;
+};
+
+export type DeliveryPricing = {
+  id: number;
+  cavite_ebike_fee_minor: number;
+  cavite_parts_fee_minor: number;
+  outside_ebike_base_fee_minor: number;
+  outside_ebike_per_km_minor: number;
+  outside_parts_base_fee_minor: number;
+  outside_parts_per_km_minor: number;
+};
+
+type DeliveryQuoteRow = {
+  id: string; customer_id: string; expires_at: string; address: string[];
+  has_ebike: boolean; fee_minor: number; gateway_name: string | null; distance_km: number | null;
+  latitude: number | null; longitude: number | null; estimated: boolean;
+};
+
 type DeliveryZone = Timestamped & {
   id: string;
   name: string;
   fee_minor: number;
+  parts_delivery_fee_minor: number;
   active: boolean;
 };
 
@@ -236,6 +258,9 @@ export type CommerceTables = {
   branch_transfer_items: Table<BranchTransferItem>;
   branch_transfer_units: Table<BranchTransferUnit>;
   delivery_zones: Table<DeliveryZone>;
+  delivery_gateways: Table<DeliveryGateway>;
+  delivery_pricing: Table<DeliveryPricing>;
+  delivery_quotes: Table<DeliveryQuoteRow>;
   orders: Table<Order>;
   order_items: Table<
     OrderItem,

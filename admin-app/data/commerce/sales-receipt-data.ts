@@ -2,6 +2,7 @@ type ReceiptOrder = {
   order_number: string; customer_name: string; contact_number: string; branch_name: string;
   fulfillment: string; address_line1: string | null; barangay: string | null;
   city: string | null; province: string | null; postal_code: string | null;
+  pickup_card_payment_name?: string | null;
   payment_method: string; payment_provider: string | null; total_minor: number;
   discount_total_minor: number; delivery_fee_minor: number; balance_due_minor: number;
   home_credit_downpayment_due_minor: number; applied_coupon_code: string | null;
@@ -46,7 +47,7 @@ export function buildSalesReceiptData({
     contactNumber: order.contact_number,
     address: [order.address_line1, order.barangay, order.city, order.province, order.postal_code].filter(Boolean).join(', '),
     fulfillment: order.fulfillment === 'delivery' ? 'Delivery' : 'Store Pickup',
-    paymentMethod: [order.payment_method, order.payment_provider].filter(Boolean)
+    paymentMethod: order.pickup_card_payment_name ? order.pickup_card_payment_name + ' (store pickup)' : [order.payment_method, order.payment_provider].filter(Boolean)
       .map((value) => value!.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())).join(' · '),
     paymentStatus: order.balance_due_minor > 0 ? 'Balance due' : 'Paid',
     items: items.map((item) => ({

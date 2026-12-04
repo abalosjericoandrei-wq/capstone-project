@@ -45,7 +45,7 @@ export function StaffServiceAppointmentTabList({
     <div
       role="tablist"
       aria-label="Service appointment workspace"
-      className="flex gap-2 overflow-x-auto border-b"
+      className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b"
     >
       {visibleTabs.map((tab) => (
         <button
@@ -58,7 +58,7 @@ export function StaffServiceAppointmentTabList({
           tabIndex={selectedTab === tab.id ? 0 : -1}
           onClick={() => onSelect(tab.id)}
           onKeyDown={(event) => handleKeyDown(event, tab.id)}
-          className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`min-h-11 shrink-0 border-b-2 px-3 text-sm sm:px-4 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             selectedTab === tab.id
               ? 'border-primary text-primary'
               : 'border-transparent text-muted-foreground hover:text-foreground'

@@ -2,7 +2,7 @@ export type SupportChatTables = {
   support_chat_threads: {
     Row: {
       id: string;
-      channel: 'web' | 'messenger';
+      channel: 'web' | 'messenger' | 'staff_group';
       messenger_psid: string | null;
       messenger_avatar_url: string | null;
       customer_kind: 'account' | 'guest';
@@ -20,7 +20,7 @@ export type SupportChatTables = {
     };
     Insert: {
       id?: string;
-      channel?: 'web' | 'messenger';
+      channel?: 'web' | 'messenger' | 'staff_group';
       messenger_psid?: string | null;
       messenger_avatar_url?: string | null;
       customer_kind: 'account' | 'guest';
@@ -38,7 +38,7 @@ export type SupportChatTables = {
     };
     Update: {
       id?: string;
-      channel?: 'web' | 'messenger';
+      channel?: 'web' | 'messenger' | 'staff_group';
       messenger_psid?: string | null;
       messenger_avatar_url?: string | null;
       customer_kind?: 'account' | 'guest';

@@ -44,7 +44,10 @@ export function PermissionChecklist({
     if (checked) {
       next.add(key);
       if (key.endsWith('.manage')) {
-        next.add(key.replace(/\.manage$/, '.read'));
+        const readKey = key.replace(/\.manage$/, '.read');
+        if (visible.some((permission) => permission.key === readKey)) {
+          next.add(readKey);
+        }
       }
     } else {
       next.delete(key);
@@ -99,9 +102,6 @@ export function PermissionChecklist({
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">
                       {permission.name}
-                    </span>
-                    <span className="block font-mono text-xs text-muted-foreground">
-                      {permission.key}
                     </span>
                     {permission.description && (
                       <span className="mt-1 block text-xs text-muted-foreground">

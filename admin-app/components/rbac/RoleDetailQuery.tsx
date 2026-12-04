@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import Link from 'next/link';
 import { ArrowLeft, Info, Lock, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/layout/EmptyState';
@@ -93,17 +94,12 @@ export function RoleDetailQuery({
             : 'We could not load the permission catalog. Refresh the page before editing permissions.'}
         </p>
       )}
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{role.name}</h1>
-          <RoleBadges
-            scope={role.scope}
-            isFullAccess={role.is_full_access}
-            isSystem={role.is_system}
-          />
-        </div>
-        <p className="mt-1 font-mono text-sm text-muted-foreground">{role.slug}</p>
-      </div>
+      <AdminPageHeader
+        eyebrow="Administration"
+        title={role.name}
+        subtitle={role.slug}
+        titleAside={<RoleBadges scope={role.scope} isFullAccess={role.is_full_access} isSystem={role.is_system} />}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-6">

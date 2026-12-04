@@ -10,4 +10,5 @@ export type ReleaseOrderOption = {
   modelName: string;
   branchId: string | null;
   branchName: string;
+  units?: { id: string; label: string }[];
 };

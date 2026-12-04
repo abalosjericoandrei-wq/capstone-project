@@ -1,3 +1,4 @@
+import { getAuditReferences, type AuditReferences } from '@/data/audit/detail-references';
 import { createClient } from '@/data/supabase/server';
 import type { AuditLog } from '@/types/database';
 import type {
@@ -25,6 +26,7 @@ export interface AuditLogResult {
 
 export interface AuditLogDetailResult {
   log: AuditLog | null;
+  references?: AuditReferences;
   error: AuditQueryError;
 }
 
@@ -102,7 +104,11 @@ export async function getAuditLog(id: string): Promise<AuditLogDetailResult> {
       };
     }
 
-    return { log: data, error: null };
+    const references = await getAuditReferences(supabase, data).catch((error) => {
+      console.error('Failed to resolve audit references:', error);
+      return {};
+    });
+    return { log: data, references, error: null };
   } catch (error) {
     console.error('Failed to load audit log:', error);
     return {

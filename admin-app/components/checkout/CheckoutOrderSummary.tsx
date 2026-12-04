@@ -1,14 +1,13 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import type { CheckoutSubmissionError } from '@/components/checkout/useCheckoutSubmission';
-import { Button } from '@/components/ui/Button';
-import { formatPhp } from '@/lib/commerce';
-import type { CartVariant } from '@/data/commerce/catalog-client';
-import type { PaymentMethod } from '@/types/commerce-tables';
-import { ProductImage } from '@/components/shop/ProductImage';
-import { ProductPrice } from '@/components/shop/ProductPrice';
-import type { ReactNode } from 'react';
+import Link from "next/link";
+import type { CheckoutSubmissionError } from "@/components/checkout/useCheckoutSubmission";
+import { Button } from "@/components/ui/Button";
+import { formatPhp } from "@/lib/commerce";
+import type { CartVariant } from "@/data/commerce/catalog-client";
+import { ProductImage } from "@/components/shop/ProductImage";
+import { ProductPrice } from "@/components/shop/ProductPrice";
+import type { MouseEventHandler, ReactNode } from "react";
 
 type CheckoutLine = {
   variantId: string;
@@ -17,6 +16,7 @@ type CheckoutLine = {
 };
 
 export function CheckoutOrderSummary({
+  onPlaceOrder,
   couponInput,
   itemsError,
   retryable,
@@ -25,9 +25,12 @@ export function CheckoutOrderSummary({
   subtotal,
   discountTotal,
   deliveryFee,
+  deliveryQuoteReady,
+  deliveryOrderReady,
+  deliveryPinConfirmed,
   total,
   reservationDue,
-  homeCreditDownpaymentDue,
+  fulfillment,
   paymentMethod,
   onlineDue,
   stockAvailable,
@@ -37,6 +40,7 @@ export function CheckoutOrderSummary({
   busy,
   phoneVerificationReady,
 }: {
+  onPlaceOrder: MouseEventHandler<HTMLButtonElement>;
   couponInput: ReactNode;
   itemsError?: string;
   retryable: boolean;
@@ -45,10 +49,13 @@ export function CheckoutOrderSummary({
   subtotal: number;
   discountTotal: number;
   deliveryFee: number;
+  deliveryQuoteReady: boolean;
+  deliveryOrderReady: boolean;
+  deliveryPinConfirmed: boolean;
   total: number;
   reservationDue: number;
-  homeCreditDownpaymentDue: number;
-  paymentMethod: PaymentMethod;
+  fulfillment: "pickup" | "delivery";
+  paymentMethod: "cash" | "online" | "home_credit" | "store_card";
   onlineDue: number;
   stockAvailable: boolean;
   paymentAvailable: boolean;
@@ -61,29 +68,50 @@ export function CheckoutOrderSummary({
     <aside className="h-fit min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5 lg:sticky lg:top-28 lg:self-start">
       <h2 className="text-lg font-semibold">Order summary</h2>
       {couponInput}
-      {itemsError && <p className="text-sm text-destructive" role="alert" tabIndex={-1} data-checkout-items-error>{itemsError}</p>}
+      {itemsError && (
+        <p
+          className="text-sm text-destructive"
+          role="alert"
+          tabIndex={-1}
+          data-checkout-items-error
+        >
+          {itemsError}
+        </p>
+      )}
       <ul className="space-y-4 border-b pb-4">
         {items.map((item) => (
           <li key={item.variantId} className="min-w-0 space-y-2 text-sm">
             <div className="flex min-w-0 items-start gap-3">
               <ProductImage
-                path={item.variant?.imagePath ?? item.variant?.productImagePath ?? null}
-                alt={item.variant ? `${item.variant.productName} - ${item.variant.name}` : 'Unavailable item'}
+                path={
+                  item.variant?.imagePath ??
+                  item.variant?.productImagePath ??
+                  null
+                }
+                alt={
+                  item.variant
+                    ? `${item.variant.productName} - ${item.variant.name}`
+                    : "Unavailable item"
+                }
                 className="size-12 shrink-0 rounded-md aspect-square"
               />
               <div className="min-h-14 min-w-0 flex-1">
                 <p className="min-h-5 break-words font-medium leading-5">
-                  {item.variant?.productName ?? 'Unavailable item'}
+                  {item.variant?.productName ?? "Unavailable item"}
                 </p>
                 <p className="mt-0.5 min-h-4 break-words text-xs text-muted-foreground">
                   {item.variant?.name}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">Qty {item.quantity}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Qty {item.quantity}
+                </p>
               </div>
             </div>
             <ProductPrice
               priceMinor={(item.variant?.price_minor ?? 0) * item.quantity}
-              listPriceMinor={(item.variant?.list_price_minor ?? 0) * item.quantity}
+              listPriceMinor={
+                (item.variant?.list_price_minor ?? 0) * item.quantity
+              }
               className="w-full justify-end text-right"
             />
           </li>
@@ -94,50 +122,75 @@ export function CheckoutOrderSummary({
           <>
             <p className="flex items-start justify-between gap-3">
               <span className="min-w-0">Items before discount</span>
-              <span className="shrink-0 text-right tabular-nums">{formatPhp(subtotal + discountTotal)}</span>
+              <span className="shrink-0 text-right tabular-nums">
+                {formatPhp(subtotal + discountTotal)}
+              </span>
             </p>
             <p className="flex items-start justify-between gap-3 text-foreground">
               <span className="min-w-0">Discount</span>
-              <span className="shrink-0 text-right tabular-nums">-{formatPhp(discountTotal)}</span>
+              <span className="shrink-0 text-right tabular-nums">
+                -{formatPhp(discountTotal)}
+              </span>
             </p>
           </>
         )}
         <p className="flex items-start justify-between gap-3">
           <span className="min-w-0">Subtotal</span>
-          <span className="shrink-0 text-right tabular-nums">{formatPhp(subtotal)}</span>
+          <span className="shrink-0 text-right tabular-nums">
+            {formatPhp(subtotal)}
+          </span>
         </p>
-        <p className="flex items-start justify-between gap-3">
-          <span className="min-w-0">Delivery</span>
-          <span className="shrink-0 text-right tabular-nums">{formatPhp(deliveryFee)}</span>
-        </p>
+        {fulfillment === "delivery" && (
+          <p className="flex items-start justify-between gap-3">
+            <span className="min-w-0">Delivery</span>
+            <span className="shrink-0 text-right tabular-nums">
+              {deliveryQuoteReady
+                ? deliveryFee
+                  ? formatPhp(deliveryFee)
+                  : "Free"
+                : "Pending quote"}
+            </span>
+          </p>
+        )}
         <p className="flex items-start justify-between gap-3 border-t pt-3 font-semibold">
           <span className="min-w-0">Total</span>
-          <span className="shrink-0 text-right tabular-nums">{formatPhp(total)}</span>
+          <span className="shrink-0 text-right tabular-nums">
+            {deliveryQuoteReady ? formatPhp(total) : "Pending quote"}
+          </span>
         </p>
       </div>
-      {reservationDue > 0 && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          E-bike reservation: {formatPhp(reservationDue)}. {paymentMethod === 'online'
-            ? 'Pay online now; the remaining balance is due at the store.'
-            : 'Collected at the store; the remaining balance is due at the store.'}
-        </p>
-      )}
-      {paymentMethod === 'online' && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          Online payment due: {formatPhp(onlineDue)}. You will have one hour after placing the order to pay and submit proof.
-        </p>
-      )}
-      {paymentMethod === 'home_credit' && homeCreditDownpaymentDue > 0 && (
-        <p className="rounded-lg bg-secondary p-3 text-xs leading-5">
-          Home Credit downpayment due online: {formatPhp(homeCreditDownpaymentDue)}. You will have one hour after placing the order to pay and submit proof.
-        </p>
+      {paymentMethod !== "cash" && deliveryQuoteReady && (
+        <div className="space-y-1 rounded-lg bg-secondary p-3 text-xs leading-5">
+          <p>
+            Online payment due: <strong>{formatPhp(onlineDue)}</strong>
+          </p>
+          {paymentMethod === "online" ? (
+            <>
+              <p>
+                Remaining balance: {formatPhp(total - onlineDue)}
+                {reservationDue > 0 ? " · Due at pickup." : ""}
+              </p>
+              <p>
+                Submit payment proof within one hour after placing your order.
+              </p>
+            </>
+          ) : (
+            <p>
+              {paymentMethod === "home_credit"
+                ? "Apply and pay any downpayment at the pickup branch."
+                : "Pay the total at the pickup branch."}
+            </p>
+          )}
+        </div>
       )}
       {!stockAvailable && allVariantsLoaded && (
-        <p className="text-xs text-destructive" role="alert">Not enough stock is available for this fulfillment option.</p>
+        <p className="text-xs text-destructive" role="alert">
+          Not enough stock is available for this fulfillment option.
+        </p>
       )}
       {!paymentAvailable && (
         <p className="text-xs text-destructive" role="alert">
-          The selected payment account is unavailable for the required downpayment.
+          The selected payment method is unavailable.
         </p>
       )}
       {!phoneVerificationReady && (
@@ -155,19 +208,57 @@ export function CheckoutOrderSummary({
           <p>{submissionError.message}</p>
           {submissionError.nextStep && (
             <Link
-              href={submissionError.nextStep === 'order-history' ? '/orders' : '/login?redirect=%2Fcheckout'}
+              href={
+                submissionError.nextStep === "order-history"
+                  ? "/orders"
+                  : "/login?redirect=%2Fcheckout"
+              }
               className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
             >
-              {submissionError.nextStep === 'order-history' ? 'View order history' : 'Sign in to continue'}
+              {submissionError.nextStep === "order-history"
+                ? "View order history"
+                : "Sign in to continue"}
             </Link>
           )}
         </div>
       )}
-      <Button data-chat-clearance type="submit" className="min-h-11 w-full" loading={busy} disabled={!retryable && (loading || !allVariantsLoaded || !stockAvailable || !paymentAvailable || !phoneVerificationReady)}>
+      {deliveryQuoteReady && !deliveryOrderReady && (
+        <p className="text-xs text-muted-foreground">
+          Complete the delivery address to place your order.
+        </p>
+      )}
+      {deliveryQuoteReady && !deliveryPinConfirmed && (
+        <p className="text-xs text-muted-foreground">
+          Confirm the delivery pin in the Address card to place your order.
+        </p>
+      )}
+      <Button
+        data-chat-clearance
+        type="submit"
+        onClick={onPlaceOrder}
+        className="min-h-11 w-full"
+        loading={busy}
+        disabled={
+          !retryable &&
+          (loading ||
+            !allVariantsLoaded ||
+            !stockAvailable ||
+            !paymentAvailable ||
+            !phoneVerificationReady ||
+            !deliveryQuoteReady ||
+            !deliveryOrderReady ||
+            !deliveryPinConfirmed)
+        }
+      >
         {retryable ? "Retry order" : "Place order"}
       </Button>
       <p className="text-xs leading-5 text-muted-foreground">
-        Stock is not held until staff confirms your order. Remaining balance is paid at store visit.
+        Stock is not held until staff confirms your order.
+        {fulfillment === "delivery"
+          ? paymentMethod === "cash" &&
+            " Full amount is paid in cash upon delivery."
+          : onlineDue < total &&
+            " Remaining balance is paid at the store visit."}
       </p>
     </aside>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -73,7 +74,7 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
     setValue('permissionKeys', [SCOPE_BASELINE[nextScope]]);
   };
 
-  const onSubmit = async (data: CreateRoleInput) => {
+  const onSubmit = async (data: CreateRoleInput, markSaved: () => void) => {
     setServerError(null);
 
     const formData = new FormData();
@@ -87,6 +88,7 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
       const result = await createRoleAction(formData);
 
       if (result.success) {
+        markSaved();
         await Promise.all([invalidateRoles(), invalidateUsers()]);
         toast.success('Role created.');
         router.push(`/admin/roles/${result.data.id}`);
@@ -104,8 +106,11 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
+    <form data-admin-edit
+      onSubmit={(event) => {
+        const markSaved = prepareAdminFormSave(event.currentTarget);
+        void handleSubmit((data) => onSubmit(data, markSaved))(event);
+      }}
       className="space-y-5"
       noValidate
     >

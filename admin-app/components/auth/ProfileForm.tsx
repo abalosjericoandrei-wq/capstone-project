@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -45,7 +46,7 @@ export function ProfileForm({ profile, contact }: {
     },
   });
 
-  const onSubmit = async (data: UpdateProfileInput) => {
+  const onSubmit = async (data: UpdateProfileInput, markSaved: () => void) => {
     setServerError(null);
 
     setFieldErrors(undefined);
@@ -70,6 +71,7 @@ export function ProfileForm({ profile, contact }: {
         return;
       }
 
+      markSaved();
       if (contact) {
         const savedNumber = phoneNumber ? toPhilippineMobileE164(phoneNumber) : null;
         const verifiedAt = savedNumber === contact.phone_number ? contact.phone_verified_at : null;
@@ -85,7 +87,10 @@ export function ProfileForm({ profile, contact }: {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <form data-admin-edit onSubmit={(event) => {
+        const markSaved = prepareAdminFormSave(event.currentTarget);
+        void handleSubmit((data) => onSubmit(data, markSaved))(event);
+      }} className="space-y-4" noValidate>
       <Input
         id="fullName"
         label="Full name"

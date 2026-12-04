@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -16,6 +17,7 @@ import {
   useInvalidateServiceAppointmentsQuery,
   useServiceTechnicianOptionsQuery,
 } from '@/data/appointments/client';
+import { useStaffServiceAppointmentSlotsQuery } from '@/data/appointments/availability-client';
 import { createStaffServiceAppointmentAction } from '@/data/actions/service-appointments';
 import {
   SERVICE_APPOINTMENT_TYPES,
@@ -38,6 +40,7 @@ export function StaffServiceAppointmentForm({
   branches: { id: string; name: string }[];
 }) {
   const [branchId, setBranchId] = useState('');
+  const [technicianId, setTechnicianId] = useState('');
   const [serviceMode, setServiceMode] = useState<'branch_visit' | 'home_service'>('branch_visit');
   const [appointmentDate, setAppointmentDate] = useState('');
   const [appointmentTime, setAppointmentTime] = useState('');
@@ -50,8 +53,33 @@ export function StaffServiceAppointmentForm({
   const selectedBranchId = branchId || branches[0]?.id || '';
   const techniciansQuery = useServiceTechnicianOptionsQuery(userId, selectedBranchId);
 
+  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, selectedBranchId, appointmentDate, { technicianId: technicianId || undefined });
+  const slots = slotsQuery.data;
+  const availableTimes = slots?.times ?? [];
+  const hasValidTime = !slotsQuery.isError && availableTimes.includes(appointmentTime);
+  if (slots && appointmentTime && !availableTimes.includes(appointmentTime)) {
+    setAppointmentTime('');
+  }
+
+  let timeHelperText = 'Choose a branch and date to see available times.';
+  if (selectedBranchId && appointmentDate) {
+    if (slotsQuery.isError) timeHelperText = slotsQuery.error.message;
+    else if (!slots) timeHelperText = 'Loading service times…';
+    else if (!slots.hoursConfigured) timeHelperText = 'Service hours are not configured for this branch.';
+    else if (!slots.branchOpen) timeHelperText = 'This branch is closed on the selected date.';
+    else if (availableTimes.length) timeHelperText = 'Choose an available 30-minute slot in Philippine time.';
+    else if (slots.hasClosure) timeHelperText = 'No service times are available on the selected date due to a branch closure or elapsed slots.';
+    else timeHelperText = 'No service times are available for this branch and technician on the selected date.';
+
+    if (slots?.closureReasons.length) {
+      timeHelperText += ' Closure: ' + slots.closureReasons.join(' · ');
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || !hasValidTime) return;
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setError('');
     setSaved(false);
     setFieldErrors({});
@@ -92,9 +120,11 @@ export function StaffServiceAppointmentForm({
         setFieldErrors(result.fieldErrors ?? {});
         return;
       }
+      markSaved();
       await invalidate();
       formElement.reset();
       setBranchId('');
+      setTechnicianId('');
       setServiceMode('branch_visit');
       setAppointmentDate('');
       setAppointmentTime('');
@@ -113,7 +143,7 @@ export function StaffServiceAppointmentForm({
   );
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form data-admin-edit onSubmit={submit} className="space-y-4">
       {saved && <p className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm" role="status">Appointment created.</p>}
       {error && (
         <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
@@ -122,11 +152,11 @@ export function StaffServiceAppointmentForm({
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select name="branchId" label="Service branch" helperText="This branch is used for service routing and technician assignment." value={selectedBranchId} onValueChange={(value) => setBranchId(value)} required>
+        <Select name="branchId" label="Service branch" helperText="This branch is used for service routing and technician assignment." value={selectedBranchId} onValueChange={(value) => { setBranchId(value); setTechnicianId(""); }} required>
             {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </Select>
         <div className="space-y-2">
-          <Select name="assignedTechnicianId" label="Technician" helperText="Choose an eligible technician assigned to this branch." required disabled={!techniciansQuery.data?.technicians.length}>
+          <Select name="assignedTechnicianId" value={technicianId} onValueChange={setTechnicianId} label="Technician" helperText="Choose an eligible technician assigned to this branch." required disabled={!techniciansQuery.data?.technicians.length}>
             <option value="">Select a technician</option>
             {techniciansQuery.data?.technicians.map((technician) => <option key={technician.id} value={technician.id}>{technician.name}</option>)}
           </Select>
@@ -161,13 +191,15 @@ export function StaffServiceAppointmentForm({
         <Input name="bikeSerialNumber" label="Serial number (optional)" helperText="Optional; useful for identifying the bike." maxLength={100} error={fieldErrors.bikeSerialNumber?.[0]} />
         <AppointmentDateTimeFields
           date={appointmentDate}
-          time={appointmentTime}
+          time={hasValidTime ? appointmentTime : ""}
           onDateChange={setAppointmentDate}
           onTimeChange={setAppointmentTime}
           dateLabel="Scheduled date (Philippine time)"
           timeLabel="Scheduled time"
           dateHelperText="Choose the confirmed service date."
-          timeHelperText="Choose a 30-minute service slot."
+          timeOptions={availableTimes}
+          timeDisabled={slotsQuery.isError || !availableTimes.length}
+          timeHelperText={timeHelperText}
           dateError={fieldErrors.scheduledAt?.[0]}
         />
         {serviceMode === 'home_service' && (
@@ -189,7 +221,7 @@ export function StaffServiceAppointmentForm({
         <Input name="estimate" label="Estimate (PHP, optional)" helperText="Enter an initial amount in Philippine pesos, if known." type="number" min="0" step="0.01" error={fieldErrors.estimateMinor?.[0]} />
         <Textarea name="issueDescription" label="Service notes" helperText="Record the reported issue or agreed scope of work." required minLength={5} maxLength={2000} rows={3} containerClassName="sm:col-span-2" error={fieldErrors.issueDescription?.[0]} />
       </div>
-      <Button type="submit" loading={submitting} disabled={!techniciansQuery.data?.technicians.length}>Create confirmed appointment</Button>
+      <Button type="submit" loading={submitting} disabled={!hasValidTime || !technicianId}>Create confirmed appointment</Button>
     </form>
   );
 }

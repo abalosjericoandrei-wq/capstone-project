@@ -9,7 +9,7 @@ type Scope = { customerId: string; branchId?: never } | { customerId?: never; br
 
 export async function getPrintableReceipt(supabase: Client, orderId: string, scope: Scope) {
   let query = supabase.from('orders')
-    .select('id, order_number, customer_name, contact_number, branch_id, branch_name, fulfillment, address_line1, barangay, city, province, postal_code, payment_method, payment_provider, total_minor, discount_total_minor, applied_coupon_code, delivery_fee_minor, balance_due_minor, home_credit_downpayment_due_minor, completed_at, updated_at')
+    .select('id, order_number, customer_name, contact_number, branch_id, branch_name, fulfillment, address_line1, barangay, city, province, postal_code, payment_method, payment_provider, pickup_card_payment_name, total_minor, discount_total_minor, applied_coupon_code, delivery_fee_minor, balance_due_minor, home_credit_downpayment_due_minor, completed_at, updated_at')
     .eq('id', orderId)
     .eq('status', 'completed');
   if (scope.customerId !== undefined) query = query.eq('customer_id', scope.customerId);

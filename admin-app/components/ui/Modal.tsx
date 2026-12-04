@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { X } from "lucide-react";
+import { requestAdminDialogClose } from '@/components/admin/admin-edit-form-state';
 import { Button } from '@/components/ui/Button';
 
 interface ModalProps {
@@ -12,6 +13,7 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   bodyClassName?: string;
+  bodyRef?: Ref<HTMLDivElement>;
   size?: "default" | "wide";
   placement?: "center" | "bottom";
 }
@@ -24,11 +26,13 @@ export function Modal({
   children,
   footer,
   bodyClassName,
+  bodyRef,
   size = "default",
   placement = "center",
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const requestClose = () => requestAdminDialogClose(dialogRef.current, onClose);
   const bottomSheet = placement === "bottom";
   const width = size === "wide" ? "max-w-3xl" : "max-w-xl";
   const hasFooter = footer != null;
@@ -52,10 +56,10 @@ export function Modal({
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        onClose();
+        requestClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget) requestClose();
       }}
       className={`fixed z-50 ${className ?? ""} ${viewportHeight} overflow-visible border-0 bg-transparent p-0 text-card-foreground shadow-none backdrop:bg-black/50 ${bottomSheet ? "inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-2xl" : `inset-0 m-auto w-[calc(100%-2rem)] rounded-xl ${width}`}`}
     >
@@ -66,7 +70,7 @@ export function Modal({
           </h2>
           <Button variant="ghost" size={null}
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close dialog"
             className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -76,6 +80,7 @@ export function Modal({
         {hasFooter ? (
           <>
             <div
+              ref={bodyRef}
               role="region"
               aria-label={title + " content"}
               tabIndex={0}

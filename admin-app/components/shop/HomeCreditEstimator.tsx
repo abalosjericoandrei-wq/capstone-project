@@ -113,8 +113,10 @@ export function HomeCreditEstimator({ models }: { models: EstimateModel[] }) {
                 <span className="text-base font-medium">/ mo</span>
               </output>
               <p className="mt-2 text-xs text-[#f4ede4]/80">
-                Planning estimate based on the cash price less downpayment,
-                divided by the term. Excludes interest and fees.
+                Disclaimer: This is an estimate only and not the actual monthly
+                installment. Final monthly payment, interest, fees, and
+                downpayment depend on Home Credit's in-store assessment and
+                approval.
               </p>
             </div>
           </div>

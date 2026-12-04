@@ -25,6 +25,11 @@ export type Order = {
   branch_name: string;
   delivery_zone_id: string | null;
   delivery_zone_name: string | null;
+  delivery_gateway_name: string | null;
+  delivery_distance_km: number | null;
+  delivery_latitude: number | null;
+  delivery_longitude: number | null;
+  delivery_distance_estimated: boolean;
   address_line1: string | null;
   barangay: string | null;
   city: string | null;
@@ -33,6 +38,7 @@ export type Order = {
   payment_method: PaymentMethod;
   payment_provider: PaymentProvider | null;
   payment_recipient_id: string | null;
+  pickup_card_payment_name: string | null;
   payment_reference: string | null;
   payment_expires_at: string | null;
   status: OrderStatus;
@@ -52,6 +58,7 @@ export type Order = {
   sales_agent_id: string | null;
   confirmed_by: string | null;
   confirmed_at: string | null;
+  processing_started_at: string | null;
   cancelled_by: string | null;
   cancellation_reason: string | null;
   cancelled_at: string | null;
@@ -99,9 +106,12 @@ export type OrderPaymentTransaction = {
 export type OrderDocument = {
   id: string;
   order_id: string;
-  kind: 'payment_proof' | 'identity';
+  kind: 'payment_proof' | 'identity' | 'selfie';
+  face_match_score: number | null;
+  face_match_status: 'face_verified' | 'manual_review' | null;
   verification_status: 'pending' | 'approved' | 'rejected';
   rejection_reason: string | null;
+  reuploaded_at: string | null;
   object_path: string;
   content_type: string;
   file_size: number;
@@ -142,9 +152,11 @@ export type OrderHomeCreditDetails = {
 export type PaymentRecipient = {
   id: string;
   provider: PaymentProvider;
+  payment_method_name: string;
   recipient_name: string;
   account_details: string;
-  payment_qr_path: string;
+  instructions: string | null;
+  payment_qr_path: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;

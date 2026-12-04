@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
+import { useId, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import { dispatchBranchTransferAction } from '@/data/actions/commerce-admin';
@@ -30,6 +32,7 @@ export function BranchTransferForm({
   sourceBranchId: initialSourceBranchId,
   variantId: initialVariantId,
   assignedBranchId,
+  footerTarget,
   onCancel,
   onSaved,
 }: {
@@ -40,9 +43,11 @@ export function BranchTransferForm({
   sourceBranchId: string;
   variantId: string;
   assignedBranchId: string | null;
+  footerTarget: HTMLDivElement | null;
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const formId = useId();
   const invalidateProducts = useInvalidateAdminProductsQuery();
   const activeBranches = branches.filter((branch) => branch.active);
   const sourceBranchId = assignedBranchId
@@ -63,6 +68,13 @@ export function BranchTransferForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (lines.some((line) => variants.some((variant) =>
+      variant.id === line.variantId && variant.productType === 'ebike',
+    ) && line.unitIds.length === 0)) {
+      setError('Select at least one serial number for each e-bike variant.');
+      return;
+    }
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -84,6 +96,7 @@ export function BranchTransferForm({
       }
       toast.success('Branch transfer dispatched.');
       void invalidateProducts();
+      markSaved();
       onSaved();
     } catch (dispatchError) {
       console.error('Could not dispatch branch transfer.', dispatchError);
@@ -102,7 +115,7 @@ export function BranchTransferForm({
   };
 
   return (
-    <form className="space-y-4" onSubmit={submit}>
+    <form id={formId} data-admin-edit className="space-y-4" onSubmit={submit}>
       <div className="grid gap-3 sm:grid-cols-2">
         {assignedBranchId ? (
           <p className="self-end rounded-md border px-3 py-3 text-sm">
@@ -133,6 +146,8 @@ export function BranchTransferForm({
           && unit.branch_id === selectedSourceBranchId
           && unit.status === 'in_stock'
         );
+        const selectedCount = available.filter((unit) => line.unitIds.includes(unit.id)).length;
+        const allSelected = available.length > 0 && selectedCount === available.length;
         const batchStock = inventory.find((entry) =>
           entry.branch_id === selectedSourceBranchId && entry.variant_id === line.variantId
         )?.stock ?? 0;
@@ -152,24 +167,50 @@ export function BranchTransferForm({
               )}
             </div>
             {variant?.productType === 'ebike' ? (
-              <Select
-                label="E-bikes to dispatch (select serial numbers)"
-                multiple
-                size={5}
-                value={line.unitIds}
-                required
-                onChange={(event) => updateLine(index, {
-                  unitIds: Array.from(event.target.selectedOptions, (option) => option.value),
-                })}
-                className="h-auto min-h-32 py-2"
-                helperText={`${available.length} identified e-bikes available at the source branch.`}
-              >
-                {available.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.serial_number} · Motor {unit.motor_number}
-                  </option>
-                ))}
-              </Select>
+              <fieldset className="min-w-0 space-y-2">
+                <legend className="text-sm font-medium">E-bikes to dispatch (select serial numbers)</legend>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground" aria-live="polite">
+                    {selectedCount} of {available.length} selected
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!available.length}
+                    onClick={() => updateLine(index, { unitIds: allSelected ? [] : available.map((unit) => unit.id) })}
+                  >
+                    {allSelected ? 'Clear' : 'Select all'}
+                  </Button>
+                </div>
+                {available.length ? (
+                  <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2">
+                    {available.map((unit) => {
+                      const checked = line.unitIds.includes(unit.id);
+                      return (
+                        <label key={unit.id} className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-md border p-2 ${checked ? 'border-primary bg-primary/5' : 'hover:bg-muted/40'}`}>
+                          <input
+                            type="checkbox"
+                            className="size-4 shrink-0 accent-primary"
+                            checked={checked}
+                            onChange={(event) => updateLine(index, {
+                              unitIds: event.target.checked
+                                ? [...line.unitIds, unit.id]
+                                : line.unitIds.filter((id) => id !== unit.id),
+                            })}
+                          />
+                          <span className="min-w-0 break-words text-sm">
+                            <span className="block font-medium">{unit.serial_number}</span>
+                            <span className="block text-xs text-muted-foreground">Motor {unit.motor_number ?? 'not recorded'}</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No e-bikes are available at the source branch.</p>
+                )}
+              </fieldset>
             ) : variant ? (
               <Input
                 label={`Quantity to dispatch (${batchStock} on hand)`}
@@ -191,22 +232,27 @@ export function BranchTransferForm({
       </Button>
       <Input name="note" label="Transfer note (optional)" maxLength={500} />
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          loading={busy}
-          disabled={
-            activeBranches.length < 2
-            || !activeBranches.some((branch) => branch.id === selectedSourceBranchId)
-            || !activeBranches.some((branch) => branch.id === destinationBranchId)
-          }
-        >
-          Dispatch transfer
-        </Button>
-      </div>
+      {footerTarget && createPortal(
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <Button type="button" variant="outline" className="h-11 w-full sm:w-auto" data-admin-cancel onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            className="h-11 w-full sm:w-auto"
+            loading={busy}
+            disabled={
+              activeBranches.length < 2
+              || !activeBranches.some((branch) => branch.id === selectedSourceBranchId)
+              || !activeBranches.some((branch) => branch.id === destinationBranchId)
+            }
+          >
+            Dispatch transfer
+          </Button>
+        </div>,
+        footerTarget,
+      )}
     </form>
   );
 }

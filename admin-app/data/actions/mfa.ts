@@ -2,14 +2,14 @@
 
 import { createClient } from '@/data/supabase/server';
 import { getAuthContext } from '@/data/auth/guards';
-import { hasPermission, PERMISSIONS } from '@/lib/permissions';
+import { isCustomer, isStaff } from '@/lib/permissions';
 import type { ActionResult } from '@/data/actions/auth';
 
 const factorName = 'Authenticator App';
 
 async function settingsContext() {
   const context = await getAuthContext();
-  return context && hasPermission(context.profile, PERMISSIONS.storefrontAccess) ? context : null;
+  return context && (isCustomer(context.profile) || isStaff(context.profile)) ? context : null;
 }
 
 export async function enrollAuthenticator(): Promise<ActionResult<{ id: string; qrCode: string; secret: string }>> {
@@ -18,7 +18,7 @@ export async function enrollAuthenticator(): Promise<ActionResult<{ id: string; 
   const { supabase, user } = context;
   const factors = user.factors?.filter(({ factor_type }) => factor_type === 'totp') ?? [];
   if (factors.some(({ status }) => status === 'verified')) {
-    return { success: false, error: 'An authenticator app is already enabled. Refresh Settings to view it.' };
+    return { success: false, error: 'An authenticator app is already enabled. Refresh the Security tab to view it.' };
   }
 
   for (const factor of factors.filter(({ friendly_name, status }) => friendly_name === factorName && status === 'unverified')) {
@@ -67,7 +67,7 @@ export async function removeAuthenticator(factorId: string, verified: boolean): 
 
   if (!factor && !verified) return { success: true, data: undefined };
   if (factor?.status !== (verified ? 'verified' : 'unverified')) {
-    return { success: false, error: 'The authenticator status changed. Refresh Settings and try again.' };
+    return { success: false, error: 'The authenticator status changed. Refresh the Security tab and try again.' };
   }
 
   const { error } = await supabase.auth.mfa.unenroll({ factorId });

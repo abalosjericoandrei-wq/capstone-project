@@ -2,7 +2,7 @@ import { isWithinRoute, PROTECTED_CUSTOMER_ROUTES } from "@/lib/customer-routes"
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticatorDestination, authenticatorVerificationPath, needsAuthenticatorVerification } from '@/data/auth/mfa';
-import { hasPermission, PERMISSIONS, surfaceHome } from "@/lib/permissions";
+import { hasPermission, isStaff, PERMISSIONS, surfaceHome } from "@/lib/permissions";
 
 const PROTECTED_PATHS = [...PROTECTED_CUSTOMER_ROUTES, "/admin"];
 const AUTH_PATHS = [
@@ -136,6 +136,11 @@ export async function updateSession(request: NextRequest) {
       new URL(surfaceHome(profile), request.url),
       supabaseResponse,
     );
+  }
+
+  if ((pathname === "/profile" || pathname === "/settings") && isStaff(profile)) {
+    const destination = pathname === "/settings" ? "/admin/profile?tab=security" : "/admin/profile";
+    return redirectWithCookies(new URL(destination, request.url), supabaseResponse);
   }
 
   if (

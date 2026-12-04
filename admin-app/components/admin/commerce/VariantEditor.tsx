@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Barcode, Plus, PhilippinePeso, Trash2 } from 'lucide-react';
@@ -33,7 +34,10 @@ export function VariantEditor({
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [specifications, setSpecifications] = useState(
-    () => Object.entries(variant?.specifications ?? {}).map(([key, value]) => ({ key, value }))
+    () => variant
+      ? Object.entries(variant.specifications ?? {}).map(([key, value]) => ({ key, value }))
+      : (isEbike ? ['SRP', 'Motor', 'Range', 'Speed', 'Battery', 'Capacity'] : ['SRP'])
+        .map((key) => ({ key, value: '' }))
   );
   const previewRef = useRef<string | null>(null);
 
@@ -43,6 +47,7 @@ export function VariantEditor({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -63,7 +68,7 @@ export function VariantEditor({
       }
       const entries = specifications
         .map(({ key, value }) => ({ key: key.trim(), value: value.trim() }))
-        .filter(({ key, value }) => key || value);
+        .filter(({ key, value }) => value || (variant && key));
       if (entries.some(({ key, value }) => !key || !value)) {
         const message = 'Enter both a name and value for each specification.';
         setError(message);
@@ -115,6 +120,7 @@ export function VariantEditor({
       }
       toast.success(variant ? 'Variant updated.' : 'Variant created.');
       void invalidateProducts();
+      markSaved();
       onSaved?.();
     } catch (saveError) {
       console.error('Could not save product variant.', saveError);
@@ -136,7 +142,7 @@ export function VariantEditor({
   };
 
   return (
-    <form className="space-y-4 rounded-lg border bg-background p-4" onSubmit={submit}>
+    <form data-admin-edit className="space-y-4 rounded-lg border bg-background p-4" onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input name="sku" label="SKU" defaultValue={variant?.sku} required maxLength={80} leadingIcon={<Barcode className="h-4 w-4" />} />
         <Input name="name" label="Variant name" defaultValue={variant?.name} required maxLength={120} />
@@ -243,7 +249,7 @@ export function VariantEditor({
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+          <Button type="button" variant="outline" data-admin-cancel onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
         )}

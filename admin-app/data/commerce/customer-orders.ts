@@ -9,7 +9,7 @@ type OrderItemRow = Database['public']['Tables']['order_items']['Row'];
 export type CustomerOrder = Pick<
   OrderRow,
   | 'id' | 'order_number' | 'customer_name' | 'fulfillment' | 'branch_name'
-  | 'delivery_zone_name' | 'payment_method' | 'status' | 'cancellation_reason' | 'total_minor'
+  | 'delivery_zone_name' | 'payment_method' | 'pickup_card_payment_name' | 'status' | 'cancellation_reason' | 'total_minor'
   | 'discount_total_minor' | 'applied_coupon_code'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
   | 'home_credit_downpayment_due_minor' | 'created_at'
@@ -24,7 +24,7 @@ export type CustomerOrder = Pick<
     > & { productId: string | null }
   )[];
   invoiceNo: string | null;
-  documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason'>[];
+  documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason' | 'created_at'>[];
 };
 
 export type CustomerOrdersCursor = {
@@ -90,7 +90,7 @@ export async function getCustomerOrders(
       .from('orders')
       .select(`
         id, order_number, customer_name, fulfillment, branch_name, delivery_zone_name,
-        payment_method, status, cancellation_reason, total_minor, discount_total_minor, applied_coupon_code,
+        payment_method, pickup_card_payment_name, status, cancellation_reason, total_minor, discount_total_minor, applied_coupon_code,
         reservation_due_minor, balance_due_minor,
         online_due_minor, home_credit_downpayment_due_minor, created_at
       `)
@@ -123,7 +123,7 @@ export async function getCustomerOrders(
         .select('order_id, invoice_no')
         .in('order_id', orderIds),
       orderId ? supabase.from('order_documents')
-        .select('id, kind, verification_status, rejection_reason').eq('order_id', orderId)
+        .select('id, kind, verification_status, rejection_reason, created_at').eq('order_id', orderId)
         .order('created_at') : null,
     ]);
     if (invoicesResult.error) throw invoicesResult.error;

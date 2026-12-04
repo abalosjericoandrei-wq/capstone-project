@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 
@@ -62,6 +63,7 @@ export function StaffServiceAppointmentCard({
 
   async function saveNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setError('');
     const note = new FormData(event.currentTarget).get('note');
     if (typeof note !== 'string') return;
@@ -76,6 +78,7 @@ export function StaffServiceAppointmentCard({
         return;
       }
       setEditingNote(false);
+      markSaved();
       await invalidate();
       toast.success('Appointment note saved.');
     } catch (saveError) {
@@ -219,14 +222,14 @@ export function StaffServiceAppointmentCard({
         <section className="space-y-3 border-t pt-4">
           <h3 className="font-semibold">Internal notes</h3>
           {editingNote ? (
-            <form onSubmit={saveNote} className="space-y-2">
+            <form data-admin-edit onSubmit={saveNote} className="space-y-2">
               <Textarea name="note" key={appointment.id + '-' + appointment.internal_note}
                 label="Internal staff note" helperText="Visible to authorized staff only."
                 defaultValue={appointment.internal_note} maxLength={4000} rows={3} />
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" className="min-h-11" loading={savingNote}>Save note</Button>
                 <Button type="button" variant="outline" className="min-h-11" disabled={savingNote}
-                  onClick={() => setEditingNote(false)}>Discard changes</Button>
+                  data-admin-cancel onClick={() => setEditingNote(false)}>Discard changes</Button>
               </div>
             </form>
           ) : (

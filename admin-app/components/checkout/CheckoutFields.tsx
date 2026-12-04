@@ -1,9 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { DeliveryDestination } from "@/components/checkout/DeliveryDestination";
+import type { useDeliveryQuote } from "@/components/checkout/useDeliveryQuote";
+import { formatPhp } from "@/lib/commerce";
+import { Button } from "@/components/ui/Button";
+import { CheckoutIdentityDocuments } from "@/components/checkout/CheckoutIdentityDocuments";
+import { CheckoutPaymentFields, type CheckoutPaymentFieldsProps } from "@/components/checkout/CheckoutPaymentFields";
+import { mergeCheckoutIdAddress } from "@/data/commerce/checkout-id-address";
+import { findPhilippinePostalCode } from "@/data/philippine-postal-code";
 import { CheckoutPolicyFields } from "@/components/checkout/CheckoutPolicyFields";
-import { CreditCard, FileImage, UserRound } from "lucide-react";
-import { getPaymentProviderLabel } from "@/data/commerce/payment-recipients";
+import { UserRound } from "lucide-react";
 import {
   PhilippineAddressFields,
   type PhilippineAddressValues,
@@ -11,38 +24,31 @@ import {
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { CustomerPhoneVerification } from "@/components/auth/CustomerPhoneVerification";
+import type { CheckoutSelfie } from "@/data/commerce/documents-client";
 import type { CheckoutOptions } from "@/data/commerce/checkout-options";
-import type {
-  Fulfillment,
-  PaymentMethod,
-  PaymentProvider,
-} from "@/types/commerce-tables";
+import type { Fulfillment } from "@/types/commerce-tables";
 
 interface CheckoutFieldsProps extends Omit<
   CheckoutOptions,
-  'policyVersions' | 'customerPhoneNumber' | 'customerPhoneVerified'
-> {
-  fieldErrors?: Record<string, string[]>;
+  | "policyVersions"
+  | "customerPhoneNumber"
+  | "customerPhoneVerified"
+  | "initialAddress"
+>, CheckoutPaymentFieldsProps {
   initialCustomerName: string;
-  initialAddress: PhilippineAddressValues;
+  address: PhilippineAddressValues;
+  onAddressEdits: Dispatch<SetStateAction<Partial<PhilippineAddressValues>>>;
+  delivery: ReturnType<typeof useDeliveryQuote>;
   initialPhoneNumber: string | null;
   initialVerifiedPhoneNumber: string | null;
   fulfillment: Fulfillment;
-  paymentMethod: PaymentMethod;
   branchId: string;
-  zoneId: string;
-  paymentProvider: PaymentProvider;
-  paymentRecipientId: string;
-  onlineAvailable: boolean;
-  cashUnavailable: boolean;
-  homeCreditDownpaymentDue: number;
   hasEbike: boolean;
   onFulfillmentChange: (value: Fulfillment) => void;
-  onPaymentMethodChange: (value: PaymentMethod) => void;
-  onPaymentProviderChange: (value: PaymentProvider) => void;
-  onPaymentRecipientChange: (value: string) => void;
-  onBranchChange: (value: string) => void;
-  onZoneChange: (value: string) => void;
+  identityFiles: File[];
+  showIdentityErrors: boolean;
+  identitySelfie: CheckoutSelfie | null;
+  onIdentitySelfieChange: (selfie: CheckoutSelfie | null) => void;
   onIdentityFilesChange: (files: File[]) => void;
   onPhoneVerificationChange: (verified: boolean) => void;
   policiesAccepted: boolean;
@@ -52,36 +58,37 @@ interface CheckoutFieldsProps extends Omit<
 export function CheckoutFields(props: CheckoutFieldsProps) {
   const errorFor = (name: string) => props.fieldErrors?.[name]?.join(" ");
   const [customerName, setCustomerName] = useState<string>();
-  const [addressEdits, setAddressEdits] = useState<Partial<PhilippineAddressValues>>({});
-  const address = { ...props.initialAddress, ...addressEdits };
+  const [addressUpdate, setAddressUpdate] = useState<{ previous: PhilippineAddressValues; streetUpdated: boolean } | null>(null);
+  const { address, delivery } = props;
+  const latestAddress = useRef(address);
+  const autoStreet = useRef("");
+  useEffect(() => {
+    latestAddress.current = address;
+  }, [address]);
 
-  function changeAddress(next: PhilippineAddressValues) {
-    const edits: Partial<PhilippineAddressValues> = {};
-    for (const field of ['addressLine1', 'postalCode'] as const) {
-      if (next[field] !== address[field]) edits[field] = next[field];
+  function changeAddress(next: PhilippineAddressValues, postalCodeMode?: "lookup" | "preserve") {
+    const previous = latestAddress.current;
+    const regionFields = [
+      "province", "city", "barangay", "provinceCode", "cityCode", "barangayCode",
+    ] as const;
+    const regionChanged = regionFields.some((field) => next[field] !== previous[field]);
+    if (postalCodeMode === "lookup" || (regionChanged && postalCodeMode !== "preserve")) {
+      const postalCode = findPhilippinePostalCode(next);
+      if (postalCode) next = { ...next, postalCode };
     }
-    // Region names and codes must stay consistent when a region changes.
-    const regionFields = ['province', 'city', 'barangay', 'provinceCode', 'cityCode', 'barangayCode'] as const;
-    if (regionFields.some((field) => next[field] !== address[field])) {
+
+    latestAddress.current = next;
+    const edits: Partial<PhilippineAddressValues> = {};
+    for (const field of ["addressLine1", "postalCode"] as const) {
+      if (next[field] !== previous[field]) edits[field] = next[field];
+    }
+    if (regionChanged) {
       for (const field of regionFields) edits[field] = next[field];
     }
-    setAddressEdits((current) => ({ ...current, ...edits }));
+    if (!Object.keys(edits).length) return false;
+    props.onAddressEdits((current) => ({ ...current, ...edits }));
+    return true;
   }
-  const providerRecipients = props.paymentRecipients.filter(
-    (recipient) => recipient.provider === props.paymentProvider,
-  );
-  const availableProviders = [
-    ...new Set(props.paymentRecipients.map((recipient) => recipient.provider)),
-  ];
-  const onlineUnavailableReason =
-    props.paymentRecipients.length === 0
-      ? "recipient not configured"
-      : "unavailable for zero-reservation e-bike pickup";
-  const homeCreditPaymentProofRequired =
-    props.paymentMethod === "home_credit" && props.homeCreditDownpaymentDue > 0;
-  const showPaymentAccount =
-    props.paymentMethod === "online" || homeCreditPaymentProofRequired;
-
   return (
     <div className="space-y-6">
       <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
@@ -103,36 +110,14 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             initialVerifiedPhoneNumber={props.initialVerifiedPhoneNumber}
             verificationEnabled={props.phoneVerificationRequired}
             required
-            helperText={props.phoneVerificationRequired
-              ? "Verify your mobile number to place your order."
-              : "Staff will manually verify this number before confirming your order."}
+            helperText={
+              props.phoneVerificationRequired
+                ? "Verify your mobile number to place your order."
+                : "Staff will manually verify this number before confirming your order."
+            }
             onVerificationChange={props.onPhoneVerificationChange}
           />
         </div>
-      </section>
-
-      <section aria-label="Address" className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
-        <PhilippineAddressFields
-          values={address}
-          fieldErrors={props.fieldErrors}
-          onChange={changeAddress}
-          disabled={false}
-          required
-        />
-        {(
-          [
-            ["addressLine1", address.addressLine1],
-            ["province", address.province],
-            ["city", address.city],
-            ["barangay", address.barangay],
-            ["postalCode", address.postalCode],
-            ["provinceCode", address.provinceCode ?? ""],
-            ["cityCode", address.cityCode ?? ""],
-            ["barangayCode", address.barangayCode ?? ""],
-          ] as const
-        ).map(([name, value]) => (
-          <input key={name} type="hidden" name={name} value={value} />
-        ))}
       </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
@@ -153,7 +138,8 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             label="Pickup branch"
             error={errorFor("branchId")}
             value={props.branchId}
-            onValueChange={(value) => props.onBranchChange(value)}
+            disabled
+            helperText="Pickup uses the branch selected for your cart items."
             required
           >
             <option value="">Select a branch</option>
@@ -164,140 +150,145 @@ export function CheckoutFields(props: CheckoutFieldsProps) {
             ))}
           </Select>
         ) : (
-          <Select
-            label="Delivery zone"
-            error={errorFor("deliveryZoneId")}
-            value={props.zoneId}
-            onValueChange={(value) => props.onZoneChange(value)}
-            required
-          >
-            <option value="">Select a delivery zone</option>
-            {props.zones.map((zone) => (
-              <option key={zone.id} value={zone.id}>
-                {zone.name}
-              </option>
-            ))}
-          </Select>
-        )}
-      </section>
-
-      <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Payment</h2>
-        <Select
-          label="Payment method"
-          error={errorFor("paymentMethod")}
-          value={props.paymentMethod}
-          onValueChange={(value) =>
-            props.onPaymentMethodChange(value as PaymentMethod)
-          }
-        >
-          <option value="cash" disabled={props.cashUnavailable}>
-            Cash
-            {props.cashUnavailable
-              ? " (unavailable for pickup reservations)"
-              : ""}
-          </option>
-          <option value="online" disabled={!props.onlineAvailable}>
-            Online payment
-            {!props.onlineAvailable ? ` (${onlineUnavailableReason})` : ""}
-          </option>
-          <option
-            value="home_credit"
-            disabled={props.fulfillment === "delivery"}
-          >
-            Home Credit (store pickup)
-          </option>
-        </Select>
-        {props.cashUnavailable && (
-          <p className="text-sm text-muted-foreground">
-            Cash is unavailable for pickup orders with an e-bike reservation
-            fee. Choose another available payment method.
-          </p>
-        )}
-        {props.paymentMethod === "home_credit" &&
-          props.fulfillment === "pickup" && (
-            <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-              <p className="text-sm text-muted-foreground sm:col-span-2">
-                Home Credit requires an in-store installment application.
-              </p>
-              {homeCreditPaymentProofRequired && (
-                <p className="text-sm text-muted-foreground sm:col-span-2">
-                  Pay the Home Credit downpayment online after placing your
-                  order and submit proof within one hour.
-                </p>
-              )}
-            </div>
-          )}
-        {showPaymentAccount && (
-          <>
-            <Select
-              label={
-                props.paymentMethod === "home_credit"
-                  ? "Payment platform for Home Credit downpayment"
-                  : "Online payment platform"
-              }
-              name="paymentProvider"
-              error={errorFor("paymentProvider")}
-              value={props.paymentProvider}
-              onValueChange={(value) =>
-                props.onPaymentProviderChange(
-                  value as PaymentProvider,
-                )
-              }
-              required
-              leadingIcon={<CreditCard className="h-4 w-4" />}
-            >
-              {availableProviders.map((provider) => (
-                <option key={provider} value={provider}>
-                  {getPaymentProviderLabel(provider)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Payment account"
-              error={errorFor("paymentRecipientId")}
-              value={props.paymentRecipientId}
-              onValueChange={(value) =>
-                props.onPaymentRecipientChange(value)
-              }
-              required
-            >
-              {providerRecipients.map((recipient) => (
-                <option key={recipient.id} value={recipient.id}>
-                  {recipient.recipientName}
-                </option>
-              ))}
-            </Select>
-            {props.paymentRecipients.length === 0 ? (
-              <p className="text-sm text-destructive" role="alert">
-                A payment account is required for this downpayment, but none is
-                configured. Please contact the store.
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Payment instructions and proof upload will be available after
-                you place your order.
+          <div className="space-y-3">
+            {delivery.loading && (
+              <p role="status" className="text-sm">
+                Calculating delivery fee…
               </p>
             )}
-          </>
-        )}
-        {props.hasEbike && (
-          <Input
-            label="Valid ID document(s)"
-            error={errorFor("documents")}
-            type="file"
-            multiple
-            required
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(event) =>
-              props.onIdentityFilesChange(Array.from(event.target.files ?? []))
-            }
-            helperText="Required for e-bike orders. Upload at least one ID image, up to 5 files."
-            leadingIcon={<FileImage className="h-4 w-4" />}
-          />
+            {delivery.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {delivery.error}
+              </p>
+            )}
+            {delivery.quote && !delivery.loading && !delivery.error && (
+              <div
+                role="status"
+                className={`rounded-lg ${delivery.quote.feeMinor === 0 ? "bg-green-100 text-green-800" : "bg-secondary"} w-fit p-3 text-sm`}
+              >
+                {delivery.quote.gatewayName &&
+                delivery.quote.distanceKm !== null ? (
+                  <>
+                    <p className="font-medium">
+                      Nearest border gateway: {delivery.quote.gatewayName}
+                    </p>
+                    <p>
+                      {delivery.quote.distanceKm.toFixed(2)} km{" "}
+                      {delivery.quote.estimated
+                        ? "(estimated, route unavailable)"
+                        : "via non-expressway route"}
+                    </p>
+                    <p>
+                      Base {formatPhp(delivery.quote.baseMinor)} + Distance{" "}
+                      {formatPhp(delivery.quote.distanceMinor)}
+                    </p>
+                  </>
+                ) : (
+                  <p>Delivery · {delivery.quote.feeMinor === 0 && "Free"}</p>
+                )}
+              </div>
+            )}
+            {!delivery.loading && (delivery.error || delivery.quote) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={delivery.retry}
+              >
+                Refresh delivery quote
+              </Button>
+            )}
+            {!delivery.quote && !delivery.loading && !delivery.error && (
+              <p className="text-sm text-muted-foreground">
+                Choose Cavite or place a delivery pin to calculate the fee.
+              </p>
+            )}
+          </div>
         )}
       </section>
 
+      {props.hasEbike && (
+        <CheckoutIdentityDocuments
+          files={props.identityFiles}
+          showRequiredErrors={props.showIdentityErrors}
+          onFilesChange={props.onIdentityFilesChange}
+          selfie={props.identitySelfie}
+          onSelfieChange={props.onIdentitySelfieChange}
+          error={errorFor("documents")}
+          onAddressRead={(scan) => {
+            const previous = latestAddress.current;
+            const next = mergeCheckoutIdAddress(previous, scan);
+            if (!changeAddress(next, "preserve")) return false;
+            const streetUpdated = next.addressLine1 !== previous.addressLine1;
+            if (streetUpdated) autoStreet.current = "";
+            setAddressUpdate({ previous, streetUpdated });
+            delivery.reviewPin();
+            return true;
+          }}
+        />
+      )}
+
+      <section
+        aria-label="Address"
+        className="space-y-4 rounded-xl border bg-card p-5 sm:p-6"
+      >
+        {addressUpdate && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent p-3 text-sm text-accent-foreground">
+            <p role="status">
+              {addressUpdate.streetUpdated ? "Street address updated to match your scanned ID." : "Address updated to match your scanned ID."}
+              {props.fulfillment === "delivery" && " Review and confirm your delivery pin."}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              changeAddress(addressUpdate.previous, "preserve");
+              autoStreet.current = "";
+              setAddressUpdate(null);
+              delivery.reviewPin();
+            }}>
+              Restore previous address
+            </Button>
+          </div>
+        )}
+        <PhilippineAddressFields
+          values={address}
+          fieldErrors={props.fieldErrors}
+          onChange={changeAddress}
+          onCurrentLocation={(pin, _, confirmed) => delivery.selectPin(pin, latestAddress.current, confirmed)}
+          disabled={false}
+          required
+        />
+        {props.fulfillment === "delivery" && (
+          <DeliveryDestination
+            delivery={delivery}
+            onAddressResolved={(pin, { streetAddress, ...location }) => {
+              const currentStreet = latestAddress.current.addressLine1;
+              const useAutoStreet =
+                Boolean(streetAddress) &&
+                (!currentStreet.trim() || currentStreet === autoStreet.current);
+              if (useAutoStreet) autoStreet.current = streetAddress;
+              changeAddress({
+                ...latestAddress.current,
+                ...location,
+                ...(useAutoStreet ? { addressLine1: streetAddress } : {}),
+              }, "lookup");
+              delivery.selectPin(pin, latestAddress.current);
+            }}
+          />
+        )}
+        {[
+          ["addressLine1", address.addressLine1],
+          ["province", address.province],
+          ["city", address.city],
+          ["barangay", address.barangay],
+          ["postalCode", address.postalCode],
+          ["provinceCode", address.provinceCode ?? ""],
+          ["cityCode", address.cityCode ?? ""],
+          ["barangayCode", address.barangayCode ?? ""],
+        ].map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
+      </section>
+
+      <CheckoutPaymentFields {...props} />
       <CheckoutPolicyFields
         fieldErrors={props.fieldErrors}
         legalPolicies={props.legalPolicies}

@@ -13,10 +13,11 @@ const dueStyles = {
 };
 
 export function CrmFollowUpList({ entries, canManage, showCustomer = false, embedded = false,
-  emptyMessage = 'No open follow-ups for this customer.',
+  emptyMessage = 'No open follow-ups for this customer.', allowAssignedCompletion = true,
 }: {
   entries: CrmFollowUp[];
   canManage: boolean;
+  allowAssignedCompletion?: boolean;
   showCustomer?: boolean;
   embedded?: boolean;
   emptyMessage?: string;
@@ -34,7 +35,9 @@ export function CrmFollowUpList({ entries, canManage, showCustomer = false, embe
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + dueStyles[dueState]}>{dueState}</span>
-                {showCustomer && (
+                {entry.assigned_to_me && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Assigned to you</span>}
+                {showCustomer && entry.can_view_customer === false && <span className="break-words text-sm font-medium">{entry.customer_name}</span>}
+                {showCustomer && entry.can_view_customer !== false && (
                   <SmartLink prefetch={true} href={'/admin/crm/' + entry.customer_id} className="inline-flex min-h-11 items-center break-words text-sm font-medium text-primary underline underline-offset-4">
                     {entry.customer_name}
                   </SmartLink>
@@ -52,7 +55,7 @@ export function CrmFollowUpList({ entries, canManage, showCustomer = false, embe
                 </p>
               </div>
             </div>
-            {canManage && <CrmFollowUpStatusButton followUp={entry} />}
+            {(canManage || (allowAssignedCompletion && entry.assigned_to_me && entry.status === 'open')) && <CrmFollowUpStatusButton followUp={entry} />}
           </li>
         );
       })}

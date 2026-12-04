@@ -1,29 +1,36 @@
-'use client';
+"use client";
 
-import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/Button';
-import {
-  exportOrderSalesReportCsvAction,
-} from '@/data/actions/order-sales-report';
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/Button";
+import { exportOrderSalesReportCsvAction } from "@/data/actions/order-sales-report";
 import {
   OrderSalesReportQueryError,
   useOrderSalesReportOptionsQuery,
   useOrderSalesReportQuery,
-} from '@/data/commerce/order-sales-report-client';
-import dynamic from 'next/dynamic';
-import { ReportFilters } from '@/components/admin/reports/ReportFilters';
-import { ReportLedger } from '@/components/admin/reports/ReportLedger';
-import { ReportSummary } from '@/components/admin/reports/ReportSummary';
+} from "@/data/commerce/order-sales-report-client";
+import dynamic from "next/dynamic";
+import { ReportFilters } from "@/components/admin/reports/ReportFilters";
+import { ReportLedger } from "@/components/admin/reports/ReportLedger";
+import { ReportSummary } from "@/components/admin/reports/ReportSummary";
 import {
   getOrderSalesPresetRange,
   type OrderSalesDatePreset,
-} from '@/lib/reports/order-sales-dates';
-import type { OrderSalesReportFilters } from '@/lib/validations/order-sales-report';
+} from "@/lib/reports/order-sales-dates";
+import type { OrderSalesReportFilters } from "@/lib/validations/order-sales-report";
 
-const ReportCharts = dynamic(() => import('./ReportCharts').then((module) => module.ReportCharts), {
-  loading: () => <div role="status" aria-label="Loading report charts" className="h-64 animate-pulse rounded-xl border bg-muted" />,
-});
+const ReportCharts = dynamic(
+  () => import("./ReportCharts").then((module) => module.ReportCharts),
+  {
+    loading: () => (
+      <div
+        role="status"
+        aria-label="Loading report charts"
+        className="h-64 animate-pulse rounded-xl border bg-muted"
+      />
+    ),
+  },
+);
 
 export function OrderSalesReport({
   userId,
@@ -32,13 +39,13 @@ export function OrderSalesReport({
   userId: string;
   canManage: boolean;
 }) {
-  const [range, setRange] = useState(() => getOrderSalesPresetRange('today'));
+  const [range, setRange] = useState(() => getOrderSalesPresetRange("today"));
   const [compareMode, setCompareMode] =
-    useState<OrderSalesReportFilters['compareMode']>('previous_period');
+    useState<OrderSalesReportFilters["compareMode"]>("previous_period");
   const [branchId, setBranchId] = useState<string | null>(null);
   const [agentId, setAgentId] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<25 | 50 | 100>(25);
   const [exporting, setExporting] = useState(false);
@@ -51,15 +58,18 @@ export function OrderSalesReport({
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  const filters = useMemo<OrderSalesReportFilters>(() => ({
-    ...range,
-    compareMode,
-    branchId,
-    agentId,
-    search,
-    page,
-    pageSize,
-  }), [range, compareMode, branchId, agentId, search, page, pageSize]);
+  const filters = useMemo<OrderSalesReportFilters>(
+    () => ({
+      ...range,
+      compareMode,
+      branchId,
+      agentId,
+      search,
+      page,
+      pageSize,
+    }),
+    [range, compareMode, branchId, agentId, search, page, pageSize],
+  );
 
   const optionsQuery = useOrderSalesReportOptionsQuery(userId);
   const reportQuery = useOrderSalesReportQuery(userId, filters);
@@ -77,21 +87,27 @@ export function OrderSalesReport({
         toast.error(result.error);
         return;
       }
-      const file = new Blob([result.data.csv], { type: 'text/csv;charset=utf-8' });
+      const file = new Blob([result.data.csv], {
+        type: "text/csv;charset=utf-8",
+      });
       const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
       link.download = result.data.fileName;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (result.data.truncated) {
-        toast.warning(`Exported ${result.data.exported.toLocaleString()} of ${result.data.total.toLocaleString()} orders. Narrow the date range for a complete export.`);
+        toast.warning(
+          `Exported ${result.data.exported.toLocaleString()} of ${result.data.total.toLocaleString()} orders. Narrow the date range for a complete export.`,
+        );
       } else {
-        toast.success(`${result.data.exported.toLocaleString()} orders exported.`);
+        toast.success(
+          `${result.data.exported.toLocaleString()} orders exported.`,
+        );
       }
     } catch (error) {
-      console.error('Could not export the order sales report.', error);
-      toast.error('The sales report could not be exported.');
+      console.error("Could not export the order sales report.", error);
+      toast.error("The sales report could not be exported.");
     } finally {
       setExporting(false);
     }
@@ -100,15 +116,38 @@ export function OrderSalesReport({
   if (!reportQuery.data && reportQuery.isPending) {
     return (
       <div className="space-y-5" aria-label="Loading sales report">
-        <div className="h-52 animate-pulse rounded-xl border border-border bg-muted/40" />
+        <div className="h-20 p-4 flex items-center justify-between animate-pulse rounded-xl border border-border bg-card">
+          <div className="space-y-2">
+            <div className="h-4 w-32 rounded bg-muted" />
+            <div className="h-4 w-20 rounded bg-muted" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-22 rounded bg-muted" />
+            <div className="h-10 w-10 rounded-md bg-muted" />
+            <div className="h-10 w-10 rounded-md bg-muted" />
+          </div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {Array.from({ length: 5 }, (_, index) => (
-            <div key={index} className="h-32 animate-pulse rounded-xl border border-border bg-muted/40" />
+            <div
+              key={index}
+              className="h-32 space-y-3 p-4  bg-card animate-pulse rounded-xl border border-border"
+            >
+              <div className="h-4 w-24 rounded bg-muted" />
+              <div className="h-8 w-32 rounded bg-muted" />
+              <div className="h-6 w-42 rounded-md bg-muted" />
+            </div>
           ))}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="h-72 animate-pulse rounded-xl border border-border bg-muted/40" />
-          <div className="h-72 animate-pulse rounded-xl border border-border bg-muted/40" />
+          <div className="h-72 p-4 bg-card animate-pulse rounded-xl border border-border">
+            <div className="h-4 w-32 rounded bg-muted" />
+            <div className="mt-4 h-55 w-full rounded bg-muted" />
+          </div>
+          <div className="h-72 p-4 bg-card animate-pulse rounded-xl border border-border">
+            <div className="h-4 w-32 rounded bg-muted" />
+            <div className="mt-4 h-55 w-full rounded bg-muted" />
+          </div>
         </div>
       </div>
     );
@@ -120,9 +159,15 @@ export function OrderSalesReport({
         <p className="text-sm text-destructive" role="alert">
           {reportQuery.error instanceof OrderSalesReportQueryError
             ? reportQuery.error.message
-            : 'The sales report could not be loaded.'}
+            : "The sales report could not be loaded."}
         </p>
-        <Button type="button" variant="outline" onClick={() => { void reportQuery.refetch(); }}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void reportQuery.refetch();
+          }}
+        >
           Try again
         </Button>
       </div>
@@ -132,7 +177,10 @@ export function OrderSalesReport({
   return (
     <div className="space-y-5" aria-busy={reportQuery.isFetching}>
       {reportQuery.isError && (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+        <p
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          role="alert"
+        >
           The report could not be refreshed. Showing the last loaded data.
         </p>
       )}
@@ -164,20 +212,39 @@ export function OrderSalesReport({
           setAgentId(id);
           setPage(1);
         }}
-        onExport={() => { void exportCsv(); }}
+        onExport={() => {
+          void exportCsv();
+        }}
         onPrint={() => window.print()}
       />
       {reportQuery.isFetching && (
-        <p className="text-sm text-muted-foreground" role="status">Updating report…</p>
+        <p className="text-sm text-muted-foreground" role="status">
+          Updating report…
+        </p>
       )}
       {optionsQuery.isError && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
-          <p className="text-destructive" role="alert">Branch and agent filters could not be loaded.</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => { void optionsQuery.refetch(); }}>Retry filters</Button>
+          <p className="text-destructive" role="alert">
+            Branch and agent filters could not be loaded.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void optionsQuery.refetch();
+            }}
+          >
+            Retry filters
+          </Button>
         </div>
       )}
       <p className="text-xs leading-5 text-muted-foreground">
-        Sales use completion date; other orders use the date they were placed. Collections, down payments, and refunds use their transaction dates. Gross profit is shown only when every completed item has a recorded sale-time cost and there are no refunds. Financing remains receivable until settlement is recorded.
+        Sales use completion date; other orders use the date they were placed.
+        Collections, down payments, and refunds use their transaction dates.
+        Gross profit is shown only when every completed item has a recorded
+        sale-time cost and there are no refunds. Financing remains receivable
+        until settlement is recorded.
       </p>
       <ReportSummary summary={reportQuery.data.summary} />
       <ReportCharts summary={reportQuery.data.summary} />

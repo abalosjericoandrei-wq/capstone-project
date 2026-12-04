@@ -1,5 +1,7 @@
 'use client';
 
+import { TablePagination } from '@/components/ui/TablePagination';
+
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowDownToLine } from 'lucide-react';
@@ -48,6 +50,13 @@ export function BranchTransferManager({
   transferRequest: { sourceBranchId: string; variantId: string } | null;
   onCloseTransfer: () => void;
 }) {
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(transfers.length / pageSize)));
+  const pageStart = (currentPage - 1) * pageSize;
+  const pageItems = transfers.slice(pageStart, pageStart + pageSize);
+
+  const [footerTarget, setFooterTarget] = useState<HTMLDivElement | null>(null);
   const invalidateProducts = useInvalidateAdminProductsQuery();
   const [receivingId, setReceivingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +96,7 @@ export function BranchTransferManager({
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No branch transfers yet.</p>
       ) : (
         <ul className="divide-y">
-          {transfers.map((transfer) => {
+          {pageItems.map((transfer) => {
             const items = transferItems.filter((item) => item.transfer_id === transfer.id);
             return (
               <li key={transfer.id} className="space-y-2 py-4 first:pt-0">
@@ -131,11 +140,15 @@ export function BranchTransferManager({
           })}
         </ul>
       )}
+      {transfers.length > 0 && (
+        <TablePagination page={currentPage} pageSize={pageSize} total={transfers.length} onPageChange={setPage} />
+      )}
       <Modal
         open={transferRequest !== null}
         title="Transfer inventory"
         size="wide"
         onClose={onCloseTransfer}
+        footer={<div ref={setFooterTarget} />}
       >
         {canManage && branches.filter((branch) => branch.active).length > 1 && transferRequest && (
           <BranchTransferForm
@@ -147,6 +160,7 @@ export function BranchTransferManager({
             sourceBranchId={transferRequest.sourceBranchId}
             variantId={transferRequest.variantId}
             assignedBranchId={assignedBranchId}
+            footerTarget={footerTarget}
             onCancel={onCloseTransfer}
             onSaved={onCloseTransfer}
           />

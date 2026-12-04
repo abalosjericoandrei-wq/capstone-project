@@ -12,8 +12,10 @@ function UserIdentitySkeleton() {
 
 function UserRowSkeleton({ canManage }: { canManage: boolean }) {
   return (
-    <tr className="border-t">
-      <td className="px-4 py-3"><UserIdentitySkeleton /></td>
+    <tr className="border-t bg-card">
+      <td className="px-4 py-3">
+        <UserIdentitySkeleton />
+      </td>
       <td className="space-y-2 px-4 py-3">
         <div className="h-4 w-24 animate-pulse rounded bg-muted" />
         <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
@@ -81,7 +83,9 @@ export function UsersLoadingSkeleton({
 }) {
   return (
     <div className="space-y-6" aria-busy="true">
-      <p className="sr-only" role="status">Loading users</p>
+      <p className="sr-only" role="status">
+        Loading users
+      </p>
 
       <div
         className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
@@ -102,15 +106,20 @@ export function UsersLoadingSkeleton({
         </div>
       </div>
 
-      <div className="hidden overflow-hidden rounded-xl border md:block" aria-hidden="true">
+      <div
+        className="hidden overflow-hidden rounded-xl border md:block"
+        aria-hidden="true"
+      >
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              {['User', 'Role', 'Joined', 'Branch', 'Change role'].map((heading) => (
-                <th key={heading} scope="col" className="px-4 py-3 font-medium">
-                  {heading}
-                </th>
-              ))}
+              {["User", "Role", "Joined", "Branch", "Change role"].map(
+                (heading) => (
+                  <th key={heading} scope="col" className="px-4 py-3">
+                    {heading}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>

@@ -6,6 +6,7 @@ import { requirePermission } from '@/data/auth/guards';
 import {
   getAuditLog,
   getAuditLogs,
+  type AuditLogDetailResult,
 } from '@/data/audit/queries';
 import { AUDIT_ACTIONS, AUDIT_TABLES, isValidAuditId } from '@/lib/audit';
 import { PERMISSIONS } from '@/lib/permissions';
@@ -51,7 +52,7 @@ export async function getAdminAuditLogsAction(
 
 export async function getAdminAuditLogAction(
   id: unknown
-): Promise<ActionResult<{ log: AuditLog | null; error: 'missing_table' | 'unknown' | null }>> {
+): Promise<ActionResult<AuditLogDetailResult>> {
   await requirePermission(PERMISSIONS.auditLogsRead, '/admin/audit-logs');
   const parsedId = z.string().refine(isValidAuditId).safeParse(id);
   if (!parsedId.success) {

@@ -8,6 +8,7 @@ import {
 
 type ShopFiltersContextValue = {
   open: boolean;
+  close: () => void;
   popoverRoot: HTMLElement | null;
 };
 

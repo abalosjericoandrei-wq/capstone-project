@@ -4,6 +4,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import {
   getPhilippineBarangaysAction,
   getPhilippineCitiesAction,
+  getPhilippineMunicipalitiesAction,
   getPhilippineProvincesAction,
   reverseGeocodePhilippineLocationAction,
 } from '@/data/actions/philippine-locations';
@@ -78,5 +79,14 @@ export function usePhilippineBarangaysQuery(cityCode: string) {
   return useQuery({
     ...philippineBarangaysQueryOptions(cityCode),
     enabled: Boolean(cityCode),
+  });
+}
+
+export function philippineMunicipalitiesQueryOptions() {
+  return queryOptions({
+    queryKey: ['philippine-locations', 'municipalities'],
+    queryFn: async () => getActionData(await getPhilippineMunicipalitiesAction()),
+    staleTime: STALE_TIME,
+    retry: false,
   });
 }

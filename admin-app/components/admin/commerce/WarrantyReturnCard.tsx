@@ -1,5 +1,6 @@
 'use client';
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,7 @@ export function WarrantyReturnCard({ row, onSaved }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (saving) return;
     const form = new FormData(event.currentTarget);
     setSaving(true);
@@ -35,6 +37,7 @@ export function WarrantyReturnCard({ row, onSaved }: {
         return;
       }
       setEditing(false);
+      markSaved();
       setFeedback({ error: false, message: 'Return update saved.' });
       onSaved(result.data);
     } catch {
@@ -71,7 +74,7 @@ export function WarrantyReturnCard({ row, onSaved }: {
         }}>Update return</Button>}
       </div>
       {editing && (
-        <form className="space-y-3 border-t pt-4" onSubmit={save}>
+        <form data-admin-edit className="space-y-3 border-t pt-4" onSubmit={save}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Select name="reason" label="Return reason" defaultValue={row.reason ?? 'awaiting_inspection'} disabled={saving} className="min-h-11">
               {Object.entries(returnReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -83,7 +86,7 @@ export function WarrantyReturnCard({ row, onSaved }: {
           <Textarea name="note" label="Staff note (optional)" defaultValue={row.note ?? ''} maxLength={1000} disabled={saving} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={saving} className="min-h-11">Save return update</Button>
-            <Button type="button" variant="outline" disabled={saving} className="min-h-11" onClick={() => {
+            <Button type="button" variant="outline" disabled={saving} className="min-h-11" data-admin-cancel onClick={() => {
               setEditing(false);
               setFeedback(null);
             }}>Cancel</Button>

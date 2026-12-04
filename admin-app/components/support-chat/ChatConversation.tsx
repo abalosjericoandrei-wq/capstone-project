@@ -9,10 +9,11 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Check, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { loadChatMessagePage } from '@/data/support-chat/messages-client';
+import { createVisibleRefresh } from '@/data/visible-refresh';
 import { createClient } from '@/data/supabase/client';
 import {
   deleteSupportChatMessageAction,
-  loadSupportChatMessagesAction,
   setSupportChatStatusAction,
 } from '@/data/actions/support-chat';
 import { ChatComposer } from '@/components/support-chat/ChatComposer';
@@ -28,7 +29,7 @@ function compareMessages(a: SupportChatMessage, b: SupportChatMessage) {
 interface ChatConversationProps {
   threadId: string;
   mode: 'customer' | 'staff';
-  channel?: 'web' | 'messenger';
+  channel?: 'web' | 'messenger' | 'staff_group';
   userId: string | null;
   realtimeKey?: string;
   status?: 'open' | 'resolved';
@@ -70,23 +71,26 @@ export function ChatConversation({
   const [error, setError] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
 
-  const conversationRef = useStaffChatRead(threadId, mode === 'staff' ? messages.at(-1)?.id : undefined);
+  const conversationRef = useStaffChatRead(threadId, mode === 'staff' && channel !== 'staff_group' ? messages.at(-1)?.id : undefined);
 
-  const loadLatest = useCallback(async (refreshHistory = false) => {
+  const loadPage = useCallback((before?: SupportChatMessage, signal?: AbortSignal) =>
+    loadChatMessagePage(mode, threadId, userId, before, signal), [mode, threadId, userId]);
+
+  const loadLatest = useCallback(async (refreshHistory = false, signal?: AbortSignal) => {
     const request = ++requestId.current;
     refreshLoadedHistory.current ||= refreshHistory;
     const oldest = refreshLoadedHistory.current && mode === 'staff'
       ? client.getQueryData<SupportChatMessage[]>(['staff-chat-messages', userId, threadId])?.[0]
       : undefined;
-    let result = await loadSupportChatMessagesAction({ staffHistory: mode === 'staff', threadId });
+    let result = await loadPage(undefined, signal);
     const latest: SupportChatMessage[] = [];
     let hasMore = false;
-    while (result.success) {
+    while (result.success && request === requestId.current) {
       latest.push(...result.data);
       hasMore = result.data.length === 50;
       const last = result.data.at(-1);
       if (!hasMore || !oldest || !last || compareMessages(last, oldest) <= 0) break;
-      result = await loadSupportChatMessagesAction({ staffHistory: mode === 'staff', threadId, beforeCreatedAt: last.created_at, beforeId: last.id });
+      result = await loadPage(last, signal);
     }
     if (request !== requestId.current) return;
     if (!result.success) {
@@ -104,69 +108,58 @@ export function ChatConversation({
     });
     setHasOlder((current) => oldest || !hasMore ? hasMore : current || hasMore);
     setLoading(false);
-  }, [client, mode, setMessages, threadId, userId]);
-  useEffect(() => {
-    const timer = setTimeout(() => void loadLatest(true), 0);
-    return () => clearTimeout(timer);
-  }, [loadLatest]);
-
+  }, [client, loadPage, mode, setMessages, threadId, userId]);
   useEffect(() => {
     const topic =
       mode === 'customer' && realtimeKey
-        ? `support-chat:guest:${realtimeKey}`
-        : `support-chat:thread:${threadId}`;
+        ? 'support-chat:guest:' + realtimeKey
+        : 'support-chat:thread:' + threadId;
     const supabase = createClient();
     let active = true;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let refreshHistory = false;
-    const scheduleRefresh = (removed = false) => {
-      refreshHistory ||= removed;
-      if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        const refresh = refreshHistory;
-        refreshHistory = false;
-        if (active) void loadLatest(refresh);
-      }, 200);
-    };
+    let refreshHistory = true;
+    const controller = new AbortController();
+    const refresh = createVisibleRefresh(() => {
+      const fullHistory = refreshHistory;
+      refreshHistory = false;
+      return loadLatest(fullHistory, AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]));
+    });
+    refresh.setPolling(true);
 
     const channel = supabase
       .channel(topic, { config: { private: true } })
-      .on('broadcast', { event: 'chat_changed' }, () => scheduleRefresh())
-      .on('broadcast', { event: 'chat_removed' }, () => scheduleRefresh(true))
+      .on('broadcast', { event: 'chat_changed' }, () => refresh.request())
+      .on('broadcast', { event: 'chat_removed' }, () => {
+        refreshHistory = true;
+        refresh.request();
+      })
       .subscribe((state) => {
         if (!active) return;
         if (state === 'SUBSCRIBED') {
           setRealtimeState('connected');
-          scheduleRefresh(true);
-        }
-        else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
+          refresh.setPolling(false);
+          refreshHistory = true;
+          refresh.request();
+        } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
           setRealtimeState('offline');
+          refresh.setPolling(true);
+          refresh.request();
         }
       });
 
     return () => {
       active = false;
-      if (refreshTimer) clearTimeout(refreshTimer);
+      requestId.current += 1;
+      controller.abort();
+      refresh.dispose();
       void supabase.removeChannel(channel);
     };
   }, [loadLatest, mode, realtimeKey, threadId]);
-
-  useEffect(() => {
-    if (realtimeState === 'connected') return;
-    const timer = setInterval(() => void loadLatest(true), 30_000);
-    return () => clearInterval(timer);
-  }, [loadLatest, realtimeState]);
 
   const loadOlder = async () => {
     const first = messages[0];
     if (!first || loadingOlder) return;
     setLoadingOlder(true);
-    const result = await loadSupportChatMessagesAction({
-      threadId,
-      staffHistory: mode === 'staff',
-      beforeCreatedAt: first.created_at,
-      beforeId: first.id,
-    });
+    const result = await loadPage(first);
     if (!result.success) {
       setError(result.error);
     } else {
@@ -279,6 +272,7 @@ export function ChatConversation({
       ) : (
         <ChatMessageList
           messages={messages}
+          showStaffAvatars={channel === 'staff_group'}
           sentMessageId={sentMessageId}
           mode={mode}
           userId={userId}

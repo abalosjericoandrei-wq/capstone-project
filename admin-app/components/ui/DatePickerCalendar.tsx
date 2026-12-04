@@ -40,14 +40,14 @@ export function DatePickerCalendar({
     <>
       <button
         aria-label="Close calendar"
-        className="fixed inset-0 z-[60] bg-[#14242b]/45 md:hidden"
+        className="fixed inset-0 z-[99] bg-[#14242b]/45 md:hidden"
         onClick={onDismiss}
         tabIndex={-1}
         type="button"
       />
       <section
         aria-label={label}
-        className="fixed inset-x-0 bottom-0 z-[61] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl md:inset-x-auto md:bottom-auto md:rounded-xl md:p-3"
+        className="fixed inset-x-0 bottom-0 z-[100] max-h-[calc(100dvh-1rem)] overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl md:inset-x-auto md:bottom-auto md:rounded-xl md:p-3"
         id={calendarId}
         ref={calendarRef}
         role="dialog"

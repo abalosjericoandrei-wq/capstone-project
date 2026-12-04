@@ -47,6 +47,7 @@ test('catalog filters and sorts across all active products before paging whole p
     from public.products p
     cross join lateral generate_series(1, case when p.slug = 'product-125' then 511 else 1 end) n;
     insert into public.branches values ('${id(203)}', true), ('${id(204)}', false);
+    insert into public.branch_inventory select id, '${id(203)}', 0 from public.product_variants where sku = 'product-1-1';
     insert into public.ebike_units values
       ((select id from public.product_variants where sku = 'product-125-510'), '${id(203)}', 'in_stock'),
       ((select id from public.product_variants where sku = 'product-125-510'), '${id(204)}', 'in_stock'),
@@ -87,6 +88,8 @@ test('catalog filters and sorts across all active products before paging whole p
   await db.exec(await migration('20240101000141_storefront_branch_catalog.sql'));
   await db.exec(await migration('20240101000143_preserve_published_review_ratings.sql'));
   await db.exec(await migration('20240101000144_rank_storefront_verified_reviews.sql'));
+  await db.exec(await migration('20240101000177_decouple_catalog_branch_stock.sql'));
+  await db.exec(await migration('20240101000178_homepage_featured_bike_ratings.sql'));
   await db.exec(`
     update products set product_type = 'ebike' where slug = 'product-124';
     insert into product_reviews (product_id, rating, status, customer_id, order_item_id, comment, is_anonymous, created_at)
@@ -113,11 +116,13 @@ test('catalog filters and sorts across all active products before paging whole p
   assert.deepEqual(detailReviews.rows, Array.from({ length: 4 }, () => ({ comment: null })));
   const nextReviews = await db.query('select comment from public.published_product_reviews($1, 4, 4)', [id(125)]);
   assert.deepEqual(nextReviews.rows, [{ comment: 'A published order review.' }]);
-  const byBranch = async (branchId) => (await db.query(
-    "select public.storefront_catalog_page('',null,null,false,'featured',1,24,null,null,$1) as catalog", [branchId],
+  const byBranch = async (branchId, inStock = false) => (await db.query(
+    "select public.storefront_catalog_page('',null,null,$2,'featured',1,24,null,null,$1) as catalog", [branchId, inStock],
   )).rows[0].catalog;
   const branchCatalog = await byBranch(id(203));
-  assert.deepEqual(branchCatalog.products.map((product) => product.slug), ['product-125']);
+  assert.deepEqual(branchCatalog.products.map((product) => product.slug), ['product-125', 'product-1']);
+  assert.deepEqual(branchCatalog.products[1].stockSummary, { available: false, stock: null });
+  assert.deepEqual((await byBranch(id(203), true)).products.map((product) => product.slug), ['product-125']);
   assert.deepEqual(branchCatalog.products[0].stockSummary, { available: true, stock: null });
   assert.equal((await byBranch(id(204))).total, 0);
   const first = await page();
@@ -167,4 +172,18 @@ test('catalog filters and sorts across all active products before paging whole p
   await db.exec("reset role; update product_reviews set comment = null; set role anon");
   const ratingsOnly = await db.query('select comment, rating from public.storefront_home_reviews()');
   assert.deepEqual(ratingsOnly.rows, []);
+
+  await db.exec(`
+    reset role;
+    update products set product_type = 'ebike' where slug in ('product-121', 'product-122', 'product-123');
+    insert into product_reviews (product_id, rating, status) values
+      ('${id(123)}', 5, 'published'), ('${id(123)}', 5, 'published'),
+      ('${id(124)}', 5, 'published'), ('${id(122)}', 5, 'hidden');
+    set role anon;
+  `);
+  const topRated = async (limit) => (await db.query(
+    "select public.storefront_catalog_page('',null,null,false,'top-rated',1,$1,null,'ebike') as catalog", [limit],
+  )).rows[0].catalog.products.map(({ slug }) => slug);
+  assert.deepEqual(await topRated(4), ['product-123', 'product-124', 'product-125', 'product-121']);
+  assert.deepEqual(await topRated(5), ['product-123', 'product-124', 'product-125', 'product-121', 'product-122']);
 });

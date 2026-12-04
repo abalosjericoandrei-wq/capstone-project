@@ -54,15 +54,21 @@ export default function BranchLocationMap({
   position,
   onPick,
   interactive = true,
+  showMarker = true,
+  draggablePin = false,
+  label = 'Branch location map',
 }: {
   position: LatLngTuple | null;
   onPick?: (latitude: number, longitude: number) => void;
   interactive?: boolean;
+  showMarker?: boolean;
+  draggablePin?: boolean;
+  label?: string;
 }) {
   return (
-    <div className="h-72 overflow-hidden rounded-lg border sm:h-96">
+    <div className="relative z-0 isolate h-72 overflow-hidden rounded-lg border sm:h-96">
       <MapContainer
-        aria-label="Branch location map"
+        aria-label={label}
         center={position ?? DEFAULT_CENTER}
         zoom={position ? 15 : 6}
         scrollWheelZoom={false}
@@ -78,7 +84,12 @@ export default function BranchLocationMap({
         />
         <SyncMapView position={position} />
         {interactive && onPick && <MapClickHandler onPick={onPick} />}
-        {position && <Marker position={position} icon={LOCATION_ICON} />}
+        {showMarker && position && <Marker position={position} icon={LOCATION_ICON}
+          draggable={interactive && draggablePin && Boolean(onPick)}
+          eventHandlers={{ dragend: ({ target }) => {
+            const { lat, lng } = (target as L.Marker).getLatLng();
+            onPick?.(lat, lng);
+          } }} />}
       </MapContainer>
     </div>
   );

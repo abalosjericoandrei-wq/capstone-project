@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Barcode, Cog } from "lucide-react";
@@ -31,6 +32,7 @@ export function EbikeUnitForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     setBusy(true);
     setError(null);
     const formData = new FormData(event.currentTarget);
@@ -54,6 +56,7 @@ export function EbikeUnitForm({
       toast.success("Legacy e-bike identifiers saved.");
       void invalidateProducts();
       void invalidateValuation();
+      markSaved();
       onSaved();
     } catch (saveError) {
       console.error("Could not save e-bike identifiers.", saveError);
@@ -66,7 +69,7 @@ export function EbikeUnitForm({
   };
 
   return (
-    <form className="space-y-3" onSubmit={submit}>
+    <form data-admin-edit className="space-y-3" onSubmit={submit}>
       <Select
         label="Unit"
         value={unitId}
@@ -108,7 +111,7 @@ export function EbikeUnitForm({
         <Button
           type="button"
           variant="outline"
-          onClick={onCancel}
+          data-admin-cancel onClick={onCancel}
           disabled={busy}
         >
           Cancel

@@ -81,7 +81,7 @@ export type ShopCatalogPage = {
 
 async function readCatalogPage(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  filters: ShopCatalogFilters,
+  filters: Omit<ShopCatalogFilters, 'sort'> & { sort: ShopCatalogFilters['sort'] | 'top-rated' },
   pageSize: number,
   slug?: string,
   productType?: CatalogProduct['product_type'],
@@ -110,7 +110,7 @@ export async function getShopCatalogPage(filters: ShopCatalogFilters, publicOnly
 export async function getFeaturedStorefrontBikes(): Promise<CatalogProduct[] | null> {
   try {
     const page = await readCatalogPage(createPublicClient(), {
-      search: '', category: null, subcategory: null, inStock: false, sort: 'featured', page: 1,
+      search: '', category: null, subcategory: null, inStock: false, sort: 'top-rated', page: 1,
     }, 4, undefined, 'ebike');
     return page.products;
   } catch (error) {

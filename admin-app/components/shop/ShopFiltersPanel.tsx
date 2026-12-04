@@ -5,8 +5,6 @@ import { Input } from '@/components/ui/Input';
 import { Check, Search } from 'lucide-react';
 import { Select } from '@/components/ui/Select';
 
-type FilterOption = [string, string];
-
 export type ShopSort = 'featured' | 'price-asc' | 'price-desc';
 
 export function ShopFiltersPanel({
@@ -16,12 +14,6 @@ export function ShopFiltersPanel({
   onBranchChange,
   search,
   onSearchChange,
-  category,
-  onCategoryChange,
-  subcategory,
-  onSubcategoryChange,
-  categories,
-  subcategories,
   className,
   inStockOnly,
   onInStockChange,
@@ -34,12 +26,6 @@ export function ShopFiltersPanel({
   onBranchChange: (value: string) => void;
   search: string;
   onSearchChange: (value: string) => void;
-  category: string;
-  onCategoryChange: (value: string) => void;
-  subcategory: string;
-  onSubcategoryChange: (value: string) => void;
-  categories: FilterOption[];
-  subcategories: FilterOption[];
   className: string;
   inStockOnly: boolean;
   onInStockChange: (value: boolean) => void;
@@ -65,34 +51,6 @@ export function ShopFiltersPanel({
           onValueChange={onBranchChange} className="min-h-11 bg-background">
           <option value="all">All Branches</option>
           {branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </Select>
-        <Select
-          id={`${idPrefix}-category`}
-          label="Category"
-          value={category}
-          onValueChange={onCategoryChange}
-          className="min-h-11 bg-background"
-        >
-          <option value="all">All categories</option>
-          {categories.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          id={`${idPrefix}-subcategory`}
-          label="Subcategory"
-          value={subcategory}
-          onValueChange={onSubcategoryChange}
-          className="min-h-11 bg-background"
-        >
-          <option value="all">All subcategories</option>
-          {subcategories.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
         </Select>
         <Button type="button" aria-pressed={inStockOnly}
           variant={inStockOnly ? 'secondary' : 'outline'} className="min-h-11 w-full justify-start gap-2"

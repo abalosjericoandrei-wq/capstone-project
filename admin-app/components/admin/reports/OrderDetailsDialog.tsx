@@ -1,5 +1,6 @@
 "use client";
 
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { recordOrderPaymentTransactionAction } from "@/data/actions/order-sales-report";
@@ -35,6 +36,7 @@ export function OrderDetailsDialog({
 
   const submitPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const markSaved = prepareAdminFormSave(event.currentTarget);
     if (!order || busy || !canManage || !canCollect) return;
     setBusy(true);
     setError(null);
@@ -64,6 +66,7 @@ export function OrderDetailsDialog({
         toast.error(result.error);
         return;
       }
+      markSaved();
       toast.success("Collection recorded.");
       await onPaymentRecorded();
     } catch (saveError) {
@@ -99,7 +102,7 @@ export function OrderDetailsDialog({
       className="print:hidden"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={handleClose}>Close</Button>
+          <Button type="button" variant="outline" disabled={busy} data-admin-cancel onClick={handleClose}>Close</Button>
           {showCollectionForm && (
             <Button type="submit" form={collectionFormId} loading={busy}>Save collection</Button>
           )}
@@ -240,7 +243,7 @@ export function OrderDetailsDialog({
           </section>
 
           {showCollectionForm && (
-            <form
+            <form data-admin-edit
               className="space-y-3 rounded-lg border border-border p-4 print:hidden"
               id={collectionFormId}
               onSubmit={submitPayment}
