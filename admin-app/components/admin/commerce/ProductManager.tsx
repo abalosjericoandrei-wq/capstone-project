@@ -23,8 +23,8 @@ type TransferItem =
 const PRODUCT_TABS = [
   { id: "catalog", label: "Product Catalog" },
   { id: "variants", label: "Variants" },
-  { id: "stock", label: "Stock" },
-  { id: "non-sellable", label: "Non-sellable stock" },
+  { id: "stock", label: "Stocks" },
+  { id: "non-sellable", label: "Non-sellable stocks" },
   { id: "discounts", label: "Discounts" },
   { id: "reviews", label: "Reviews" },
 ] as const;
