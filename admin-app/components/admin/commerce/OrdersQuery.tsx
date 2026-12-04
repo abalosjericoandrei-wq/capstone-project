@@ -44,9 +44,7 @@ export function OrdersQuery({
   const query = useCommerceOrdersQuery(userId, canManage, filters);
   const invalidateQuery = query.invalidate;
   const invalidateProducts = useInvalidateAdminProductsQuery();
-  const invalidateOrders = useCallback(() => {
-    void invalidateQuery();
-  }, [invalidateQuery]);
+  const invalidateOrders = useCallback(() => invalidateQuery(), [invalidateQuery]);
   const realtimeState = useRealtimeChanges(
     `admin-orders-${userId}`,
     canManage ? MANAGER_REALTIME_TABLES : ORDER_REALTIME_TABLES,

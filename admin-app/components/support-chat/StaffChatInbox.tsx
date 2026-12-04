@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { createVisibleRefresh } from '@/data/visible-refresh';
 import { subscribeStaffChatInbox } from '@/data/support-chat/staff-inbox-realtime';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { isCompleteInbox, staffInboxOptions, type InboxCursor, type InboxStatus } from '@/data/support-chat/staff-inbox-client';
@@ -67,37 +68,27 @@ export function StaffChatInbox({ userId, initialThread }: {
   const error = query.error?.message;
 
   useEffect(() => {
-    if (query.isFetching || !query.data || status === 'all') return;
-    const timer = window.setTimeout(() => {
-      void client.prefetchInfiniteQuery(staffInboxOptions(userId, search, 'all'));
-    }, 700);
-    return () => window.clearTimeout(timer);
-  }, [client, query.data, query.isFetching, search, status, userId]);
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = createVisibleRefresh(() => client.invalidateQueries(
+      { queryKey: scope }, { cancelRefetch: false },
+    ));
+    refresh.setPolling(true);
     const unsubscribe = subscribeStaffChatInbox((event) => {
       if (event === 'offline') {
         setRealtime('offline');
-        return;
+        refresh.setPolling(true);
+      } else {
+        if (event === 'connected') {
+          setRealtime('connected');
+          refresh.setPolling(false);
+        }
+        refresh.request();
       }
-      if (event === 'connected') setRealtime('connected');
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void client.invalidateQueries({ queryKey: scope }), 200);
     });
     return () => {
-      if (timer) clearTimeout(timer);
+      refresh.dispose();
       unsubscribe();
     };
   }, [client, scope]);
-
-  useEffect(() => {
-    if (realtime === 'connected') return;
-    const timer = window.setInterval(() => {
-      void client.invalidateQueries({ queryKey: scope });
-    }, 30_000);
-    return () => clearInterval(timer);
-  }, [client, realtime, scope]);
   const selectedThread = selectedId === groupThread?.id ? groupThread
     : threads.find((thread) => thread.id === selectedId) ?? (linkedThread?.id === selectedId ? linkedThread : null);
   const selectThread = (thread: SupportChatThread) => {

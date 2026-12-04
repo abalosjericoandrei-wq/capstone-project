@@ -72,15 +72,13 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
-  const slotsQuery = useCustomerServiceAppointmentSlotsQuery(
-    userId,
-    branchId,
-    appointmentDate
-  );
   const invalidateAvailability = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: customerServiceAvailabilityQueryKey });
   }, [queryClient]);
   const realtimeState = useServiceAvailabilityRealtime(branchId, invalidateAvailability);
+  const slotsQuery = useCustomerServiceAppointmentSlotsQuery(
+    userId, branchId, appointmentDate, realtimeState === 'connected',
+  );
   const selectedAppointmentTime = slotsQuery.data?.times.includes(appointmentTime)
     ? appointmentTime
     : '';

@@ -220,7 +220,7 @@ export function OrdersFilters({
               )}
 
               {activeFilterCount > 0 && (
-                <div className=" flex items-center sm:mt-5 justify-end">
+                <div className=" flex items-center sm:mt-6 ">
                   <Button
                     type="button"
                     variant="outline"

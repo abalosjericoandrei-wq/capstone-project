@@ -54,6 +54,7 @@ export function useCrmFollowUpCount(profile: UserProfile, subscribe = true) {
     queryFn: () => getAdminCrmFollowUpCount(profile.id),
     staleTime: 30_000,
     refetchInterval: !subscribe || connection === 'connected' ? false : 30_000,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 }

@@ -64,7 +64,6 @@ export function StaffServiceAppointments({
     null,
   );
   const optionsQuery = useStaffServiceAppointmentOptionsQuery(userId);
-  const appointmentsQuery = useStaffServiceAppointmentsQuery(userId, filters);
   const invalidateAppointmentQueries = useInvalidateServiceAppointmentsQuery();
   const invalidateOnRealtimeChange = useCallback(() => {
     void invalidateAppointmentQueries();
@@ -74,6 +73,7 @@ export function StaffServiceAppointments({
     canManage ? MANAGED_APPOINTMENT_REALTIME_TABLES : APPOINTMENT_REALTIME_TABLES,
     invalidateOnRealtimeChange
   );
+  const appointmentsQuery = useStaffServiceAppointmentsQuery(userId, filters, realtimeState === "connected");
   const branches = optionsQuery.data?.branches ?? [];
   const selectedTab = canManage ? activeTab : "appointments";
   const isInitialAppointmentsLoad =
