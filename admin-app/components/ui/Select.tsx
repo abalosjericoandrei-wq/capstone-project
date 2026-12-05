@@ -194,7 +194,7 @@ function SingleSelect(props: SingleSelectProps) {
     <div
       ref={containerRef}
       style={open ? { pointerEvents: "auto" } : undefined}
-      className={`min-w-0 ${containerClassName}`}
+      className={`min-w-0 space-y-1 ${containerClassName}`}
     >
       <SelectPrimitive.Root
         open={open}

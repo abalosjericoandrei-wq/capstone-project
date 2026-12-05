@@ -229,7 +229,7 @@ export function Sidebar({ user, className, onNavigate }: SidebarProps) {
     return (
       <li key={item.name}>
         <SmartLink
-          prefetch={true}
+          prefetch={false}
           href={item.href}
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}

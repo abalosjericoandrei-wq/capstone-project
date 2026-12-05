@@ -1,5 +1,6 @@
 'use client';
 
+import { ProductImage } from '@/components/shop/ProductImage';
 import { CustomerOrderLink } from "@/components/dashboard/CustomerOrderLink";
 import { ArrowRight, Package } from 'lucide-react';
 import { OrderStatusBadge } from '@/components/commerce/OrderStatusBadge';
@@ -77,13 +78,20 @@ export function CustomerOrderCard({
         </p>
       )}
       <ul className="mt-4 space-y-2 border-y py-4 text-sm">
-        {order.items.map((item, index) => (
+        {order.items.map((item) => (
           <li
-            key={`${order.id}-${index}`}
-            className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+            key={item.id}
+            className="flex items-center justify-between gap-3"
           >
-            <div className="min-w-0">
-              <p>{item.product_name} · {item.variant_name} × {item.quantity}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex aspect-[4/3] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200/80 bg-secondary sm:w-20">
+                {item.imageUrl ? (
+                  <ProductImage path={null} srcOverride={item.imageUrl} alt="" sizes="(min-width: 640px) 80px, 72px" className="w-full" />
+                ) : (
+                  <Package className="size-5 text-stone-500" aria-hidden="true" />
+                )}
+              </div>
+              <p className="min-w-0 break-words">{item.product_name} &middot; {item.variant_name} &times; {item.quantity}</p>
             </div>
             <ProductPrice
               priceMinor={item.unit_price_minor * item.quantity}

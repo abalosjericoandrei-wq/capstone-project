@@ -8,7 +8,7 @@ export function CrmFollowUpCount({ profile, compact, tab }: {
   compact?: boolean;
   tab?: 'active' | 'inactive';
 }) {
-  const { data: count } = useCrmFollowUpCount(profile, !tab);
+  const { data: count } = useCrmFollowUpCount(profile);
   const position = tab ? '' : compact ? 'absolute right-0 top-0' : 'ml-auto';
   const colors = tab === 'inactive'
     ? 'bg-secondary text-secondary-foreground'

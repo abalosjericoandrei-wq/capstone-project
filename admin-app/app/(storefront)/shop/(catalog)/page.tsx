@@ -10,7 +10,7 @@ export const metadata = { title: 'Shop' };
 export default async function ShopPage() {
   const [{ branches }, initialData] = await Promise.all([
     getPublicStorefrontInfo(),
-    getShopCatalogPage({ search: '', category: null, subcategory: null, branch: null, inStock: false, sort: 'featured', page: 1 }, true),
+    getShopCatalogPage({ search: '', category: null, subcategory: null, branch: null, inStock: false, sort: 'featured', page: 1 }),
   ]);
   return (
     <div className="mx-auto max-w-7xl space-y-8">

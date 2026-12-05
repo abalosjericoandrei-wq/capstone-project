@@ -19,7 +19,7 @@ export default async function ViewProductPage({
 }) {
   const { slug } = await params;
   const [{ data }, paymentOptions] = await Promise.all([
-    getStoreCatalog(slug, true),
+    getStoreCatalog(slug),
     getStorefrontPaymentOptions(),
   ]);
   return (

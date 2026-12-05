@@ -10,13 +10,15 @@ export function CustomerAppointmentAvailabilityPanel({
   branchId,
   branchName,
   slotStart,
+  liveConnected,
 }: {
   userId: string;
   branchId: string;
   branchName: string;
   slotStart: string;
+  liveConnected: boolean;
 }) {
-  const query = useCustomerServiceAppointmentAvailabilityQuery(userId, branchId, slotStart);
+  const query = useCustomerServiceAppointmentAvailabilityQuery(userId, branchId, slotStart, liveConnected);
 
   return (
     <aside className="self-start space-y-4 rounded-xl border bg-card p-5 lg:sticky lg:top-24">

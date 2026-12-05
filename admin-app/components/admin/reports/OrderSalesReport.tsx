@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
-import { exportOrderSalesReportCsvAction } from "@/data/actions/order-sales-report";
+import { getOrderSalesReportExportAction } from "@/data/actions/order-sales-report";
 import {
   OrderSalesReportQueryError,
   useOrderSalesReportOptionsQuery,
@@ -17,6 +17,7 @@ import {
   getOrderSalesPresetRange,
   type OrderSalesDatePreset,
 } from "@/lib/reports/order-sales-dates";
+import { formatOrderSalesCsv } from "@/lib/reports/order-sales-csv";
 import type { OrderSalesReportFilters } from "@/lib/validations/order-sales-report";
 
 const ReportCharts = dynamic(
@@ -82,12 +83,12 @@ export function OrderSalesReport({
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const result = await exportOrderSalesReportCsvAction(filters);
+      const result = await getOrderSalesReportExportAction(filters);
       if (!result.success) {
         toast.error(result.error);
         return;
       }
-      const file = new Blob([result.data.csv], {
+      const file = new Blob([formatOrderSalesCsv(result.data)], {
         type: "text/csv;charset=utf-8",
       });
       const url = URL.createObjectURL(file);
@@ -98,11 +99,11 @@ export function OrderSalesReport({
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (result.data.truncated) {
         toast.warning(
-          `Exported ${result.data.exported.toLocaleString()} of ${result.data.total.toLocaleString()} orders. Narrow the date range for a complete export.`,
+          `Exported ${result.data.rows.length.toLocaleString()} of ${result.data.total.toLocaleString()} orders. Narrow the date range for a complete export.`,
         );
       } else {
         toast.success(
-          `${result.data.exported.toLocaleString()} orders exported.`,
+          `${result.data.rows.length.toLocaleString()} orders exported.`,
         );
       }
     } catch (error) {

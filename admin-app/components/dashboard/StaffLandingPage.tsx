@@ -2,7 +2,7 @@
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
@@ -50,11 +50,6 @@ export function StaffLandingPage() {
       void client.prefetchQuery(adminDashboardOptions(profile, branch));
   }, [adjacentBranches, client, profile]);
 
-  useEffect(() => {
-    if (!adjacentBranches.length || query.isFetching) return;
-    const timer = window.setTimeout(warmBranches, 700);
-    return () => window.clearTimeout(timer);
-  }, [adjacentBranches, query.isFetching, warmBranches]);
   const isBranchScopedStaff =
     profile.scope === "staff" && !profile.is_full_access;
   const branchContext: DashboardBranchContext = query.data?.branchContext ?? {

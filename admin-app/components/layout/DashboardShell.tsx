@@ -10,6 +10,7 @@ import { SmartLink } from "@/components/ui/SmartLink";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { UserNav } from "@/components/auth/UserNav";
 import { AdminNotificationBell } from "@/components/admin/notifications/AdminNotificationBell";
+import { useCrmFollowUpRealtime } from "@/data/crm/client";
 import { Sidebar } from "@/components/layout/Sidebar";
 import {
   getAdminThemeSnapshot,
@@ -25,6 +26,7 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ user, children }: DashboardShellProps) {
+  useCrmFollowUpRealtime(user);
   const [mobileOpen, setMobileOpen] = useState(false);
   const themeSnapshot = useSyncExternalStore(
     subscribeToAdminTheme,

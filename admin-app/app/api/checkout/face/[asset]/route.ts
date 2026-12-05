@@ -21,6 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
   return new Response(new Uint8Array(bytes), {
     headers: {
       'Content-Type': asset.endsWith('.json') ? 'application/json' : 'application/octet-stream',
+      'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=300',
       'X-Content-Type-Options': 'nosniff',
     },
   });

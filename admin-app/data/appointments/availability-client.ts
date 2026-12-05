@@ -9,6 +9,8 @@ import {
 import { ServiceAppointmentsQueryError } from '@/data/appointments/client';
 import { customerServiceAvailabilityQueryKey } from '@/data/appointments/query-keys';
 
+const availabilityRefreshMs = 60_000;
+
 export function useCustomerServiceAppointmentSlotsQuery(
   userId: string,
   branchId: string,
@@ -31,7 +33,7 @@ export function useCustomerServiceAppointmentSlotsQuery(
     enabled: Boolean(userId && branchId && date),
     retry: false,
     staleTime: 15_000,
-    refetchInterval: liveConnected ? false : 30_000,
+    refetchInterval: liveConnected ? false : availabilityRefreshMs,
     refetchIntervalInBackground: false,
   });
 }
@@ -59,7 +61,7 @@ export function useStaffServiceAppointmentSlotsQuery(
     enabled: Boolean(userId && branchId && date),
     retry: false,
     staleTime: 15_000,
-    refetchInterval: 30_000,
+    refetchInterval: availabilityRefreshMs,
     refetchIntervalInBackground: false,
   });
 }
@@ -67,7 +69,8 @@ export function useStaffServiceAppointmentSlotsQuery(
 export function useCustomerServiceAppointmentAvailabilityQuery(
   userId: string,
   branchId: string,
-  slotStart: string
+  slotStart: string,
+  liveConnected: boolean,
 ) {
   return useQuery({
     queryKey: [
@@ -87,7 +90,7 @@ export function useCustomerServiceAppointmentAvailabilityQuery(
     enabled: Boolean(userId && branchId && slotStart),
     retry: false,
     staleTime: 10_000,
-    refetchInterval: 30_000,
+    refetchInterval: liveConnected ? false : availabilityRefreshMs,
     refetchIntervalInBackground: false,
   });
 }

@@ -1,6 +1,6 @@
 import { UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/Avatar';
-import type { PublishedProductReview } from '@/data/actions/product-reviews';
+import type { PublishedProductReview } from '@/data/commerce/product-reviews-client';
 import { ProductReviewStars } from '@/components/shop/ProductReviewStars';
 
 export function ProductReviewCard({ review }: { review: PublishedProductReview }) {
