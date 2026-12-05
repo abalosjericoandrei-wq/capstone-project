@@ -99,6 +99,5 @@ function isRealtimeTable(value: string): value is RealtimeTable {
     'branch_transfer_items',
     'branch_transfer_units',
     'notifications',
-    'crm_follow_ups',
   ].includes(value);
 }

@@ -19,9 +19,11 @@ export function GET(request: Request) {
   const challenge = params.get('hub.challenge');
   if (!token || params.get('hub.mode') !== 'subscribe'
     || params.get('hub.verify_token') !== token || !challenge) {
-    return new Response(null, { status: 403 });
+    return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
-  return new Response(challenge, { headers: { 'Content-Type': 'text/plain' } });
+  return new Response(challenge, {
+    headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' },
+  });
 }
 
 export async function POST(request: Request) {

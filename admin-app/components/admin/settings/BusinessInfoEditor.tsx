@@ -8,7 +8,6 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { saveBusinessSettingsAction } from '@/data/actions/business-settings';
 import { useInvalidateAdminSystemSettingsQuery } from '@/data/commerce/admin-system-settings-client';
-import { useInvalidateStorefrontBusinessInfoQuery } from '@/data/commerce/storefront-business-info-client';
 import {
   cleanupSystemSettingsAsset,
   uploadSystemSettingsAsset,
@@ -24,7 +23,6 @@ export function BusinessInfoEditor({
 }) {
   const router = useRouter();
   const invalidateSettings = useInvalidateAdminSystemSettingsQuery();
-  const invalidateStorefrontBusinessInfo = useInvalidateStorefrontBusinessInfoQuery();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,10 +99,7 @@ export function BusinessInfoEditor({
       if (heroImageInput instanceof HTMLInputElement) heroImageInput.value = '';
       const resetHeroImageInput = form.elements.namedItem('resetHeroImage');
       if (resetHeroImageInput instanceof HTMLInputElement) resetHeroImageInput.checked = false;
-      await Promise.all([
-        invalidateSettings(),
-        invalidateStorefrontBusinessInfo(),
-      ]);
+      await invalidateSettings();
       toast.success('Business information saved.');
       if (result.data.warning) toast.warning(result.data.warning);
       router.refresh();

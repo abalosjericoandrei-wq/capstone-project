@@ -1,3 +1,4 @@
+import { getProductImageUrl } from '@/lib/commerce';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
 
@@ -21,7 +22,7 @@ export type CustomerOrder = Pick<
       | 'id'
       | 'quantity' | 'unit_price_minor' | 'regular_unit_price_minor'
       | 'discount_unit_minor' | 'discount_name_snapshot'
-    > & { productId: string | null }
+    > & { productId: string | null; imageUrl: string | null }
   )[];
   invoiceNo: string | null;
   documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason' | 'created_at'>[];
@@ -52,7 +53,8 @@ async function loadOrderItems(supabase: SupabaseClient, orderIds: string[]) {
         unit_price_minor, regular_unit_price_minor, discount_unit_minor,
         discount_name_snapshot,
         variant:product_variants!order_items_variant_id_fkey(
-          product:products!product_variants_product_id_fkey(id)
+          image_path,
+          product:products!product_variants_product_id_fkey(id, image_path)
         )
       `)
       .in('order_id', orderIds)
@@ -65,7 +67,11 @@ async function loadOrderItems(supabase: SupabaseClient, orderIds: string[]) {
 
     for (const { variant, ...item } of data) {
       const items = byOrder.get(item.order_id) ?? [];
-      items.push({ ...item, productId: variant?.product?.id ?? null });
+      items.push({
+        ...item,
+        productId: variant?.product?.id ?? null,
+        imageUrl: getProductImageUrl(variant?.image_path || variant?.product?.image_path || null),
+      });
       byOrder.set(item.order_id, items);
     }
     // A server-side row cap can make a nonfinal batch shorter than requested.

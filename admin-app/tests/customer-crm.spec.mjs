@@ -25,6 +25,14 @@ test('CRM keeps customer data and follow-up mutations scoped by role and branch'
     'scheduled_at timestamptz, preferred_start_at timestamptz, status text, created_at timestamptz);',
     'create table public.support_chat_threads (id uuid, customer_user_id uuid, status text, last_message_at timestamptz);',
     'create table public.support_chat_messages (thread_id uuid, sender_role text);',
+    'create schema realtime; grant usage on schema realtime, auth to anon, authenticated;',
+    'create table realtime.messages (extension text); alter table realtime.messages enable row level security;',
+    "insert into realtime.messages values ('broadcast'); grant select on realtime.messages to anon, authenticated;",
+    'create table realtime.sent (payload jsonb, event text, topic text, private boolean);',
+    "create function realtime.topic() returns text language sql as $$ select current_setting('test.realtime_topic', true) $$;",
+    'create function realtime.send(jsonb, text, text, boolean) returns void language sql as $$ insert into realtime.sent values ($1,$2,$3,$4) $$;',
+    'create table public.support_chat_guest_sessions (realtime_key text primary key, expires_at timestamptz);',
+    'grant select on public.support_chat_threads to authenticated;',
     'create function public.current_user_has_permission(k text) returns boolean language sql stable security definer as $$',
     'select exists (select 1 from public.users u join public.roles r on u.role_id = r.id',
     'where u.id = auth.uid() and (r.is_full_access or exists (select 1 from public.role_permissions rp where rp.role_id = r.id and rp.permission_key = k))) $$;',
@@ -174,6 +182,57 @@ test('CRM keeps customer data and follow-up mutations scoped by role and branch'
   await actAs(id(7));
   assert.deepEqual((await latest(id(9))).rows, [{ branch_id: id(6), branch_name: null }]);
   assert.deepEqual((await latest(id(10))).rows, []);
+
+  await db.exec('reset role');
+  const realtime = await readFile(new URL('../supabase/migrations/20240101000081_support_chat_realtime.sql', import.meta.url), 'utf8');
+  await db.exec(realtime.slice(0, realtime.indexOf('create or replace function')));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000188_private_realtime_updates.sql', import.meta.url), 'utf8'));
+
+  const oldAudience = 'crm:follow-ups:' + id(7);
+  const newAudience = 'crm:follow-ups:' + id(8);
+  const adminAudience = 'crm:follow-ups:' + id(11);
+  const sentTopics = async () => (await db.query(
+    "select topic from realtime.sent where event = 'follow_ups_changed' and private and payload = '{}'::jsonb order by topic",
+  )).rows.map(({ topic }) => topic);
+  const inserted = (await db.query(
+    "insert into public.crm_follow_ups (customer_id, branch_id, assignee_id, due_on, next_action, created_by) values ($1,$2,$3,$4,$5,$6) returning id",
+    [id(9), id(5), id(7), today, 'Realtime audience', id(11)],
+  )).rows[0].id;
+  assert.deepEqual(await sentTopics(), [oldAudience, adminAudience]);
+  await db.exec('truncate realtime.sent');
+  await db.query('update public.crm_follow_ups set branch_id = $1, assignee_id = $2 where id = $3', [id(6), id(8), inserted]);
+  assert.deepEqual(await sentTopics(), [oldAudience, newAudience, adminAudience]);
+  await db.exec('truncate realtime.sent');
+  await db.query('delete from public.crm_follow_ups where id = $1', [inserted]);
+  assert.deepEqual(await sentTopics(), [newAudience, adminAudience]);
+  assert.equal((await db.query("select * from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'crm_follow_ups'")).rows.length, 0);
+
+  const activeKey = 'a'.repeat(64);
+  const expiredKey = 'b'.repeat(64);
+  const unknownKey = 'c'.repeat(64);
+  await db.query("insert into public.support_chat_guest_sessions values ($1, now() + interval '1 day'), ($2, now() - interval '1 day')", [activeKey, expiredKey]);
+  await db.query("insert into public.support_chat_threads values ($1, $2, 'open', now())", [id(20), id(9)]);
+  const canJoin = async (topic) => {
+    await db.query("select set_config('test.realtime_topic', $1, false)", [topic]);
+    return (await db.query('select extension from realtime.messages')).rows.length > 0;
+  };
+  await db.exec('set role authenticated');
+  await actAs(id(7));
+  assert.equal(await canJoin(oldAudience), true);
+  assert.equal(await canJoin(newAudience), false);
+  await actAs(id(12));
+  assert.equal(await canJoin('crm:follow-ups:' + id(12)), false);
+  await actAs(id(10));
+  assert.equal(await canJoin('support-chat:thread:' + id(20)), false);
+  await actAs(id(9));
+  assert.equal(await canJoin('support-chat:thread:' + id(20)), true);
+  assert.equal(await canJoin('support-chat:guest:' + activeKey), false);
+  await db.exec('set role anon');
+  assert.equal(await canJoin('support-chat:guest:' + activeKey), true);
+  assert.equal(await canJoin('support-chat:guest:' + expiredKey), false);
+  assert.equal(await canJoin('support-chat:guest:' + unknownKey), false);
+  assert.equal(await canJoin('support-chat:thread:' + id(20)), false);
+  assert.equal(await canJoin(oldAudience), false);
 });
 
 test('CRM due labels and URL filters use Philippine calendar days', () => {

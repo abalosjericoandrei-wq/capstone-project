@@ -1,11 +1,10 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useStorefrontBusinessInfoQuery } from "@/data/commerce/storefront-business-info-client";
+import { getStorefrontBusinessInfo } from "@/data/commerce/system-settings";
+import { createPublicClient } from "@/data/supabase/public";
 
-export function AuthPageLayout({ children }: { children: React.ReactNode }) {
-  const { data: businessInfo } = useStorefrontBusinessInfoQuery();
+export async function AuthPageLayout({ children }: { children: React.ReactNode }) {
+  const { data: businessInfo } = await getStorefrontBusinessInfo(createPublicClient());
   const businessName = businessInfo?.businessName || "NJET";
   return (
     <div className="flex min-h-dvh flex-col bg-background p-4 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:p-0">

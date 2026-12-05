@@ -7,6 +7,29 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/admin/:path*',
+    '/appointments/:path*',
+    '/cart/:path*',
+    '/notifications/:path*',
+    '/orders/:path*',
+    '/profile/:path*',
+    '/settings/:path*',
+    '/checkout/:path*',
+    '/login',
+    '/register',
+    '/verify-email',
+    '/forgot-password',
+    '/reset-password',
+    '/verify-authenticator',
+    '/auth/callback',
+    '/auth/confirm',
+    '/chat',
+    '/api/admin/order-document',
+    '/api/admin/crm/follow-ups',
+    '/api/support-chat/messenger-image',
+    {
+      source: '/((?!api/|_next/|.*\\.[^/]+$).*)',
+      has: [{ type: 'header', key: 'next-action' }],
+    },
   ],
 };

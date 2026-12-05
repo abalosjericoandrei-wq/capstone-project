@@ -279,6 +279,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
           branchId={branchId}
           branchName={selectedBranchName}
           slotStart={slotStart}
+          liveConnected={realtimeState === 'connected'}
         />
       </div>
     </form>

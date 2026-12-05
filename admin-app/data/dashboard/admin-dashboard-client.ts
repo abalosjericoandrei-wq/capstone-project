@@ -37,7 +37,6 @@ export function adminDashboardOptions(
       return result.data;
     },
     retry: false,
-    refetchOnMount: 'always',
     staleTime: 30_000,
     gcTime: 30 * 60_000,
   });

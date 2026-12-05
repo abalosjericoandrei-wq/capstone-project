@@ -98,6 +98,7 @@ export function ChatConversation({
       setLoading(false);
       return;
     }
+    setError(null);
     refreshLoadedHistory.current = false;
     const boundary = latest.at(-1);
     latest.reverse();
@@ -122,8 +123,8 @@ export function ChatConversation({
       const fullHistory = refreshHistory;
       refreshHistory = false;
       return loadLatest(fullHistory, AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]));
-    });
-    refresh.setPolling(true);
+    }, { pollIntervalMs: 60_000, refreshOnVisible: true });
+    refresh.request();
 
     const channel = supabase
       .channel(topic, { config: { private: true } })
@@ -142,7 +143,6 @@ export function ChatConversation({
         } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
           setRealtimeState('offline');
           refresh.setPolling(true);
-          refresh.request();
         }
       });
 

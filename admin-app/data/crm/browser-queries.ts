@@ -1,30 +1,37 @@
-'use server';
+'use client';
 
 import { z } from 'zod';
-import { requirePermission, requireStaff } from '@/data/auth/guards';
+import { needsAuthenticatorVerification } from '@/data/auth/mfa';
+import { createClient } from '@/data/supabase/client';
+import type { UserProfile } from '@/types/database';
 import { getCrmCustomers, getCrmFollowUpPage, getCrmProfile } from '@/data/crm/queries';
 import { CRM_PAGE_SIZE } from '@/lib/crm-view';
-import { hasPermission, PERMISSIONS } from '@/lib/permissions';
+import { hasPermission, isStaff, PERMISSIONS } from '@/lib/permissions';
 
 const pageSchema = z.number().int().min(1).max(100_000);
 const searchSchema = z.string().trim().max(100);
 
-async function crmReader(expectedUserId: string) {
-  await requireStaff('/admin/crm');
-  const context = await requirePermission(PERMISSIONS.crmRead, '/admin/crm');
-  if (context.user.id !== expectedUserId) throw new Error('Your admin session has changed.');
-  return context;
+async function crmReader(profile: UserProfile) {
+  if (!isStaff(profile) || !hasPermission(profile, PERMISSIONS.adminAccess)
+    || !hasPermission(profile, PERMISSIONS.crmRead)) throw new Error('CRM access is required.');
+
+  const supabase = createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user || user.id !== profile.id || await needsAuthenticatorVerification(supabase.auth, user)) {
+    throw new Error('Your admin session has changed.');
+  }
+  return supabase;
 }
 
-export async function getAdminCrmCustomers(userId: string, search: string, page: number) {
-  const { supabase } = await crmReader(userId);
+export async function getAdminCrmCustomers(profile: UserProfile, search: string, page: number) {
+  const supabase = await crmReader(profile);
   const result = await getCrmCustomers(supabase, searchSchema.parse(search), (pageSchema.parse(page) - 1) * CRM_PAGE_SIZE);
   if (result.error) throw new Error('Customers could not be loaded.');
   return result.data ?? [];
 }
 
-export async function getAdminCrmFollowUps(userId: string, input: unknown) {
-  const { supabase } = await crmReader(userId);
+export async function getAdminCrmFollowUps(profile: UserProfile, input: unknown) {
+  const supabase = await crmReader(profile);
   const filters = z.object({
     status: z.enum(['open', 'completed']),
     mine: z.boolean(),
@@ -37,8 +44,8 @@ export async function getAdminCrmFollowUps(userId: string, input: unknown) {
   return result.data ?? [];
 }
 
-export async function getAdminCrmFollowUpCount(userId: string) {
-  const { supabase, profile } = await crmReader(userId);
+export async function getAdminCrmFollowUpCount(profile: UserProfile) {
+  const supabase = await crmReader(profile);
   let query = supabase.from('crm_follow_ups').select('id', { count: 'exact', head: true }).eq('status', 'open');
   if (!profile.is_full_access) {
     query = profile.branch_id
@@ -50,8 +57,8 @@ export async function getAdminCrmFollowUpCount(userId: string) {
   return count ?? 0;
 }
 
-export async function getAdminCrmCustomer(userId: string, customerId: string) {
-  const { supabase, profile } = await crmReader(userId);
+export async function getAdminCrmCustomer(profile: UserProfile, customerId: string) {
+  const supabase = await crmReader(profile);
   const result = await getCrmProfile(supabase, z.uuid().parse(customerId), hasPermission(profile, PERMISSIONS.crmManage), hasPermission(profile, PERMISSIONS.crmFollowUpsCreate));
   if (!result.customer && result.error) throw new Error('Customer profile could not be loaded.');
   return { ...result, error: Boolean(result.error) };

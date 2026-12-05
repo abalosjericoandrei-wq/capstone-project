@@ -24,6 +24,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ass
   const [path, contentType] = entry;
   const bytes = await readFile(join(process.cwd(), 'node_modules', path));
   return new Response(new Uint8Array(bytes), {
-    headers: { 'Content-Type': contentType, 'X-Content-Type-Options': 'nosniff' },
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=300',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }

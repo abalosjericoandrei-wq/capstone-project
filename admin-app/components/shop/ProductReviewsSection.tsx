@@ -6,9 +6,9 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { getCustomerProductReviewItemsAction } from '@/data/actions/order-product-reviews';
 import {
-  getProductRatingSummaryAction,
-  getPublishedProductReviewsAction,
-} from '@/data/actions/product-reviews';
+  getProductRatingSummary,
+  getPublishedProductReviews,
+} from '@/data/commerce/product-reviews-client';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import { Button } from '@/components/ui/Button';
 import { ProductReviewCard } from '@/components/shop/ProductReviewCard';
@@ -27,7 +27,7 @@ export function ProductReviewsSection({ productId }: { productId: string }) {
   const summaryQuery = useQuery({
     queryKey: ['product-rating-summary', productId],
     queryFn: async () => {
-      const result = await getProductRatingSummaryAction(productId);
+      const result = await getProductRatingSummary(productId);
       if (!result.success) throw new Error(result.error);
       return result.data;
     },
@@ -38,7 +38,7 @@ export function ProductReviewsSection({ productId }: { productId: string }) {
     queryKey: ['product-reviews', productId],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      const result = await getPublishedProductReviewsAction({
+      const result = await getPublishedProductReviews({
         productId,
         limit: reviewPageSize,
         offset: pageParam,

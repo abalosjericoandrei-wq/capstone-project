@@ -25,7 +25,6 @@ export function useOrderSalesReportQuery(
       return result.data;
     },
     retry: false,
-    refetchOnMount: 'always',
     staleTime: 15_000,
     placeholderData: (previousData) => previousData,
   });

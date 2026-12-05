@@ -1,7 +1,10 @@
 export const REALTIME_FALLBACK_MS = 20_000;
 
 // Realtime events that arrive in a hidden tab are refreshed once on return.
-export function createVisibleRefresh(refresh: () => void | Promise<unknown>) {
+export function createVisibleRefresh(
+  refresh: () => void | Promise<unknown>,
+  { pollIntervalMs = REALTIME_FALLBACK_MS, refreshOnVisible = false } = {},
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let pending = false;
@@ -23,11 +26,14 @@ export function createVisibleRefresh(refresh: () => void | Promise<unknown>) {
         running = false;
         schedule();
       }
-    }, pending ? 200 : REALTIME_FALLBACK_MS);
+    }, pending ? 200 : pollIntervalMs);
   }
 
+  let visible = document.visibilityState === 'visible';
   function onVisibilityChange() {
-    if (document.visibilityState === 'visible' && polling) pending = true;
+    const nowVisible = document.visibilityState === 'visible';
+    if (nowVisible && !visible && (polling || refreshOnVisible)) pending = true;
+    visible = nowVisible;
     schedule();
   }
 

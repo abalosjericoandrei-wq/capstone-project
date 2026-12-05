@@ -1,9 +1,8 @@
-import 'server-only';
-
-import type { AuthContext } from '@/data/auth/guards';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/types/database';
 import type { CrmDueFilter, CrmStatus } from '@/types/crm';
 
-type Client = AuthContext['supabase'];
+type Client = SupabaseClient<Database>;
 
 export function getCrmCustomers(client: Client, search: string, offset: number) {
   return client.rpc('crm_customers', { p_customer_id: null, p_search: search, p_offset: offset });

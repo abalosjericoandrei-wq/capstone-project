@@ -97,6 +97,10 @@ export async function saveBusinessSettingsAction(
 
     revalidatePath('/admin/settings');
     revalidatePath('/(storefront)', 'layout');
+    revalidatePath('/login');
+    revalidatePath('/register');
+    revalidatePath('/verify-email');
+    revalidatePath('/verify-authenticator');
     revalidateStorefrontCatalog();
     revalidatePath('/checkout');
     return { success: true, data: { warning } };
