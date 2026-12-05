@@ -94,7 +94,6 @@ export function InventoryReceiptForm({
           !item.variantId ||
           !Number.isInteger(item.quantity) ||
           item.quantity < 1 ||
-          item.unitSupplierCostMinor === null ||
           (variants.find((variant) => variant.id === item.variantId)
             ?.productType === "ebike" &&
             (item.units.length !== item.quantity || item.units.some(({ serialNumber, motorNumber }) => !serialNumber || !motorNumber))),
@@ -115,9 +114,10 @@ export function InventoryReceiptForm({
       units: { serialNumber: string; motorNumber: string }[];
     }[] = [];
     for (const item of items) {
-      if (item.unitSupplierCostMinor === null) {
-        setError("Enter a valid supplier unit price for every product.");
-        toast.error("Enter a valid supplier unit price for every product.");
+      if (item.unitSupplierCostMinor === null || item.unitSupplierCostMinor <= 0) {
+        const message = "Enter a supplier unit price of at least PHP 0.01 for every product.";
+        setError(message);
+        toast.error(message);
         setBusy(false);
         return;
       }
@@ -195,6 +195,7 @@ export function InventoryReceiptForm({
           label="Shared freight / assembly (PHP)"
           type="number"
           min="0"
+          step="0.01"
           onWheel={(event) => event.currentTarget.blur()}
           className="number-no-spinner"
           max="21474836.47"

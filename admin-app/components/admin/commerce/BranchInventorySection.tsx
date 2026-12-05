@@ -62,6 +62,7 @@ export function BranchInventorySection({
             modelName: product.name,
             sku: variant.sku,
             productType: product.product_type,
+            unitCostMinor: variant.cost_minor,
           },
         ]
       : [];

@@ -78,6 +78,7 @@ export const inventoryAdminSchema = z.object({
   branchId: z.string().uuid(),
   variantId: z.string().uuid(),
   stock: z.number().int().min(0).max(1000000),
+  unitCostMinor: z.number().int().min(1).max(2147483647).optional(),
 });
 
 const serialNumber = z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._/-]+$/);
@@ -102,7 +103,8 @@ export const inventoryReceiptAdminSchema = z.object({
   items: z.array(z.object({
     variantId: z.string().uuid(),
     quantity: z.number().int().min(1).max(1000000),
-    unitSupplierCostMinor: z.number().int().min(0).max(2147483647),
+    unitSupplierCostMinor: z.number({ error: 'Enter a supplier unit price of at least PHP 0.01 for every product.' })
+      .int().min(1, 'Enter a supplier unit price of at least PHP 0.01 for every product.').max(2147483647),
     units: z.array(z.object({
       serialNumber,
       motorNumber: serialNumber,

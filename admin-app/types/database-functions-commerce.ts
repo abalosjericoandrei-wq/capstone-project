@@ -318,7 +318,7 @@ export type DatabaseCommerceFunctions = {
     Returns: undefined;
   };
   save_batch_inventory: {
-    Args: { p_branch_id: string; p_variant_id: string; p_stock: number };
+    Args: { p_branch_id: string; p_variant_id: string; p_stock: number; p_unit_cost_minor?: number };
     Returns: undefined;
   };
   register_ebike_units: {

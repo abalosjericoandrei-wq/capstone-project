@@ -75,7 +75,7 @@ export type DatabaseProductReviewFunctions = {
     Returns: string;
   };
   admin_product_reviews: {
-    Args: { p_limit: number; p_offset: number };
+    Args: { p_limit: number; p_offset: number; p_status?: 'pending' | 'published' | 'rejected' };
     Returns: {
       review_id: string;
       product_id: string;
@@ -83,10 +83,11 @@ export type DatabaseProductReviewFunctions = {
       rating: number;
       comment: string | null;
       created_at: string;
+      reviewed_at: string | null;
     }[];
   };
   moderate_product_review: {
-    Args: { p_review_id: string; p_status: 'published' | 'rejected' };
+    Args: { p_review_id: string; p_status: 'published' | 'rejected'; p_expected_status?: 'pending' | 'published' | 'rejected' };
     Returns: undefined;
   };
 };

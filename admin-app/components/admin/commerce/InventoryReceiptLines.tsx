@@ -140,7 +140,9 @@ export function InventoryReceiptLines({
               <Input
                 label="Supplier unit price (PHP)"
                 type="number"
-                min="0"
+                min="0.01"
+                step="0.01"
+                helperText="Required. Enter at least PHP 0.01."
                 max="21474836.47"
                 onWheel={(event) => event.currentTarget.blur()}
                 className="number-no-spinner"
