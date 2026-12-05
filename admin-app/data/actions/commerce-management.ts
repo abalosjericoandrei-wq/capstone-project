@@ -12,11 +12,11 @@ type CommerceManagementData = NonNullable<
 export async function getCommerceManagementDataAction(): Promise<
   ActionResult<CommerceManagementData>
 > {
-  const { supabase } = await requirePermission(
+  const { supabase, profile } = await requirePermission(
     PERMISSIONS.productsRead,
     '/admin/products'
   );
-  const result = await getCommerceManagementData(supabase);
+  const result = await getCommerceManagementData(supabase, profile.branch_id);
   if (!result.data) {
     return {
       success: false,

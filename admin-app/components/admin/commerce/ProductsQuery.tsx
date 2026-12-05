@@ -5,6 +5,9 @@ import { ProductManager } from '@/components/admin/commerce/ProductManager';
 import { ProductsLoadingSkeleton } from '@/components/admin/commerce/ProductsLoadingSkeleton';
 import { RealtimeStatus } from '@/components/realtime/RealtimeStatus';
 import { useRealtimeChanges } from '@/components/realtime/useRealtimeChanges';
+import { useDiscountRealtime } from '@/components/commerce/useDiscountRealtime';
+import { useQueryClient } from '@tanstack/react-query';
+import { adminDiscountQueryKey } from '@/data/commerce/discounts-client';
 import { Button } from '@/components/ui/Button';
 import {
   AdminProductsQueryError,
@@ -46,15 +49,20 @@ export function ProductsQuery({
     isBranchScopedStaff,
     assignedBranchId
   );
+  const queryClient = useQueryClient();
+  const discountState = useDiscountRealtime(() => queryClient.invalidateQueries({ queryKey: adminDiscountQueryKey }));
   const invalidateProducts = useInvalidateAdminProductsQuery();
   const refreshProducts = useCallback(() => {
     void invalidateProducts();
   }, [invalidateProducts]);
-  const realtimeState = useRealtimeChanges(
+  const stockState = useRealtimeChanges(
     `admin-products-${userId}`,
     INVENTORY_REALTIME_TABLES,
     refreshProducts
   );
+  const realtimeState = stockState === 'disconnected' || discountState === 'disconnected'
+    ? 'disconnected'
+    : stockState === 'connected' && discountState === 'connected' ? 'connected' : 'connecting';
 
   if (!query.data && query.isPending) {
     return <ProductsLoadingSkeleton canManageProducts={canManageProducts} />;

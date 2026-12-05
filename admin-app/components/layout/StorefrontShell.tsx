@@ -5,6 +5,7 @@ import { SmartLink } from "@/components/ui/SmartLink";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { useStorefrontDiscountRealtime } from "@/components/commerce/useDiscountRealtime";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UserNav } from "@/components/auth/UserNav";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -40,6 +41,7 @@ export function StorefrontShell({
   businessInfo,
   branches,
 }: StorefrontShellProps) {
+  useStorefrontDiscountRealtime();
   const pathname = usePathname();
   const activeLink = useStorefrontActiveLink(pathname);
   const hasPanoramicHero = pathname === "/";
@@ -235,6 +237,7 @@ export function StorefrontShell({
               <div className="flex shrink-0 items-center gap-1">
                 <SmartLink
                   href="/login"
+                  showPending
                   className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium hover:bg-accent"
                 >
                   Sign in

@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowLeftRight } from "lucide-react";
+import Image from "next/image";
+import { ArrowLeftRight, Package } from "lucide-react";
+import { getProductImageUrl } from "@/lib/commerce";
 import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import type { Database } from "@/types/database";
@@ -52,12 +54,26 @@ function StockBadge({
   );
 }
 
+function StockThumbnail({ path }: { path: string | null }) {
+  const src = getProductImageUrl(path);
+  return (
+    <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+      {src ? (
+        <Image src={src} alt="" width={40} height={40} unoptimized className="size-full object-cover" />
+      ) : (
+        <Package aria-hidden="true" className="size-4 text-muted-foreground" />
+      )}
+    </div>
+  );
+}
+
 export function BranchInventoryRows({
   products,
   variants,
   branches,
   activeTransferBranchIds,
   rows,
+  showBranch,
   canManage,
   stockFor,
   onView,
@@ -68,6 +84,7 @@ export function BranchInventoryRows({
   branches: Branch[];
   activeTransferBranchIds: string[];
   rows: Inventory[];
+  showBranch: boolean;
   canManage: boolean;
   stockFor: (row: Inventory) => InventoryStock;
   onView: (row: Inventory) => void;
@@ -105,9 +122,11 @@ export function BranchInventoryRows({
           <table className="w-full text-left text-sm">
             <thead className="border-b bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
-                <th scope="col" className="px-5 py-3.5">
-                  Branch
-                </th>
+                {showBranch && (
+                  <th scope="col" className="px-5 py-3.5">
+                    Branch
+                  </th>
+                )}
                 <th scope="col" className="px-5 py-3.5">
                   Product
                 </th>
@@ -136,11 +155,16 @@ export function BranchInventoryRows({
                     {...inventoryTrigger(row)}
                     className="cursor-pointer bg-card transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
+                    {showBranch && (
+                      <td className="px-5 py-3.5">
+                        {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
+                      </td>
+                    )}
                     <td className="px-5 py-3.5">
-                      {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {product?.name ?? "Inactive product"}
+                      <div className="flex items-center gap-3">
+                        <StockThumbnail path={variant?.image_path ?? product?.image_path ?? null} />
+                        <span>{product?.name ?? "Inactive product"}</span>
+                      </div>
                     </td>
                     <td className="px-5 py-3.5">
                       {variant?.name ?? "Inactive variant"}
@@ -202,7 +226,8 @@ export function BranchInventoryRows({
               className="cursor-pointer rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                <StockThumbnail path={variant?.image_path ?? product?.image_path ?? null} />
+                <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">
                     {product?.name ?? "Inactive product"}
                   </h3>
@@ -220,9 +245,11 @@ export function BranchInventoryRows({
                       </span>
                     )}
                   </p>
-                  <p className="mt-1 break-words text-xs text-muted-foreground">
-                    {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
-                  </p>
+                  {showBranch && (
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
+                      {branchById.get(row.branch_id)?.name ?? "Inactive branch"}
+                    </p>
+                  )}
                 </div>
                 <StockBadge stock={stockFor(row)} />
               </div>

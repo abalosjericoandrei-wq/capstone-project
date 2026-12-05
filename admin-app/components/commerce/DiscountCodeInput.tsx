@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { readStorefrontCoupon } from "@/data/commerce/discounts-client";
 import { previewProductDiscountAction } from "@/data/actions/product-discounts";
 import type { DiscountQuoteRow } from "@/lib/validations/product-discount";
 import { Button } from "@/components/ui/Button";
@@ -24,11 +25,11 @@ export function DiscountCodeInput({
   appliedCode?: string;
   fieldError?: string;
   disabled: boolean;
-  onApplied: (code: string, rows: DiscountQuoteRow[]) => void;
+  onApplied: (code: string, rows: DiscountQuoteRow[], expiresAt?: number | null) => void;
   onCleared: () => void;
 }) {
   const [code, setCode] = useState(appliedCode ?? "");
-  const [applied, setApplied] = useState(Boolean(appliedCode));
+  const applied = Boolean(appliedCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,11 +39,13 @@ export function DiscountCodeInput({
     setError(null);
     try {
       const couponCode = code.trim().toUpperCase();
-      const payload =
-        channel === "storefront"
-          ? { channel, couponCode, items }
-          : { channel, couponCode, phone: phone ?? "", items };
-      const result = await previewProductDiscountAction(payload);
+      if (channel === "storefront") {
+        const quote = await readStorefrontCoupon(couponCode, items);
+        setCode(couponCode);
+        onApplied(couponCode, quote.rows, quote.expiresAt);
+        return;
+      }
+      const result = await previewProductDiscountAction({ channel, couponCode, phone: phone ?? "", items });
       if (!result.success) {
         setError(result.error);
         return;
@@ -52,11 +55,10 @@ export function DiscountCodeInput({
         return;
       }
       setCode(couponCode);
-      setApplied(true);
       onApplied(couponCode, result.data);
     } catch (previewError) {
       console.error("Could not apply product discount code.", previewError);
-      setError("The coupon could not be checked. Please try again.");
+      setError(previewError instanceof Error ? previewError.message : "The coupon could not be checked. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -64,7 +66,6 @@ export function DiscountCodeInput({
 
   const clear = () => {
     setCode("");
-    setApplied(false);
     setError(null);
     onCleared();
   };
@@ -79,10 +80,8 @@ export function DiscountCodeInput({
             value={code}
             onChange={(event) => {
               setCode(event.target.value.toUpperCase());
-              if (applied) {
-                setApplied(false);
-                onCleared();
-              }
+              onCleared();
+              setError(null);
             }}
             maxLength={32}
             autoCapitalize="characters"

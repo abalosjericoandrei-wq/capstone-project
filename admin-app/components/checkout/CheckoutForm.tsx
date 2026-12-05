@@ -74,6 +74,7 @@ export function CheckoutForm({
     onApplied,
     onCleared,
     cartSignature,
+    couponError,
     catalogError,
     loadingCart,
     deliveryFee,
@@ -243,7 +244,7 @@ export function CheckoutForm({
           couponInput={
             <DiscountCodeInput
               key={cartSignature}
-              fieldError={fieldErrors?.couponCode?.join(" ")}
+              fieldError={fieldErrors?.couponCode?.join(" ") ?? couponError}
               channel="storefront"
               appliedCode={activePreview?.code}
               items={items.map(({ variantId, quantity }) => ({ variantId, quantity }))}

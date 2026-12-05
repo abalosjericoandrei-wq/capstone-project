@@ -7,7 +7,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/admin/:path*',
+    '/admin',
+    '/admin/((?!login/?$).*)',
     '/appointments/:path*',
     '/cart/:path*',
     '/notifications/:path*',
@@ -15,7 +16,6 @@ export const config = {
     '/profile/:path*',
     '/settings/:path*',
     '/checkout/:path*',
-    '/login',
     '/register',
     '/verify-email',
     '/forgot-password',
@@ -28,7 +28,7 @@ export const config = {
     '/api/admin/crm/follow-ups',
     '/api/support-chat/messenger-image',
     {
-      source: '/((?!api/|_next/|.*\\.[^/]+$).*)',
+      source: '/((?!login/?$|admin/login/?$|api/|_next/|.*\\.[^/]+$).*)',
       has: [{ type: 'header', key: 'next-action' }],
     },
   ],

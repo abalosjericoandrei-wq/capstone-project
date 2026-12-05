@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
+import { authCookieKey, isAuthCookie, withAuthDeadline } from '@/data/auth/session-lifecycle';
 import { cookies } from 'next/headers';
 import type { Database } from '@/types/database';
 
@@ -38,4 +39,17 @@ export async function createClient() {
       },
     },
   });
+}
+export async function discardSignIn(client: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    await withAuthDeadline(client.auth.signOut({ scope: 'local' }));
+  } catch {
+    // Clear the local session even when the revocation request fails.
+  } finally {
+    const cookieStore = await cookies();
+    const key = authCookieKey(getSupabaseConfig().url);
+    for (const { name } of cookieStore.getAll()) {
+      if (isAuthCookie(name, key)) cookieStore.set(name, '', { path: '/', maxAge: 0 });
+    }
+  }
 }

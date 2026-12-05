@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useState, type KeyboardEvent } from "react";
 import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
 import { Modal } from "@/components/ui/Modal";
-import type { ProductDiscountAdminRow } from "@/lib/validations/product-discount";
 import type { Database } from "@/types/database";
 
 type Product = Database["public"]["Tables"]["products"]["Row"];
@@ -61,9 +60,9 @@ export function ProductManager({
   ebikeUnits,
   inventoryMovements,
   transfers,
+  pendingTransferReceiptCount,
   transferItems,
   transferUnits,
-  productDiscounts,
   userId,
   canManageProducts,
   canModerateProductReviews,
@@ -80,13 +79,13 @@ export function ProductManager({
   ebikeUnits: Unit[];
   inventoryMovements: Movement[];
   transfers: Transfer[];
+  pendingTransferReceiptCount: number;
   transferItems: TransferItem[];
   transferUnits: {
     transferItemId: string;
     serial_number: string | null;
     motor_number: string | null;
   }[];
-  productDiscounts: ProductDiscountAdminRow[];
   userId: string;
   canManageProducts: boolean;
   canModerateProductReviews: boolean;
@@ -214,6 +213,7 @@ export function ProductManager({
             ebikeUnits={ebikeUnits}
             inventoryMovements={inventoryMovements}
             transfers={transfers}
+            pendingTransferReceiptCount={pendingTransferReceiptCount}
             transferItems={transferItems}
             transferUnits={transferUnits}
             canManageProducts={canManageProducts}
@@ -244,7 +244,7 @@ export function ProductManager({
       >
         {selectedTab === "discounts" && (
           <ProductDiscountsTab
-            discounts={productDiscounts}
+            userId={userId}
             products={products}
             variants={variants}
             categories={categories}

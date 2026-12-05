@@ -150,7 +150,7 @@ export function StorefrontFooter({
                 </>
               ) : (
                 <>
-                  <SmartLink href="/login">Sign in</SmartLink>
+                  <SmartLink href="/login" showPending>Sign in</SmartLink>
                   <SmartLink href="/register">Join us</SmartLink>
                 </>
               )}

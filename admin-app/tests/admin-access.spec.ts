@@ -59,7 +59,7 @@ test("full-access admin can render every static admin route in order", async ({ 
   if (!admin) return;
   test.setTimeout(sweepTimeout);
 
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   const pageErrors: string[] = [];
   let visiting = "/admin";
   page.on("pageerror", (error) => pageErrors.push(`${visiting}: ${error.message}`));
@@ -111,7 +111,7 @@ test("signed-out visitors are redirected from every static admin route", async (
   for (const { path } of adminRoutes) {
     await test.step(path, async () => {
       await page.goto(path);
-      await expect(page).toHaveURL((url) => url.pathname === "/login");
+      await expect(page).toHaveURL((url) => url.pathname === "/admin/login");
       await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     });
   }
@@ -138,7 +138,7 @@ test("admin filters reuse the current route and keep controls visible", async ({
   test.skip(!admin, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
   if (!admin) return;
   test.setTimeout(90_000);
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
 
   const routeRequests: string[] = [];
   const main = page.getByRole("main");
@@ -199,7 +199,7 @@ test("admin realtime routes can remount during sidebar navigation", async ({ pag
   page.on("console", (message) => {
     if (message.type() === "error") recordError(message.text());
   });
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   await page.goto("/admin");
 
   const sidebar = page.getByRole("complementary", { name: "Sidebar navigation" });
@@ -216,7 +216,7 @@ test("admin realtime routes can remount during sidebar navigation", async ({ pag
 test("customer releases reuses the gallery on repeat sidebar navigation", async ({ page }) => {
   test.skip(!admin, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
   if (!admin) return;
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   const main = page.getByRole("main");
   const releaseLink = page.getByRole("link", { name: "Customer releases", exact: true }).filter({ visible: true }).first();
   await releaseLink.click();

@@ -1,4 +1,4 @@
-import { isWithinRoute, normalizeAuthDestination, PROTECTED_CUSTOMER_ROUTES } from '@/lib/customer-routes';
+import { isWithinRoute, LOGIN_PATHS, normalizeAuthDestination, PROTECTED_CUSTOMER_ROUTES, type LoginPortal } from '@/lib/customer-routes';
 import type { UserProfile } from '@/types/database';
 
 export const PERMISSIONS = {
@@ -88,4 +88,24 @@ export function signInDestination(
   if (isCustomerDestination && hasPermission(profile, PERMISSIONS.storefrontAccess)) return destination;
 
   return home;
+}
+
+export function portalSignInDestination(
+  portal: LoginPortal,
+  profile: Parameters<typeof surfaceHome>[0],
+  requested: unknown,
+) {
+  if (portal === 'staff' ? !isStaff(profile) : !isCustomer(profile)) return null;
+  const destination = signInDestination(profile, requested);
+  const pathname = destination.split(/[?#]/, 1)[0];
+  if (portal === 'customer') return isWithinRoute(pathname, '/admin') ? '/' : destination;
+  return isWithinRoute(pathname, '/admin') && !isWithinRoute(pathname, LOGIN_PATHS.staff)
+    ? destination
+    : '/admin';
+}
+
+export function portalSignInError(portal: LoginPortal, scope?: UserProfile['scope']) {
+  if (portal === 'staff') return 'Authorized staff only. Use Customer Login for a customer account.';
+  if (scope === 'staff') return 'Use the Admin & Staff Portal to sign in with a staff account.';
+  return 'Your account does not have access to Customer Login.';
 }

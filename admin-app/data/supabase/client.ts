@@ -1,7 +1,32 @@
 'use client';
 
-import { createBrowserClient } from '@supabase/ssr';
+import { createBrowserClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
+import { authCookieKey, isAuthCookie, isSessionCookie } from '@/data/auth/session-lifecycle';
 import type { Database } from '@/types/database';
+
+let signingOut = false;
+
+export function beginBrowserSignOut() {
+  signingOut = true;
+}
+
+export function clearBrowserAuthCookies() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return;
+  const key = authCookieKey(url);
+  for (const { name } of parseCookieHeader(document.cookie)) {
+    if (isAuthCookie(name, key)) {
+      document.cookie = serializeCookieHeader(name, '', { path: '/', maxAge: 0 });
+    }
+  }
+}
+
+export function hasBrowserSessionCookie() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return false;
+  const key = authCookieKey(url);
+  return parseCookieHeader(document.cookie).some(({ name }) => isSessionCookie(name, key));
+}
 
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,5 +40,25 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient<Database>(url, key);
+  return createBrowserClient<Database>(url, key, typeof document === 'undefined' ? undefined : {
+    global: {
+      fetch(input, init) {
+        // Keep the direct Supabase revocation request alive during navigation.
+        const url = new URL(input instanceof Request ? input.url : input, window.location.origin);
+        return fetch(input, signingOut && url.pathname.endsWith('/auth/v1/logout')
+          ? { ...init, keepalive: true }
+          : init);
+      },
+    },
+    cookies: {
+      getAll: () => parseCookieHeader(document.cookie),
+      setAll(cookies) {
+        const storageKey = authCookieKey(url);
+        for (const { name, value, options } of cookies) {
+          if (signingOut && isAuthCookie(name, storageKey) && options.maxAge !== 0) continue;
+          document.cookie = serializeCookieHeader(name, value, options);
+        }
+      },
+    },
+  });
 }

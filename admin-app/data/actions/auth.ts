@@ -4,10 +4,11 @@ import { authenticatorVerificationPath, getPasswordResetStatus } from '@/data/au
 import { mapPasswordRateLimit, passwordRateLimitError } from '@/data/auth/password-auth-errors';
 import { beginPasswordLogin, finishPasswordLogin, reservePasswordReset } from '@/data/auth/password-auth-rate-limit';
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/data/supabase/server";
+import { createClient, discardSignIn } from "@/data/supabase/server";
 import { queueWelcomeEmail } from "@/data/email/welcome-email";
 import { getSiteUrl } from "@/lib/site-url";
-import { signInDestination } from "@/lib/permissions";
+import { portalSignInDestination, portalSignInError } from "@/lib/permissions";
+import type { LoginPortal } from "@/lib/customer-routes";
 import {
   loginSchema,
   registerSchema,
@@ -25,8 +26,17 @@ export type ActionResult<T = undefined> =
       rateLimited?: boolean;
     };
 
-export async function loginAction(
+export async function loginAction(formData: FormData) {
+  return signIn(formData, 'customer');
+}
+
+export async function staffLoginAction(formData: FormData) {
+  return signIn(formData, 'staff');
+}
+
+async function signIn(
   formData: FormData,
+  portal: LoginPortal,
 ): Promise<ActionResult<{ redirectTo: string; requiresVerification?: boolean }>> {
   const supabase = await createClient();
 
@@ -43,6 +53,7 @@ export async function loginAction(
     };
   }
 
+  let signedIn = false;
   try {
     const attempt = await beginPasswordLogin(validation.data.email);
     if (!attempt) return {
@@ -54,7 +65,10 @@ export async function loginAction(
     const { data, error } = await (async () => {
       try {
         const result = await supabase.auth.signInWithPassword(validation.data);
-        if (!result.error) outcome = 'success';
+        if (!result.error) {
+          signedIn = true;
+          outcome = 'success';
+        }
         else if (result.error.code === 'invalid_credentials') outcome = 'failed';
         return result;
       } finally {
@@ -81,10 +95,15 @@ export async function loginAction(
       .eq("id", data.user.id)
       .single();
 
-    const redirectTo = signInDestination(profile, formData.get("redirectTo"));
+    const redirectTo = portalSignInDestination(portal, profile, formData.get("redirectTo"));
+    if (!redirectTo) {
+      await discardSignIn(supabase);
+      return { success: false, error: portalSignInError(portal, profile?.scope) };
+    }
 
     const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel(data.session.access_token);
     if (assurance.error) {
+      await discardSignIn(supabase);
       return { success: false, error: "Could not check your sign-in security. Please try again." };
     }
     if (assurance.data.nextLevel === 'aal2' && assurance.data.currentLevel !== 'aal2') {
@@ -94,9 +113,9 @@ export async function loginAction(
       } };
     }
 
-    revalidatePath("/", "layout");
     return { success: true, data: { redirectTo } };
   } catch {
+    if (signedIn) await discardSignIn(supabase);
     return { success: false, error: "Something went wrong. Please try again." };
   }
 }

@@ -230,6 +230,7 @@ export function BranchInventorySection({
           branches={branches}
           activeTransferBranchIds={transferBranches.filter(({ active }) => active).map(({ id }) => id)}
           rows={pageRows}
+          showBranch={selectedBranchId === "all"}
           canManage={canManageProducts}
           stockFor={stockFor}
           onView={setSelected}

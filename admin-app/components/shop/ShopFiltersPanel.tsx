@@ -48,7 +48,7 @@ export function ShopFiltersPanel({
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Name or description" leadingIcon={<Search className="size-4" />} />
         <Select id={`${idPrefix}-branch`} label="Branch" value={branch}
-          onValueChange={onBranchChange} className="min-h-11 bg-background">
+          onValueChange={onBranchChange} className="min-h-11">
           <option value="all">All Branches</option>
           {branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </Select>
@@ -65,7 +65,7 @@ export function ShopFiltersPanel({
           label="Sort"
           value={sort}
           onValueChange={(value) => onSortChange(value as ShopSort)}
-          className="min-h-11 bg-background"
+          className="min-h-11"
         >
           <option value="featured">Featured</option>
           <option value="price-asc">Price: Low to high</option>

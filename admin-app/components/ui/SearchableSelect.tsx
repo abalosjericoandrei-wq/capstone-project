@@ -130,7 +130,7 @@ export function SearchableSelect({
       id={listId}
       role="listbox"
       style={dialogPopup?.style}
-      className={`${dialogPopup ? "fixed z-50" : "absolute z-20 mt-1 max-h-60 w-full"} overflow-y-auto overscroll-contain rounded-md border bg-popover p-1 text-popover-foreground shadow-md`}
+      className={`${dialogPopup ? "fixed z-50" : "absolute z-20 mt-1 max-h-60 w-full"} overflow-y-auto overscroll-contain rounded-md border bg-card p-1 text-foreground shadow-md`}
     >
       {filteredOptions.length ? (
         filteredOptions.map((option, index) => (

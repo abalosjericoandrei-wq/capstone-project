@@ -2,9 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { SmartLink } from "@/components/ui/SmartLink";
-import { useRouter } from "next/navigation";
 import { CalendarDays, CircleHelp, Package, LogOut, User, Shield } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   DropdownMenu,
@@ -24,8 +22,7 @@ interface UserNavProps {
 }
 
 export function UserNav({ user, showHelp = false }: UserNavProps) {
-  const router = useRouter();
-  const { user: clientUser, signOut } = useAuth();
+  const { user: clientUser, isSigningOut, signOut } = useAuth();
 
   const displayUser = clientUser ?? user;
 
@@ -38,16 +35,6 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
       .slice(0, 2) ||
     displayUser?.email?.[0]?.toUpperCase() ||
     "U";
-
-  const handleLogout = async () => {
-    try {
-      await signOut();
-      router.push("/login");
-      router.refresh();
-    } catch {
-      toast.error("Could not sign out. Please try again.");
-    }
-  };
 
   if (!displayUser) {
     return null;
@@ -152,11 +139,15 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={handleLogout}
+          disabled={isSigningOut}
+          onSelect={(event) => {
+            event.preventDefault();
+            void signOut();
+          }}
           className="flex items-center gap-2 text-destructive focus:text-destructive"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
-          Log out
+          {isSigningOut ? 'Signing out\u2026' : 'Log out'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

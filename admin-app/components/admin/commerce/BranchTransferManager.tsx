@@ -35,6 +35,7 @@ export function BranchTransferManager({
   transferUnits,
   canManage,
   assignedBranchId,
+  hidden,
   transferRequest,
   onCloseTransfer,
 }: {
@@ -47,6 +48,7 @@ export function BranchTransferManager({
   transferUnits: { transferItemId: string; serial_number: string | null; motor_number: string | null }[];
   canManage: boolean;
   assignedBranchId: string | null;
+  hidden: boolean;
   transferRequest: { sourceBranchId: string; variantId: string } | null;
   onCloseTransfer: () => void;
 }) {
@@ -86,63 +88,65 @@ export function BranchTransferManager({
   };
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-5">
-      <div>
-        <h2 className="text-xl font-semibold">Branch transfers</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Dispatch removes stock from the source; receipt adds it to the destination.</p>
-      </div>
-      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-      {!transfers.length ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No branch transfers yet.</p>
-      ) : (
-        <ul className="divide-y">
-          {pageItems.map((transfer) => {
-            const items = transferItems.filter((item) => item.transfer_id === transfer.id);
-            return (
-              <li key={transfer.id} className="space-y-2 py-4 first:pt-0">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">
-                      {branchName.get(transfer.source_branch_id)} <span aria-hidden="true">→</span> {branchName.get(transfer.destination_branch_id)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(transfer.dispatched_at).toLocaleString()} · {transfer.status.replace('_', ' ')}
-                    </p>
+    <>
+      <section hidden={hidden} className="space-y-4 rounded-xl border bg-card p-5">
+        <div>
+          <h2 className="text-xl font-semibold">Branch transfers</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Dispatch removes stock from the source; receipt adds it to the destination.</p>
+        </div>
+        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        {!transfers.length ? (
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No branch transfers yet.</p>
+        ) : (
+          <ul className="divide-y">
+            {pageItems.map((transfer) => {
+              const items = transferItems.filter((item) => item.transfer_id === transfer.id);
+              return (
+                <li key={transfer.id} className="space-y-2 py-4 first:pt-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">
+                        {branchName.get(transfer.source_branch_id)} <span aria-hidden="true">→</span> {branchName.get(transfer.destination_branch_id)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(transfer.dispatched_at).toLocaleString()} · {transfer.status.replace('_', ' ')}
+                      </p>
+                    </div>
+                    {canManage && transfer.status === 'in_transit'
+                      && (!assignedBranchId || transfer.destination_branch_id === assignedBranchId) && (
+                      <Button type="button" size="sm" loading={receivingId === transfer.id} onClick={() => receive(transfer.id)}>
+                        <ArrowDownToLine className="mr-2 h-4 w-4" aria-hidden="true" /> Receive
+                      </Button>
+                    )}
+                    {transfer.status === 'received' && <span className="text-sm text-muted-foreground">Received</span>}
                   </div>
-                  {canManage && transfer.status === 'in_transit'
-                    && (!assignedBranchId || transfer.destination_branch_id === assignedBranchId) && (
-                    <Button type="button" size="sm" loading={receivingId === transfer.id} onClick={() => receive(transfer.id)}>
-                      <ArrowDownToLine className="mr-2 h-4 w-4" aria-hidden="true" /> Receive
-                    </Button>
-                  )}
-                  {transfer.status === 'received' && <span className="text-sm text-muted-foreground">Received</span>}
-                </div>
-                <ul className="space-y-1 text-sm text-muted-foreground">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      {variantName.get(item.variant_id) ?? 'Variant'} · {item.quantity}
-                      {transferUnits.some((unit) =>
-                        unit.transferItemId === item.id && unit.serial_number
-                      ) && (
-                        <span className="block text-xs">
-                          {transferUnits
-                            .filter((unit) => unit.transferItemId === item.id && unit.serial_number)
-                            .map((unit) => `${unit.serial_number} (motor ${unit.motor_number})`)
-                            .join(', ')}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {transfer.note && <p className="text-sm">{transfer.note}</p>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {transfers.length > 0 && (
-        <TablePagination page={currentPage} pageSize={pageSize} total={transfers.length} onPageChange={setPage} />
-      )}
+                  <ul className="space-y-1 text-sm text-muted-foreground">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        {variantName.get(item.variant_id) ?? 'Variant'} · {item.quantity}
+                        {transferUnits.some((unit) =>
+                          unit.transferItemId === item.id && unit.serial_number
+                        ) && (
+                          <span className="block text-xs">
+                            {transferUnits
+                              .filter((unit) => unit.transferItemId === item.id && unit.serial_number)
+                              .map((unit) => `${unit.serial_number} (motor ${unit.motor_number})`)
+                              .join(', ')}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {transfer.note && <p className="text-sm">{transfer.note}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {transfers.length > 0 && (
+          <TablePagination page={currentPage} pageSize={pageSize} total={transfers.length} onPageChange={setPage} />
+        )}
+      </section>
       <Modal
         open={transferRequest !== null}
         title="Transfer inventory"
@@ -166,6 +170,6 @@ export function BranchTransferManager({
           />
         )}
       </Modal>
-    </section>
+    </>
   );
 }

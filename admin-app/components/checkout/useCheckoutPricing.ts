@@ -2,7 +2,7 @@
 
 import { getCheckoutCartPricing } from '@/data/commerce/checkout-pricing';
 import { useCartVariantsQuery } from '@/data/commerce/catalog-client';
-import { useDiscountQuote } from '@/components/commerce/useDiscountQuote';
+import { useStorefrontCoupon } from '@/components/checkout/useStorefrontCoupon';
 import type { CheckoutOptions } from '@/data/commerce/checkout-options';
 import type { Fulfillment } from '@/types/commerce-tables';
 
@@ -30,7 +30,7 @@ export function useCheckoutPricing({
   const cartSignature = JSON.stringify(items.map(
     ({ variantId, quantity }) => [variantId, quantity]
   ));
-  const { activePreview, onApplied, onCleared } = useDiscountQuote(cartSignature);
+  const { activePreview, onApplied, onCleared, couponError, checkingCoupon } = useStorefrontCoupon(items, cartSignature);
 
   const pricing = getCheckoutCartPricing({
     items,
@@ -49,6 +49,7 @@ export function useCheckoutPricing({
     onCleared,
     cartSignature,
     catalogError,
-    loadingCart,
+    loadingCart: loadingCart || checkingCoupon,
+    couponError,
   };
 }

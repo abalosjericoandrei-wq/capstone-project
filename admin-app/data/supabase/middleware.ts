@@ -1,12 +1,11 @@
-import { isWithinRoute, PROTECTED_CUSTOMER_ROUTES } from "@/lib/customer-routes";
+import { isWithinRoute, LOGIN_PATHS, loginPathForDestination, PROTECTED_CUSTOMER_ROUTES } from "@/lib/customer-routes";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authenticatorDestination, authenticatorVerificationPath, needsAuthenticatorVerification } from '@/data/auth/mfa';
+import { authenticatorVerificationPath, needsAuthenticatorVerification } from '@/data/auth/mfa';
 import { hasPermission, isStaff, PERMISSIONS, surfaceHome } from "@/lib/permissions";
 
 const PROTECTED_PATHS = [...PROTECTED_CUSTOMER_ROUTES, "/admin"];
 const AUTH_PATHS = [
-  "/login",
   "/register",
   "/verify-email",
   "/forgot-password",
@@ -72,7 +71,9 @@ function insufficientRedirect(
 }
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname.replace(/\/$/, '') || '/';
   let supabaseResponse = NextResponse.next({ request });
+  if (pathname === LOGIN_PATHS.customer || pathname === LOGIN_PATHS.staff) return supabaseResponse;
   const { url, key } = getSupabaseConfig();
 
   const supabase = createServerClient(url, key, {
@@ -97,21 +98,18 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
   const isProtected = matches(pathname, PROTECTED_PATHS);
   const isAuthPage = matches(pathname, AUTH_PATHS);
   const isStorefrontPage = matches(pathname, PROTECTED_CUSTOMER_ROUTES);
 
   if (isProtected && !user) {
-    const url = new URL("/login", request.url);
+    const url = new URL(loginPathForDestination(pathname), request.url);
     url.searchParams.set("redirect", pathname + request.nextUrl.search);
     return redirectWithCookies(url, supabaseResponse);
   }
 
-  if (user && (isProtected || pathname === "/login") && await needsAuthenticatorVerification(supabase.auth, user)) {
-    const destination = isAuthPage
-      ? authenticatorDestination(request.nextUrl.searchParams.get("redirect") ?? undefined)
-      : pathname + request.nextUrl.search;
+  if (user && isProtected && await needsAuthenticatorVerification(supabase.auth, user)) {
+    const destination = pathname + request.nextUrl.search;
     return redirectWithCookies(new URL(authenticatorVerificationPath(destination), request.url), supabaseResponse);
   }
 

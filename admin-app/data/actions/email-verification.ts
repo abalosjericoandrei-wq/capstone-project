@@ -2,7 +2,7 @@
 
 import { isVerificationRateLimited } from '@/data/auth/verification-email';
 import { revalidatePath } from 'next/cache';
-import { createClient } from '@/data/supabase/server';
+import { createClient, discardSignIn } from '@/data/supabase/server';
 import { queueWelcomeEmail } from '@/data/email/welcome-email';
 import { getSiteUrl } from '@/lib/site-url';
 import { surfaceHome } from '@/lib/permissions';
@@ -53,6 +53,11 @@ export async function verifySignupOtpAction(
       .select('scope, is_full_access, permissions')
       .eq('id', data.user.id)
       .single();
+
+    if (profile?.scope === 'staff') {
+      await discardSignIn(supabase);
+      return { success: true, data: { redirectTo: '/login?notice=staff_email_verified' } };
+    }
 
     revalidatePath('/', 'layout');
     if (profile?.scope === 'customer') queueWelcomeEmail(data.user);

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminDiscountQueryKey, readAdminDiscounts } from '@/data/commerce/discounts-client';
 import { Pencil, Plus } from 'lucide-react';
 import { ProductDiscountEditor } from '@/components/admin/commerce/ProductDiscountEditor';
 import { Button } from '@/components/ui/Button';
@@ -13,19 +15,29 @@ type Product = Database['public']['Tables']['products']['Row'];
 type Variant = Database['public']['Tables']['product_variants']['Row'];
 type Category = Database['public']['Tables']['product_categories']['Row'];
 
+const emptyDiscounts: ProductDiscountAdminRow[] = [];
+
 export function ProductDiscountsTab({
-  discounts,
+  userId,
   products,
   variants,
   categories,
   canManageProducts,
 }: {
-  discounts: ProductDiscountAdminRow[];
+  userId: string;
   products: Product[];
   variants: Variant[];
   categories: Category[];
   canManageProducts: boolean;
 }) {
+  const discountsQuery = useQuery({
+    queryKey: [...adminDiscountQueryKey, userId],
+    queryFn: readAdminDiscounts,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const discounts = discountsQuery.data ?? emptyDiscounts;
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<ProductDiscountAdminRow | null | undefined>();
   const [now, setNow] = useState<number | null>(null);
 
@@ -67,7 +79,14 @@ export function ProductDiscountsTab({
           </Button>
         )}
       </header>
-      {discounts.length ? (
+      {discountsQuery.isError && (
+        <p className="text-sm text-destructive" role="alert">
+          Discounts could not be refreshed. <Button type="button" variant="outline" size="sm" onClick={() => void discountsQuery.refetch()}>Retry</Button>
+        </p>
+      )}
+      {discountsQuery.isPending ? (
+        <p className="text-sm text-muted-foreground" role="status">Loading discounts...</p>
+      ) : discounts.length ? (
         <ul className="divide-y rounded-xl border bg-card">
           {discounts.map((discount) => {
             const status = now === null ? null : getDiscountStatus(discount, now);
@@ -124,7 +143,7 @@ export function ProductDiscountsTab({
         </ul>
       ) : (
         <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-          No discounts yet. Add one to create an automatic offer or coupon.
+          {discountsQuery.isError ? "No discount data available." : "No discounts yet. Add one to create an automatic offer or coupon."}
         </p>
       )}
       <Modal
@@ -141,7 +160,10 @@ export function ProductDiscountsTab({
             variants={variants}
             categories={categories}
             onCancel={() => setSelected(undefined)}
-            onSaved={() => setSelected(undefined)}
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: adminDiscountQueryKey });
+              setSelected(undefined);
+            }}
           />
         )}
       </Modal>
