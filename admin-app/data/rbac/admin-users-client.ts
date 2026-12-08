@@ -12,13 +12,14 @@ export function useAdminUsersQuery(
   canManage: boolean,
   search: string | undefined,
   roleId: string | undefined,
-  page: number
+  page: number,
+  branchId?: string,
 ) {
   return useQuery({
-    queryKey: [...adminUsersQueryKey, userId, canManage, search, roleId, page],
+    queryKey: [...adminUsersQueryKey, userId, canManage, search, roleId, page, branchId],
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const result = await getAdminUsersAction({ search, roleId, page });
+      const result = await getAdminUsersAction({ search, roleId, page, branchId });
       if (!result.success) throw new AdminUsersQueryError(result.error);
       return result.data;
     },

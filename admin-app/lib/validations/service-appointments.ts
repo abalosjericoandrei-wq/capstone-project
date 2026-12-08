@@ -133,8 +133,20 @@ export const staffServiceAppointmentUpdateSchema = z.object({
   scheduledAt: z.string().datetime({ offset: true }).nullable(),
   assignedTechnicianId: z.string().uuid().nullable(),
   estimateMinor: z.number().int().min(0).nullable(),
-  finalTotalMinor: z.number().int().min(0).nullable(),
+  finalTotalMinor: z.number().int().min(0).max(2147483647).nullable(),
+  settlement: z.object({
+    outcome: z.enum(['paid', 'warranty_covered', 'no_charge']),
+    method: z.enum(['cash', 'online', 'home_credit', 'other']).nullable(),
+    reference: z.string().trim().max(120).nullable(),
+  }).strict().optional(),
 }).strict().superRefine((value, context) => {
+  const settlement = value.settlement;
+  if (settlement && (value.status !== 'completed' ||
+    (settlement.outcome === 'paid'
+      ? !settlement.method || !value.finalTotalMinor
+      : value.finalTotalMinor !== 0 || settlement.method !== null || Boolean(settlement.reference)))) {
+    context.addIssue({ code: 'custom', path: ['settlement'], message: 'Enter a payment method and positive total for paid service, or a zero total for a free release.' });
+  }
   if (
     value.status === 'requested' &&
     (value.scheduledAt !== null || value.assignedTechnicianId !== null)
@@ -162,7 +174,7 @@ export type StaffAppointmentView = (typeof STAFF_APPOINTMENT_VIEWS)[number];
 
 export const serviceAppointmentFiltersSchema = z.object({
   view: z.preprocess((view) => view === 'all' ? 'history' : view, z.enum(STAFF_APPOINTMENT_VIEWS).optional()),
-  status: z.union([z.enum(SERVICE_APPOINTMENT_STATUSES), z.literal('')]).catch(''),
+  status: z.union([z.enum(SERVICE_APPOINTMENT_STATUSES), z.literal('cancelled_group'), z.literal('')]).catch(''),
   branchId: z.union([z.string().uuid(), z.literal('')]).catch(''),
   date: z.union([z.iso.date(), z.literal('')]).catch(''),
   search: z.string().trim().max(100).catch(''),
@@ -174,9 +186,14 @@ export type ServiceAppointmentFilters = z.infer<
 export const serviceAppointmentIdSchema = z.string().uuid();
 
 export const assignedServiceAppointmentStatusSchema = z.object({
+  workSummary: z.string().trim().min(3).max(2000).optional(),
+  partsReplaced: z.string().trim().max(1000).optional(),
   appointmentId: z.string().uuid(),
   status: z.enum(['in_service', 'ready_for_pickup', 'completed', 'no_show']),
-}).strict();
+}).strict().refine(({ status, workSummary }) =>
+  (status !== 'ready_for_pickup' && status !== 'completed') || Boolean(workSummary),
+  { path: ['workSummary'], message: 'Enter a service work summary before finishing.' },
+);
 
 export const serviceAppointmentNoteSchema = z.object({
   appointmentId: z.string().uuid(),

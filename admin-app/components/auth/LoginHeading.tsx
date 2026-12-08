@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-import { LOGIN_PATHS, loginPathForDestination, type LoginPortal } from '@/lib/customer-routes';
+import { isAdminDestination, LOGIN_PATHS, type LoginPortal } from '@/lib/customer-routes';
 
 export function LoginHeading({ portal, redirect }: { portal: LoginPortal; redirect: string | null }) {
   const clicks = useRef({ count: 0, startedAt: 0 });
@@ -10,7 +10,7 @@ export function LoginHeading({ portal, redirect }: { portal: LoginPortal; redire
   const openStaffPortal = useCallback(() => {
     if (revealed.current) return;
     revealed.current = true;
-    const query = redirect && loginPathForDestination(redirect) === LOGIN_PATHS.staff
+    const query = redirect && isAdminDestination(redirect)
       ? '?' + new URLSearchParams({ redirect })
       : '';
     window.location.assign(LOGIN_PATHS.staff + query);
@@ -21,7 +21,7 @@ export function LoginHeading({ portal, redirect }: { portal: LoginPortal; redire
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing ||
           !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey ||
-          event.key.toLowerCase() !== 'a') return;
+          event.key.toLowerCase() !== 'y') return;
       if (event.target instanceof Element &&
           event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return;
       event.preventDefault();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ProductManager } from '@/components/admin/commerce/ProductManager';
 import { ProductsLoadingSkeleton } from '@/components/admin/commerce/ProductsLoadingSkeleton';
 import { RealtimeStatus } from '@/components/realtime/RealtimeStatus';
@@ -43,6 +44,11 @@ export function ProductsQuery({
   isBranchScopedStaff: boolean;
   assignedBranchId: string | null;
 }) {
+  const params = useSearchParams();
+  const stockFilter = params.get("filter") === "out-of-stock";
+  const stockSearch = params.get("tab") === "stock" ? params.get("q") ?? "" : "";
+  const requestedBranch = params.get("branch");
+  const openStock = stockFilter || params.get("tab") === "stock" || Boolean(requestedBranch);
   const query = useCommerceManagementQuery(
     userId,
     canManageProducts,
@@ -108,6 +114,8 @@ export function ProductsQuery({
         </div>
       )}
       <ProductManager
+        key={JSON.stringify([openStock, stockFilter, stockSearch, requestedBranch])}
+        openStock={openStock}
         {...query.data}
         userId={userId}
         canManageProducts={canManageProducts}

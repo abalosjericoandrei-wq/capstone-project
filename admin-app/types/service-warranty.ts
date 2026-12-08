@@ -66,7 +66,13 @@ export type WarrantyReturn = {
 
 export type WarrantyReturnSaved = Pick<WarrantyReturn, 'reason' | 'disposition' | 'note' | 'recorded_at' | 'recorded_by' | 'update_id'>;
 
+export type StaffWarrantyPreview = {
+  serial: string | null; model: string | null; order_number: string | null;
+  handover_on: string | null; deadline: string | null; timing: WarrantyDetails['timing'] | 'multiple_matches';
+};
+
 export type ServiceWarrantyFunctions = {
+  preview_staff_service_warranty: { Args: { p_appointment_id: string }; Returns: StaffWarrantyPreview[] };
   list_warranty_returns: {
     Args: { p_before_at: string | null; p_before_id: string | null }; Returns: WarrantyReturn[];
   };
@@ -93,6 +99,6 @@ export type ServiceWarrantyFunctions = {
   review_service_warranty: {
     Args: { p_appointment_id: string; p_decision: Exclude<WarrantyDecision, 'under_review'>; p_note: string }; Returns: undefined;
   };
-  link_service_warranty_unit: { Args: { p_appointment_id: string; p_serial: string }; Returns: undefined };
+  link_service_warranty_unit: { Args: { p_appointment_id: string; p_serial: string; p_allow_override?: boolean }; Returns: undefined };
   staff_warranty_appointment_ids: { Args: { p_appointment_ids: string[] }; Returns: { appointment_id: string }[] };
 };

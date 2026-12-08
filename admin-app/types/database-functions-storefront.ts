@@ -183,6 +183,13 @@ export type DatabaseStorefrontFunctions = {
     Args: Record<PropertyKey, never>;
     Returns: { id: string; name: string }[];
   };
+  staff_service_schedule_availability: {
+    Args: { p_branch_id: string; p_week_start: string };
+    Returns: {
+      hours: { day_of_week: number; is_open: boolean; opens_at: string | null; closes_at: string | null }[];
+      closures: { starts_at: string; ends_at: string }[];
+    };
+  };
   service_appointment_technician_options: {
     Args: { p_branch_id: string };
     Returns: { id: string; name: string }[];
@@ -191,8 +198,12 @@ export type DatabaseStorefrontFunctions = {
     Args: { p_technician_ids: string[] };
     Returns: { id: string; name: string }[];
   };
+  service_appointment_requires_warranty_decision: {
+    Args: { p_appointment_id: string };
+    Returns: boolean;
+  };
   set_assigned_service_appointment_status: {
-    Args: { p_appointment_id: string; p_status: string };
+    Args: { p_appointment_id: string; p_status: string; p_work_summary?: string; p_parts_replaced?: string };
     Returns: boolean;
   };
 };

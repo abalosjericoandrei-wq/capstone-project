@@ -142,17 +142,20 @@ export function canManagePermissions(
 }
 
 export function buildUsersHref({
+  branchId,
   page = 1,
   search,
   roleId,
 }: {
   page?: number;
+  branchId?: string;
   search?: string;
   roleId?: string;
 }): string {
   const params = new URLSearchParams();
   if (search) params.set('q', search);
   if (roleId) params.set('role', roleId);
+  if (branchId) params.set('branch', branchId);
   if (page > 1) params.set('page', String(page));
 
   const query = params.toString();

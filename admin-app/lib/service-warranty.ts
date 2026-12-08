@@ -28,8 +28,12 @@ export function formatWarrantyTimestamp(timestamp: string) {
   return manilaDateTime.format(new Date(timestamp));
 }
 
-export function canStartStaffWarrantyReview(status: ServiceAppointmentStatus) {
-  return status === 'in_service' || status === 'ready_for_pickup' || status === 'completed';
+export function canRecordWarrantyDecision(status: ServiceAppointmentStatus) {
+  return status === 'in_service' || status === 'ready_for_pickup';
+}
+
+export function warrantyDecisionRequiresNote(decision: WarrantyDecision) {
+  return decision === 'paid_repair' || decision === 'replacement_approved';
 }
 
 export const warrantyReservationChanged = 'The replacement reservation changed. Reload the exchange and review the current serial before continuing.';

@@ -1,11 +1,15 @@
 "use client";
 
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { WeeklyServiceSchedule } from './WeeklyServiceSchedule';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import {
   ServiceAppointmentsQueryError,
   useInvalidateServiceAppointmentsQuery,
+  useAppointmentStatusCounts,
   useStaffServiceAppointmentOptionsQuery,
   useStaffServiceAppointmentsQuery,
 } from "@/data/appointments/client";
@@ -45,20 +49,21 @@ const MANAGED_APPOINTMENT_REALTIME_TABLES: RealtimeTable[] = [
 export function StaffServiceAppointments({
   userId,
   initialSearch = "",
+  initialBranchId = "",
   initialView = "attention",
   canManage,
   canWork,
 }: {
   userId: string;
   initialSearch?: string;
+  initialBranchId?: string;
   initialView?: StaffAppointmentView;
   canManage: boolean;
   canWork: boolean;
 }) {
-  const [activeTab, setActiveTab] =
-    useState<StaffAppointmentsTab>("appointments");
-  const [visitedManagementTabs, setVisitedManagementTabs] = useState<StaffAppointmentsTab[]>([]);
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, view: initialView, search: initialSearch }));
+  const tabParam = useSearchParams().get('tab');
+  const [visitedCreate, setVisitedCreate] = useState(tabParam === 'create');
+  const [filters, setFilters] = useState<ServiceAppointmentFilters>(() => ({ ...EMPTY_FILTERS, view: "history", status: initialView === "attention" && !initialSearch ? "requested" : "", search: initialSearch, branchId: initialBranchId }));
   const [searchValue, setSearchValue] = useState(initialSearch);
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(
     null,
@@ -74,8 +79,11 @@ export function StaffServiceAppointments({
     invalidateOnRealtimeChange
   );
   const appointmentsQuery = useStaffServiceAppointmentsQuery(userId, filters, realtimeState === "connected");
+  const counts = useAppointmentStatusCounts(userId, filters, realtimeState === "connected");
+  const shownCount = appointmentsQuery.data?.length;
   const branches = optionsQuery.data?.branches ?? [];
-  const selectedTab = canManage ? activeTab : "appointments";
+  const selectedTab: StaffAppointmentsTab = tabParam === 'schedule' || (tabParam === 'create' && canManage)
+    ? tabParam : 'appointments';
   const isInitialAppointmentsLoad =
     selectedTab === "appointments" &&
     !appointmentsQuery.data &&
@@ -94,21 +102,28 @@ export function StaffServiceAppointments({
     return () => window.clearTimeout(timeout);
   }, [filters.search, searchValue]);
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <AdminPageHeader eyebrow="Workshop" title="Service appointments" subtitle="Review customer requests, confirm schedules, and track service work." />
         </div>
-        <LiveUpdatesStatus connected={realtimeState === "connected"} />
+        <div className="flex flex-wrap items-center gap-3">
+          {canManage && <Button asChild variant="outline" size="sm">
+            <Link href="/admin/settings/branch-schedule">Branch hours &amp; closures</Link>
+          </Button>}
+          <LiveUpdatesStatus connected={realtimeState === "connected"} />
+        </div>
       </header>
       <StaffServiceAppointmentTabList
         canManage={canManage}
         selectedTab={selectedTab}
         onSelect={(tab) => {
-          setActiveTab(tab);
-          if (tab !== "appointments") {
-            setVisitedManagementTabs((current) => current.includes(tab) ? current : [...current, tab]);
-          }
+          if (tab === selectedTab) return;
+          if (tab === 'create') setVisitedCreate(true);
+          const url = new URL(window.location.href);
+          if (tab === 'appointments') url.searchParams.delete('tab');
+          else url.searchParams.set('tab', tab);
+          window.history.pushState(null, '', url);
         }}
       />
       <section
@@ -120,11 +135,11 @@ export function StaffServiceAppointments({
       >
         <div className="space-y-4">
           <StaffAppointmentQueueFilters
-            view={filters.view ?? "attention"}
-            onChange={(view) => {
-              if (filters.view === view) return;
+            status={filters.status}
+            counts={counts.data}
+            onChange={(status) => {
               setOpenAppointmentId(null);
-              setFilters((current) => ({ ...current, view, status: "", date: "" }));
+              setFilters((current) => ({ ...current, status, view: 'history' }));
             }}
           />
           <StaffAppointmentFilters
@@ -138,6 +153,12 @@ export function StaffServiceAppointments({
               setFilters((current) => ({ ...current, status: '', branchId: '', date: '' }));
             }}
           />
+
+          {shownCount !== undefined && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Showing {shownCount} {shownCount === 1 ? "appointment" : "appointments"}
+            </p>
+          )}
 
           {optionsQuery.isError && (
             <div className="space-y-2" role="alert">
@@ -227,11 +248,25 @@ export function StaffServiceAppointments({
           )}
         </div>
       </section>
+      <section id="appointments-schedule-panel" role="tabpanel" aria-labelledby="appointments-schedule-tab"
+        tabIndex={0} hidden={selectedTab !== 'schedule'}>
+        {selectedTab === 'schedule' && (branches.length ? (
+          <WeeklyServiceSchedule userId={userId} branches={branches} initialBranchId={filters.branchId}
+            canManage={canManage} canWork={canWork} />
+        ) : (
+          <div className="space-y-2 rounded-xl border bg-card p-4">
+            <p role={optionsQuery.isError ? 'alert' : 'status'} className="text-sm text-muted-foreground">
+              {optionsQuery.isPending ? 'Loading service branches...' : optionsQuery.isError
+                ? 'Could not load service branches.' : 'No service branches are available.'}
+            </p>
+            {optionsQuery.isError && <Button type="button" variant="outline" onClick={() => void optionsQuery.refetch()}>Retry</Button>}
+          </div>
+        ))}
+      </section>
       {canManage && (
         <StaffServiceAppointmentManagementTabs
-          visitedTabs={visitedManagementTabs}
+          visitedCreate={visitedCreate || selectedTab === "create"}
           userId={userId}
-          branches={branches}
           selectedTab={selectedTab}
           optionsQuery={optionsQuery}
         />

@@ -36,6 +36,9 @@ export type StaffServiceAppointment = Pick<
   | 'assigned_technician_id'
   | 'estimate_minor'
   | 'final_total_minor'
+  | 'work_summary' | 'parts_replaced' | 'work_completed_at' | 'work_completed_by'
+  | 'payment_outcome' | 'payment_method' | 'payment_reference' | 'paid_amount_minor'
+  | 'released_at' | 'released_by'
 > & {
   internal_note: string;
   assigned_technician_name: string | null;
@@ -101,7 +104,8 @@ export async function getStaffServiceAppointments(
   supabase: SupabaseClient,
   filters: ServiceAppointmentFilters,
   canManage: boolean,
-  assignedTask?: { technicianId: string; group: 'active' | 'completed' }
+  assignedTask?: { technicianId: string; group: 'active' | 'completed' },
+  schedule?: { start: string; end: string; offset: number }
 ): Promise<{ data: StaffServiceAppointment[] | null; error: string | null }> {
   try {
     let query = supabase
@@ -111,10 +115,15 @@ export async function getStaffServiceAppointments(
         service_mode, service_type, bike_make, bike_model, bike_serial_number,
         issue_description, address_line1, barangay, city, province, postal_code,
         preferred_start_at, scheduled_at, status, cancellation_reason, updated_at, assigned_technician_id,
-        estimate_minor, final_total_minor,
+        estimate_minor, final_total_minor, work_summary, parts_replaced, work_completed_at, work_completed_by,
+        payment_outcome, payment_method, payment_reference, paid_amount_minor, released_at, released_by,
         pending_cancellations:service_appointment_cancellation_requests()
-      `)
-      .limit(100);
+      `);
+    query = schedule
+      ? query.gte("scheduled_at", schedule.start).lt("scheduled_at", schedule.end)
+        .in("status", ["confirmed", "in_service", "ready_for_pickup", "completed"])
+        .range(schedule.offset, schedule.offset + 99)
+      : query.limit(100);
 
     if (assignedTask?.group === 'completed') {
       query = query
@@ -153,13 +162,11 @@ export async function getStaffServiceAppointments(
       query = query.gte('updated_at', midnight.toISOString()).lt('updated_at', tomorrow);
     }
     if (filters.view === 'upcoming') query = query.eq('status', 'confirmed');
+    else if (filters.status === 'cancelled_group') query = query.in('status', ['cancelled', 'no_show']);
     else if (filters.status) query = query.eq('status', filters.status);
     if (filters.branchId) query = query.eq('branch_id', filters.branchId);
-    const searchTerm = filters.search.replace(/[%,()_"\\]/g, ' ').trim();
-    if (searchTerm) {
-      const searchCondition = (
-        `appointment_number.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%,contact_number.ilike.%${searchTerm}%,bike_make.ilike.%${searchTerm}%,bike_model.ilike.%${searchTerm}%,bike_serial_number.ilike.%${searchTerm}%,branch_name.ilike.%${searchTerm}%`
-      );
+    const searchCondition = appointmentSearchCondition(filters.search);
+    if (searchCondition) {
       if (conditions.length) {
         query = query.or('and(or(' + conditions.join(',') + '),or(' + searchCondition + '))');
       } else {
@@ -256,4 +263,31 @@ export async function getStaffServiceAppointments(
       error: 'Service appointments could not be loaded. Please try again later.',
     };
   }
+}
+
+function appointmentSearchCondition(search: string) {
+  const term = search.replace(/[%,()_"\\]/g, ' ').trim();
+  if (!term) return '';
+  return ['appointment_number', 'customer_name', 'contact_number', 'bike_make', 'bike_model', 'bike_serial_number', 'branch_name']
+    .map((column) => column + '.ilike.%' + term + '%').join(',');
+}
+
+export async function getAppointmentStatusCounts(supabase: SupabaseClient, filters: ServiceAppointmentFilters) {
+  const statuses = ['requested', 'confirmed', 'in_service', 'ready_for_pickup', 'completed', 'cancelled_group'] as const;
+  const search = appointmentSearchCondition(filters.search);
+  const pairs = await Promise.all(statuses.map(async (status) => {
+    let query = supabase.from('service_appointments').select('id', { count: 'exact', head: true });
+    query = status === 'cancelled_group' ? query.in('status', ['cancelled', 'no_show']) : query.eq('status', status);
+    if (filters.branchId) query = query.eq('branch_id', filters.branchId);
+    if (search) query = query.or(search);
+    if (filters.date) {
+      const start = new Date(filters.date + 'T00:00:00+08:00');
+      query = query.gte('scheduled_at', start.toISOString())
+        .lt('scheduled_at', new Date(start.getTime() + 86400000).toISOString());
+    }
+    const { count, error } = await query;
+    if (error) throw error;
+    return [status, count ?? 0] as const;
+  }));
+  return Object.fromEntries(pairs);
 }

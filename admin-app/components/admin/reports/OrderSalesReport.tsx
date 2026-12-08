@@ -36,14 +36,16 @@ const ReportCharts = dynamic(
 export function OrderSalesReport({
   userId,
   canManage,
+  initialBranchId = null,
 }: {
   userId: string;
   canManage: boolean;
+  initialBranchId?: string | null;
 }) {
   const [range, setRange] = useState(() => getOrderSalesPresetRange("today"));
   const [compareMode, setCompareMode] =
     useState<OrderSalesReportFilters["compareMode"]>("previous_period");
-  const [branchId, setBranchId] = useState<string | null>(null);
+  const [branchId, setBranchId] = useState<string | null>(initialBranchId);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");

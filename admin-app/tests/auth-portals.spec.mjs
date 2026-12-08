@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { loginPathForDestination } from '../lib/customer-routes.ts';
+import { isAdminDestination } from '../lib/customer-routes.ts';
 import { authCookieKey, isAuthCookie, isSessionCookie, withAuthDeadline } from '../data/auth/session-lifecycle.ts';
 
 const aliases = registerHooks({
@@ -26,11 +26,11 @@ const config = runInNewContext('(' + proxySource.split('export const config = ')
 const matches = (url, headers) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url, headers });
 
 test('portal GETs and their sign-in actions skip Proxy while protected pages still match', () => {
-  for (const path of ['/login', '/login/?redirect=%2Forders', '/admin/login', '/admin/login/?redirect=%2Fadmin']) {
+  for (const path of ['/login', '/login/?redirect=%2Forders', '/secret/login', '/secret/login/?redirect=%2Fadmin']) {
     assert.equal(matches(path), false, path);
     assert.equal(matches(path, { 'next-action': 'action' }), false, path);
   }
-  for (const path of ['/admin', '/admin/products?tab=stocks', '/admin/login/details', '/admin/login-notice', '/orders/1', '/checkout', '/verify-authenticator']) {
+  for (const path of ['/admin', '/admin/products?tab=stocks', '/admin/login', '/admin/login/details', '/admin/login-notice', '/orders/1', '/checkout', '/verify-authenticator']) {
     assert.equal(matches(path), true, path);
   }
   assert.equal(matches('/shop'), false);
@@ -46,11 +46,12 @@ test('portal destinations enforce account scope, preserve safe redirects and avo
   assert.equal(portalSignInDestination('staff', { ...customer, permissions: ['admin.access'] }, null), null);
   assert.equal(portalSignInDestination('staff', staff, '/admin/products?tab=stocks#inventory'), '/admin/products?tab=stocks#inventory');
   assert.equal(portalSignInDestination('staff', staff, '/admin/login'), '/admin');
+  assert.equal(portalSignInDestination('staff', staff, '/secret/login'), '/admin');
   assert.equal(portalSignInDestination('staff', staff, '/orders'), '/admin');
   assert.equal(portalSignInDestination('customer', customer, '/orders?status=open'), '/orders?status=open');
   assert.equal(portalSignInDestination('customer', customer, '/admin/products'), '/');
-  assert.equal(loginPathForDestination('/admin/products?tab=stocks'), '/admin/login');
-  assert.equal(loginPathForDestination('/orders?status=open'), '/login');
+  assert.equal(isAdminDestination('/admin/products?tab=stocks'), true);
+  assert.equal(isAdminDestination('/orders?status=open'), false);
 });
 
 test('logout cookie matching includes only this project session chunks and PKCE cookies', () => {

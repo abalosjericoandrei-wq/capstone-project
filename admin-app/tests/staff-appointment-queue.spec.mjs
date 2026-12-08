@@ -14,7 +14,7 @@ const hooks = registerHooks({
 const { getStaffServiceAppointments } = await import('../data/appointments/queries.ts');
 hooks.deregister();
 
-async function captureQueueQuery(view, { canManage = true, search = '', status = '', branchId = '', date = '', assignedTask } = {}) {
+async function captureQueueQuery(view, { canManage = true, search = '', status = '', branchId = '', date = '', assignedTask, schedule } = {}) {
   const urls = [];
   const client = createClient('https://example.test', 'test-key', {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -25,7 +25,7 @@ async function captureQueueQuery(view, { canManage = true, search = '', status =
   });
   assert.deepEqual(await getStaffServiceAppointments(client, {
     view, status, branchId, date, search,
-  }, canManage, assignedTask), { data: [], error: null });
+  }, canManage, assignedTask, schedule), { data: [], error: null });
   assert.equal(urls.length, 1);
   return urls[0].searchParams;
 }
@@ -79,7 +79,7 @@ test('assigned active work and recent completions use separate bounded queries',
   const technicianId = '00000000-0000-4000-8000-000000000001';
   const active = await captureQueueQuery(undefined, { assignedTask: { technicianId, group: 'active' } });
   assert.equal(active.get('assigned_technician_id'), 'eq.' + technicianId);
-  assert.equal(active.get('status'), 'in.(requested,confirmed,in_service,ready_for_pickup)');
+  assert.equal(active.get('status'), 'in.(confirmed,in_service,ready_for_pickup)');
   assert.equal(active.get('limit'), '100');
 
   const completed = await captureQueueQuery(undefined, { assignedTask: { technicianId, group: 'completed' } });
@@ -88,4 +88,16 @@ test('assigned active work and recent completions use separate bounded queries',
   assert.match(completed.get('updated_at'), /^gte\./);
   assert.match(completed.get('order'), /^updated_at.desc/);
   assert.equal(completed.get('limit'), '100');
+});
+
+test('weekly appointments use scheduled times, visible statuses, and branch pagination', async () => {
+  const start = '2026-12-07T00:00:00+08:00';
+  const end = '2026-12-14T00:00:00+08:00';
+  const branchId = '00000000-0000-4000-8000-000000000001';
+  const weekly = await captureQueueQuery('history', { branchId, schedule: { start, end, offset: 100 } });
+  assert.deepEqual(weekly.getAll('scheduled_at'), ['gte.' + start, 'lt.' + end]);
+  assert.equal(weekly.get('status'), 'in.(confirmed,in_service,ready_for_pickup,completed)');
+  assert.equal(weekly.get('branch_id'), 'eq.' + branchId);
+  assert.equal(weekly.get('offset'), '100');
+  assert.equal(weekly.get('limit'), '100');
 });

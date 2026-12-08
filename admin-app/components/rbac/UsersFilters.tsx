@@ -14,13 +14,14 @@ interface UsersFiltersProps {
   roles: RoleOption[];
   search?: string;
   roleId?: string;
+  branchId?: string;
 }
 
-export function UsersFilters({ roles, search, roleId }: UsersFiltersProps) {
+export function UsersFilters({ roles, search, roleId, branchId }: UsersFiltersProps) {
   const [searchValue, setSearchValue] = useState(search ?? '');
   const [roleValue, setRoleValue] = useState(roleId ?? '');
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasFilters = Boolean(searchValue || roleValue);
+  const hasFilters = Boolean(searchValue || roleValue || branchId);
 
   useEffect(
     () => () => {
@@ -40,6 +41,7 @@ export function UsersFilters({ roles, search, roleId }: UsersFiltersProps) {
     debounceTimer.current = setTimeout(() => {
       window.history.replaceState(null, '',
         buildUsersHref({
+          branchId,
           search: normalizeSearch(nextSearch),
           roleId: nextRoleId || undefined,
         })
@@ -80,7 +82,7 @@ export function UsersFilters({ roles, search, roleId }: UsersFiltersProps) {
             setRoleValue(nextRoleId);
             if (debounceTimer.current) clearTimeout(debounceTimer.current);
             debounceTimer.current = null;
-            window.history.replaceState(null, '', buildUsersHref({ search: normalizeSearch(searchValue), roleId: nextRoleId || undefined }));
+            window.history.replaceState(null, '', buildUsersHref({ branchId, search: normalizeSearch(searchValue), roleId: nextRoleId || undefined }));
           }}
           containerClassName="space-y-1"
         >

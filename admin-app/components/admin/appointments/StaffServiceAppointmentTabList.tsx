@@ -1,11 +1,11 @@
 import type { KeyboardEvent } from 'react';
 
-export type StaffAppointmentsTab = 'appointments' | 'create' | 'schedule';
+export type StaffAppointmentsTab = 'appointments' | 'schedule' | 'create';
 
 const TABS: { id: StaffAppointmentsTab; label: string }[] = [
   { id: 'appointments', label: 'Appointments' },
+  { id: 'schedule', label: 'Schedule' },
   { id: 'create', label: 'Create Appointment' },
-  { id: 'schedule', label: 'Branch Schedule' },
 ];
 
 export function StaffServiceAppointmentTabList({
@@ -17,7 +17,7 @@ export function StaffServiceAppointmentTabList({
   selectedTab: StaffAppointmentsTab;
   onSelect: (tab: StaffAppointmentsTab) => void;
 }) {
-  const visibleTabs = canManage ? TABS : TABS.slice(0, 1);
+  const visibleTabs = canManage ? TABS : TABS.filter(({ id }) => id !== 'create');
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,

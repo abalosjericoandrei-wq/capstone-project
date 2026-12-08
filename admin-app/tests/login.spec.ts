@@ -14,15 +14,18 @@ test("invalid login displays an error", async ({ page }) => {
 });
 
 test('the staff shortcut ignores typing and preserves an admin return URL', async ({ page }) => {
-  await page.goto('/login?redirect=%2Fadmin%2Fproducts%3Ftab%3Dstocks');
+  await page.goto('/admin/products?tab=stocks');
+  await expect(page).toHaveURL((url) =>
+    url.pathname === '/login' && url.searchParams.get('redirect') === '/admin/products?tab=stocks');
+  await expect(page.locator('a[href="/secret/login"]')).toHaveCount(0);
   const email = page.getByRole('textbox', { name: 'Email' });
   await email.focus();
-  await page.keyboard.press('Control+Shift+A');
+  await page.keyboard.press('Control+Shift+Y');
   await expect(page).toHaveURL((url) => url.pathname === '/login');
   await email.blur();
-  await page.keyboard.press('Control+Shift+A');
+  await page.keyboard.press('Control+Shift+Y');
   await expect(page).toHaveURL((url) =>
-    url.pathname === '/admin/login' && url.searchParams.get('redirect') === '/admin/products?tab=stocks');
+    url.pathname === '/secret/login' && url.searchParams.get('redirect') === '/admin/products?tab=stocks');
   await expect(page.getByRole('heading', { name: 'Admin & Staff Portal' })).toBeVisible();
 });
 
@@ -30,12 +33,12 @@ test('five quick taps on Customer Login reveal the staff portal', async ({ page 
   await page.goto('/login');
   const heading = page.getByRole('heading', { name: 'Customer Login' });
   for (let tap = 0; tap < 5; tap++) await heading.click();
-  await expect(page).toHaveURL((url) => url.pathname === '/admin/login');
+  await expect(page).toHaveURL((url) => url.pathname === '/secret/login');
 });
 
 for (const [role, path, message] of [
   ['ADMIN', '/login', 'Use the Admin & Staff Portal'],
-  ['USER', '/admin/login', 'Authorized staff only'],
+  ['USER', '/secret/login', 'Authorized staff only'],
 ] as const) {
   test(`${role} credentials are rejected on ${path}`, async ({ page }) => {
     const credentials = e2eCredentials(role);
@@ -49,7 +52,7 @@ for (const [role, path, message] of [
     const protectedPage = role === 'ADMIN' ? '/admin/products' : '/orders';
     await page.goto(protectedPage);
     await expect(page).toHaveURL((url) =>
-      url.pathname === (role === 'ADMIN' ? '/admin/login' : '/login') &&
+      url.pathname === '/login' &&
       url.searchParams.get('redirect') === protectedPage);
   });
 }
@@ -74,9 +77,9 @@ test('staff land back on the staff login after signing out of admin', async ({ p
   const credentials = e2eCredentials('ADMIN');
   test.skip(!credentials, 'Requires a staff auth fixture');
   await logIn(page, credentials!, 'staff');
-  await page.goto('/admin/login?redirect=%2Fadmin%2Fproducts');
+  await page.goto('/secret/login?redirect=%2Fadmin%2Fproducts');
   await expect(page).toHaveURL((url) => url.pathname === '/admin/products');
   await page.getByRole('button', { name: 'Open user menu' }).click();
   await page.getByRole('menuitem', { name: 'Log out' }).click();
-  await expect(page).toHaveURL((url) => url.pathname === '/admin/login');
+  await expect(page).toHaveURL((url) => url.pathname === '/secret/login');
 });

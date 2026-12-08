@@ -1,29 +1,35 @@
-import type { StaffAppointmentView } from '@/lib/validations/service-appointments';
+'use client';
 
-const views: { id: StaffAppointmentView; label: string }[] = [
-  { id: 'attention', label: 'Needs attention' },
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'today', label: 'Today' },
-  { id: 'history', label: 'History' },
-];
+import type { ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
 
-export function StaffAppointmentQueueFilters({ view, onChange }: {
-  view: StaffAppointmentView;
-  onChange: (view: StaffAppointmentView) => void;
+const pills = [
+  { status: '', label: 'All' },
+  { status: 'requested', label: 'Pending' },
+  { status: 'confirmed', label: 'Confirmed' },
+  { status: 'in_service', label: 'In Progress' },
+  { status: 'ready_for_pickup', label: 'Ready for Pickup' },
+  { status: 'completed', label: 'Completed' },
+  { status: 'cancelled_group', label: 'Cancelled' },
+] as const;
+
+export function StaffAppointmentQueueFilters({ status, counts, onChange }: {
+  status: ServiceAppointmentFilters['status'];
+  counts: Record<string, number> | undefined;
+  onChange: (status: ServiceAppointmentFilters['status']) => void;
 }) {
   return (
-    <div role="group" aria-label="Appointment views" className="flex min-w-0 max-w-full flex-nowrap items-center gap-2 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible">
-      {views.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={view === id}
-          className="min-h-11 shrink-0 whitespace-nowrap rounded-full border bg-card px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary"
-          onClick={() => onChange(id)}
-        >
-          {label}
-        </button>
-      ))}
+    <div role="group" aria-label="Appointment status" className="flex gap-2 overflow-x-auto pb-1">
+      {pills.map(({ status: value, label }) => {
+        const selected = status === value;
+        const count = value ? counts?.[value] : counts && Object.values(counts).reduce((sum, total) => sum + total, 0);
+        return (
+          <button key={value} type="button" aria-pressed={selected} onClick={() => onChange(value)}
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium ${selected ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-accent'}`}>
+            {label}
+            {count !== undefined && <span className="rounded-full bg-background/25 px-1.5 tabular-nums">{count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -50,6 +50,7 @@ const ProductReviewsTab = dynamic(() =>
 );
 
 export function ProductManager({
+  openStock = false,
   products,
   variants,
   branches,
@@ -69,6 +70,7 @@ export function ProductManager({
   isBranchScopedStaff,
   assignedBranchId,
 }: {
+  openStock?: boolean;
   products: Product[];
   variants: Variant[];
   branches: Branch[];
@@ -92,7 +94,7 @@ export function ProductManager({
   isBranchScopedStaff: boolean;
   assignedBranchId: string | null;
 }) {
-  const [activeTab, setActiveTab] = useState<ProductTab>("catalog");
+  const [activeTab, setActiveTab] = useState<ProductTab>(openStock ? "stock" : "catalog");
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const selectedTab =
     activeTab === "reviews" && !canModerateProductReviews

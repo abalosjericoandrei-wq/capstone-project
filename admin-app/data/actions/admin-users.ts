@@ -12,6 +12,7 @@ import type { ManagedUser, UserListActor } from '@/types/rbac';
 const usersQuerySchema = z.object({
   search: z.string().max(MAX_SEARCH_LENGTH).optional(),
   roleId: z.string().uuid().optional(),
+  branchId: z.string().uuid().optional(),
   page: z.number().int().min(1),
 });
 

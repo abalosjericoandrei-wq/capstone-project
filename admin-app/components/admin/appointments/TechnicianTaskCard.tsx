@@ -27,11 +27,13 @@ export function TechnicianTaskCard({
   userId,
   referenceTime,
   onView,
+  onInspectWarranty,
 }: {
   appointment: StaffServiceAppointment;
   userId: string;
   referenceTime: number;
   onView: () => void;
+  onInspectWarranty: () => void;
 }) {
   const taskDate = appointment.scheduled_at ?? appointment.preferred_start_at;
   const pastConfirmed = isPastConfirmedTask(appointment, referenceTime);
@@ -96,6 +98,7 @@ export function TechnicianTaskCard({
           userId={userId}
           canWork
           primaryOnly
+          onInspectWarranty={onInspectWarranty}
         />
         <Button
           type="button"

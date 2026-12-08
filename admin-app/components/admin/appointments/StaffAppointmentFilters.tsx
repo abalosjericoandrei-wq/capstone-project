@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { SERVICE_APPOINTMENT_STATUSES, type ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
+import { type ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
 
 export function StaffAppointmentFilters({
   filters, branches, search, onSearchChange, onChange, onClear,
@@ -20,8 +20,7 @@ export function StaffAppointmentFilters({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const panelId = useId();
-  const showStatus = filters.view !== 'upcoming';
-  const activeFilterCount = [showStatus && filters.status, filters.branchId, filters.date].filter(Boolean).length;
+  const activeFilterCount = [filters.branchId, filters.date].filter(Boolean).length;
 
   return (
     <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
@@ -50,15 +49,6 @@ export function StaffAppointmentFilters({
       <div id={panelId} hidden={!isOpen}>
         {isOpen && (
           <div className="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-3">
-            {showStatus && (
-              <Select label="Status" value={filters.status}
-                onValueChange={(value) => onChange('status', SERVICE_APPOINTMENT_STATUSES.find((status) => status === value) ?? '')}>
-                <option value="">All statuses</option>
-                {SERVICE_APPOINTMENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
-                ))}
-              </Select>
-            )}
             <Select label="Branch" value={filters.branchId} onValueChange={(value) => onChange('branchId', value)}>
               <option value="">All accessible branches</option>
               {branches.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}

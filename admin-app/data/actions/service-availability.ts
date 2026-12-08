@@ -184,7 +184,7 @@ export async function getCustomerServiceAppointmentAvailabilityAction(
 }
 
 export async function getBranchServiceHoursAction(branchId: unknown) {
-  const { supabase } = await requireFullAccess('/admin/appointments');
+  const { supabase } = await requireFullAccess('/admin/settings/branch-schedule');
   const parsed = serviceAppointmentClosureIdSchema.safeParse(branchId);
   if (!parsed.success) return { success: false as const, error: 'Choose a valid service branch.' };
   const { data, error } = await supabase.from('branch_service_hours')
@@ -200,7 +200,7 @@ export async function getBranchServiceHoursAction(branchId: unknown) {
 export async function saveBranchServiceHoursAction(
   payload: unknown
 ): Promise<ActionResult> {
-  const { supabase } = await requireFullAccess('/admin/appointments');
+  const { supabase } = await requireFullAccess('/admin/settings/branch-schedule');
   const parsed = branchServiceHoursSchema.safeParse(payload);
   if (!parsed.success) {
     return {

@@ -27,11 +27,9 @@ export function normalizeAuthDestination(value: unknown) {
   return pathname + url.search + url.hash;
 }
 
-export const LOGIN_PATHS = { customer: '/login', staff: '/admin/login' } as const;
+export const LOGIN_PATHS = { customer: '/login', staff: '/secret/login' } as const;
 export type LoginPortal = keyof typeof LOGIN_PATHS;
 
-export function loginPathForDestination(destination: string) {
-  return isWithinRoute(destination.split(/[?#]/, 1)[0], '/admin')
-    ? LOGIN_PATHS.staff
-    : LOGIN_PATHS.customer;
+export function isAdminDestination(destination: string) {
+  return isWithinRoute(destination.split(/[?#]/, 1)[0], '/admin');
 }

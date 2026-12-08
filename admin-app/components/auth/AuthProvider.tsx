@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { beginBrowserSignOut, clearBrowserAuthCookies, createClient } from '@/data/supabase/client';
 import { withAuthDeadline } from '@/data/auth/session-lifecycle';
-import { loginPathForDestination } from '@/lib/customer-routes';
+import { isAdminDestination, LOGIN_PATHS } from '@/lib/customer-routes';
 import { postgresRealtimeTopic } from '@/data/supabase/postgres-realtime-topic';
 import type { UserProfile } from '@/types/database';
 
@@ -68,7 +68,7 @@ export function AuthProvider({
   const startSignOut = useCallback((scope: 'local' | 'global') => {
     if (signOutPending.current) return signOutPending.current;
 
-    const destination = loginPathForDestination(window.location.pathname);
+    const destination = isAdminDestination(window.location.pathname) ? LOGIN_PATHS.staff : LOGIN_PATHS.customer;
     beginBrowserSignOut();
     setIsSigningOut(true);
 

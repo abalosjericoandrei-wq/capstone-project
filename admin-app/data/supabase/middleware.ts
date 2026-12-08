@@ -1,4 +1,4 @@
-import { isWithinRoute, LOGIN_PATHS, loginPathForDestination, PROTECTED_CUSTOMER_ROUTES } from "@/lib/customer-routes";
+import { isWithinRoute, LOGIN_PATHS, PROTECTED_CUSTOMER_ROUTES } from "@/lib/customer-routes";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authenticatorVerificationPath, needsAuthenticatorVerification } from '@/data/auth/mfa';
@@ -103,7 +103,7 @@ export async function updateSession(request: NextRequest) {
   const isStorefrontPage = matches(pathname, PROTECTED_CUSTOMER_ROUTES);
 
   if (isProtected && !user) {
-    const url = new URL(loginPathForDestination(pathname), request.url);
+    const url = new URL(LOGIN_PATHS.customer, request.url);
     url.searchParams.set("redirect", pathname + request.nextUrl.search);
     return redirectWithCookies(url, supabaseResponse);
   }

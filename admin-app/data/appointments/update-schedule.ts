@@ -26,13 +26,20 @@ export async function updateStaffServiceAppointment(
   const update = parsed.data;
   const { data: prior, error: priorError } = await supabase
     .from('service_appointments')
-    .select('status, scheduled_at')
+    .select('status, scheduled_at, assigned_technician_id')
     .eq('id', update.id)
     .maybeSingle();
   if (priorError) {
     return { success: false, error: toUserFriendlyError(priorError, 'Could not verify the current appointment.') };
   }
   if (!prior) return { success: false, error: 'Appointment was not found or is outside your branch access.' };
+  if (['ready_for_pickup', 'completed', 'cancelled', 'no_show'].includes(prior.status) &&
+      update.assignedTechnicianId !== prior.assigned_technician_id) {
+    return { success: false, error: 'The technician assignment is locked after work ends.' };
+  }
+  if ((prior.status === 'ready_for_pickup' && update.status === 'completed') !== Boolean(update.settlement)) {
+    return { success: false, error: 'Settlement is required when releasing a pickup appointment.' };
+  }
   if (requiresFutureAppointmentSlot(prior.scheduled_at, update.scheduledAt, update.status, Date.now())) {
     return { success: false, error: 'Choose a future scheduled time.' };
   }
@@ -46,6 +53,12 @@ export async function updateStaffServiceAppointment(
       assigned_technician_id: update.assignedTechnicianId,
       estimate_minor: update.estimateMinor,
       final_total_minor: update.finalTotalMinor,
+      ...(update.settlement && {
+        payment_outcome: update.settlement.outcome,
+        payment_method: update.settlement.method,
+        payment_reference: update.settlement.reference,
+        paid_amount_minor: update.settlement.outcome === 'paid' ? update.finalTotalMinor : 0,
+      }),
       updated_by: profile.id,
     })
     .eq('id', update.id)

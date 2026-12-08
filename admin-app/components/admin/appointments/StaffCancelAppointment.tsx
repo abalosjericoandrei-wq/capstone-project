@@ -21,7 +21,7 @@ export function StaffCancelAppointment({ appointmentId, reference }: { appointme
   return (
     <>
       <Button type="button" variant="outline" className="min-h-11 w-full text-destructive sm:w-auto" onClick={() => setOpen(true)}>
-        Cancel appointment
+        Decline / Cancel
       </Button>
       {open && (
         <CancellationReasonDialog title={'Cancel ' + reference + '?'}

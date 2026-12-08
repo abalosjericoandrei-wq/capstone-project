@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+
+test('migration enforces pickup and release gates and permits pending warranty review', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth;
+    create function auth.uid() returns uuid language sql as $$
+      select nullif(current_setting('test.uid', true), '')::uuid
+    $$;
+    create function public.current_user_has_permission(text) returns boolean language sql as $$
+      select $1 = current_setting('test.permission', true)
+    $$;
+    create function public.current_user_can_access_branch(uuid) returns boolean language sql as $$
+      select coalesce($1::text = current_setting('test.branch', true), false)
+    $$;
+    create table public.users (id uuid primary key, full_name text);
+    create table public.service_appointments (
+      id uuid primary key, customer_id uuid, branch_id uuid, assigned_technician_id uuid,
+      service_mode text, status text, bike_serial_number text, created_at timestamptz,
+      scheduled_at timestamptz, estimate_minor integer, final_total_minor integer
+    );
+    create table public.service_warranty_cases (
+      appointment_id uuid primary key, submitted_at timestamptz, unit_id uuid, replacement_serial text,
+      original_order_id uuid, original_serial text,
+      decision text, decision_note text, decided_at timestamptz, decided_by uuid, replacement_handover_on date
+    );
+    create table public.service_warranty_exchanges (appointment_id uuid primary key);
+    create table public.orders (id uuid, customer_id uuid, status text, order_number text);
+    create table public.order_items (id uuid, order_id uuid, product_type text, product_name text);
+    create table public.ebike_units (id uuid, order_item_id uuid, status text, serial_number text);
+    create table public.ebike_warranty_handovers (unit_id uuid, order_id uuid, handover_on date, wheel_count smallint);
+    create table public.completed_warranty_replacement_units (unit_id uuid, order_id uuid, serial_number text, product_name text, customer_id uuid);
+    create function public.service_warranty_deadline(date, smallint) returns date language sql as $$ select $1 + 7 $$;
+    create function public.link_service_warranty_unit(uuid, text) returns void language plpgsql as $$ begin return; end; $$;
+    create function public.set_assigned_service_appointment_status(uuid, text) returns boolean language sql as $$ select true $$;
+  `);
+  const migration = new URL('../supabase/migrations/20240101000193_service_appointment_work_and_release.sql', import.meta.url);
+  await db.exec(await readFile(migration, 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000194_allow_warranty_serial_corrections.sql', import.meta.url), 'utf8'));
+  const grants = await db.query(`select
+    has_function_privilege('anon', 'public.preview_staff_service_warranty(uuid)', 'execute') as anon_preview,
+    has_function_privilege('authenticated', 'public.set_assigned_service_appointment_status(uuid,text,text,text)', 'execute') as staff_work`);
+  assert.deepEqual(grants.rows, [{ anon_preview: false, staff_work: true }]);
+
+  const ids = Array.from({ length: 7 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
+  const [tech, staff, branch, job, order, item, unit] = ids;
+  const actor = async (id, permission, accessBranch = branch) => db.query(
+    "select set_config('test.uid', $1, false), set_config('test.permission', $2, false), set_config('test.branch', $3, false)",
+    [id, permission, accessBranch],
+  );
+  await db.query('insert into users (id) values ($1), ($2)', [tech, staff]);
+  await db.query("insert into service_appointments (id, customer_id, branch_id, service_mode, status, created_at, bike_serial_number) values ($1, $2, $3, 'branch_visit', 'requested', '2026-12-04', 'MATCH')", [job, staff, branch]);
+  await db.query("insert into orders values ($1, $2, 'completed', 'NJET-1')", [order, staff]);
+  await db.query("insert into order_items values ($1, $2, 'ebike', 'Cruiser')", [item, order]);
+  await db.query("insert into ebike_units values ($1, $2, 'sold', 'MATCH')", [unit, item]);
+  await db.query("insert into ebike_warranty_handovers values ($1, $2, '2026-12-01', 2)", [unit, order]);
+
+  await actor(staff, 'service_appointments.manage', job);
+  assert.deepEqual((await db.query('select * from preview_staff_service_warranty($1)', [job])).rows, []);
+  await actor(staff, 'service_appointments.manage');
+  assert.equal((await db.query('select timing from preview_staff_service_warranty($1)', [job])).rows[0].timing, 'within_window');
+  assert.equal((await db.query('select appointment_id from service_warranty_cases')).rows.length, 0);
+  await db.query('select start_service_warranty_review($1)', [job]);
+  await db.query("select review_service_warranty($1, 'covered_repair', 'Confirmed coverage')", [job]);
+  const link = (serial) => db.query('select link_service_warranty_unit($1, $2)', [job, serial]);
+  await link('MATCH');
+  await link('MATCH');
+  assert.equal((await db.query('select decision from service_warranty_cases')).rows[0].decision, 'covered_repair');
+  await db.query("insert into ebike_units values ($1, $2, 'sold', 'CORRECT')", [tech, item]);
+  await assert.rejects(db.query("select link_service_warranty_unit($1, 'CORRECT', false)", [job]), /already verified/);
+  await link('CORRECT');
+  assert.deepEqual((await db.query('select decision, decision_note, original_serial from service_warranty_cases')).rows, [
+    { decision: 'under_review', decision_note: null, original_serial: 'CORRECT' },
+  ]);
+  await db.query('insert into service_warranty_exchanges values ($1)', [job]);
+  await assert.rejects(link('MATCH'), /locked after a warranty exchange/);
+  await db.query("update service_appointments set status = 'in_service', assigned_technician_id = $2 where id = $1", [job, tech]);
+
+  const change = (id, status, summary) => db.query('select set_assigned_service_appointment_status($1, $2, $3)', [id, status, summary]);
+  await assert.rejects(change(job, 'ready_for_pickup', 'Adjusted brakes'), /permission/);
+  await actor(tech, 'service_appointments.work');
+  await assert.rejects(change(job, 'ready_for_pickup', '\n\t '), /work summary/);
+  await assert.rejects(change(job, 'completed', 'Adjusted brakes'), /ready for pickup/);
+  await change(job, 'ready_for_pickup', '  Adjusted brakes  ');
+  const report = (await db.query('select work_summary, work_completed_at, work_completed_by from service_appointments where id = $1', [job])).rows[0];
+  assert.equal(report.work_summary, 'Adjusted brakes');
+  assert.ok(report.work_completed_at);
+  assert.equal(report.work_completed_by, tech);
+  await assert.rejects(change(job, 'completed', 'Adjusted brakes'), /cashier/);
+  await assert.rejects(db.query("update service_appointments set status = 'completed' where id = $1", [job]), /authorized branch staff/);
+
+  await actor(staff, 'service_appointments.manage');
+  await assert.rejects(db.query('update service_appointments set assigned_technician_id = $2 where id = $1', [job, staff]), /assignment is locked/);
+  await assert.rejects(db.query("update service_appointments set status = 'completed' where id = $1", [job]), /settlement outcome/);
+  await assert.rejects(db.query("update service_appointments set status = 'completed', final_total_minor = 10000, payment_outcome = 'paid', paid_amount_minor = 10000 where id = $1", [job]), /payment method/);
+  await db.query("update service_appointments set status = 'completed', final_total_minor = 0, payment_outcome = 'warranty_covered', paid_amount_minor = 0 where id = $1", [job]);
+  const release = (await db.query('select released_at, released_by from service_appointments where id = $1', [job])).rows[0];
+  assert.ok(release.released_at);
+  assert.equal(release.released_by, staff);
+
+  await db.query("insert into service_appointments (id, branch_id, assigned_technician_id, service_mode, status) values ($1, $2, $3, 'home_service', 'confirmed')", [unit, branch, tech]);
+  await db.query("update service_appointments set status = 'in_service' where id = $1", [unit]);
+  await actor(tech, 'service_appointments.work');
+  await change(unit, 'completed', 'Completed at customer address');
+  assert.equal((await db.query('select status from service_appointments where id = $1', [unit])).rows[0].status, 'completed');
+
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000195_warranty_decision_permissions.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000196_appointment_warranty_completion_gate.sql', import.meta.url), 'utf8'));
+  const reviewJob = '00000000-0000-4000-8000-000000000008';
+  await db.query("insert into service_appointments (id, branch_id, service_mode, status, created_at) values ($1, $2, 'branch_visit', 'requested', now())", [reviewJob, branch]);
+  await actor(staff, 'service_appointments.manage');
+  await db.query('select start_service_warranty_review($1)', [reviewJob]);
+  const decide = () => db.query("select review_service_warranty($1, 'covered_repair', 'Repair covered by warranty.')", [reviewJob]);
+  await assert.rejects(decide(), /in service or ready for pickup/);
+  await db.query("update service_appointments set status = 'in_service', assigned_technician_id = $2 where id = $1", [reviewJob, tech]);
+  await actor(staff, 'service_appointments.work');
+  await assert.rejects(decide(), /accessible appointment/);
+  await actor(tech, 'service_appointments.work', job);
+  await assert.rejects(decide(), /accessible appointment/);
+  await actor(tech, 'service_appointments.work');
+  const gate = async (id) => (await db.query('select service_appointment_requires_warranty_decision($1) as blocked', [id])).rows[0].blocked;
+  await db.query("update service_warranty_cases set decision = 'under_review' where appointment_id = $1", [reviewJob]);
+  assert.equal(await gate(reviewJob), true);
+  await assert.rejects(change(reviewJob, 'ready_for_pickup', 'Adjusted brakes'), /Record a warranty decision/);
+  await decide();
+  assert.equal(await gate(reviewJob), false);
+  assert.equal((await db.query('select decision from service_warranty_details($1)', [reviewJob])).rows[0].decision, 'covered_repair');
+  await change(reviewJob, 'ready_for_pickup', 'Adjusted brakes');
+  await decide();
+  await actor(staff, 'service_appointments.manage');
+  await db.query("update service_appointments set status = 'completed', final_total_minor = 0, paid_amount_minor = 0, payment_outcome = 'warranty_covered' where id = $1", [reviewJob]);
+  await assert.rejects(decide(), /in service or ready for pickup/);
+
+  const matchedHome = '00000000-0000-4000-8000-000000000009';
+  const unlinkedHome = '00000000-0000-4000-8000-000000000010';
+  await db.query("insert into service_appointments (id, customer_id, branch_id, assigned_technician_id, service_mode, status, created_at, bike_serial_number) values ($1, $2, $3, $4, 'home_service', 'confirmed', '2026-12-04', 'MATCH'), ($5, null, $3, $4, 'home_service', 'confirmed', '2026-12-04', null)", [matchedHome, staff, branch, tech, unlinkedHome]);
+  await db.query("update service_appointments set status = 'in_service' where id in ($1, $2)", [matchedHome, unlinkedHome]);
+  await actor(tech, 'service_appointments.work');
+  assert.equal(await gate(matchedHome), true);
+  assert.equal(await gate(unlinkedHome), false);
+  await assert.rejects(change(matchedHome, 'completed', 'Adjusted brakes'), /Record a warranty decision/);
+  await change(unlinkedHome, 'completed', 'Adjusted brakes');
+});

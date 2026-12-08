@@ -1,4 +1,4 @@
-import { isWithinRoute, LOGIN_PATHS, normalizeAuthDestination, PROTECTED_CUSTOMER_ROUTES, type LoginPortal } from '@/lib/customer-routes';
+import { isWithinRoute, normalizeAuthDestination, PROTECTED_CUSTOMER_ROUTES, type LoginPortal } from '@/lib/customer-routes';
 import type { UserProfile } from '@/types/database';
 
 export const PERMISSIONS = {
@@ -99,7 +99,7 @@ export function portalSignInDestination(
   const destination = signInDestination(profile, requested);
   const pathname = destination.split(/[?#]/, 1)[0];
   if (portal === 'customer') return isWithinRoute(pathname, '/admin') ? '/' : destination;
-  return isWithinRoute(pathname, '/admin') && !isWithinRoute(pathname, LOGIN_PATHS.staff)
+  return isWithinRoute(pathname, '/admin') && !isWithinRoute(pathname, '/admin/login')
     ? destination
     : '/admin';
 }

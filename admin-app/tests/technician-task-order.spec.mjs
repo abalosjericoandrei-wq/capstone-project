@@ -1,6 +1,6 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareTechnicianTasks, isPastConfirmedTask } from '../lib/technician-task-order.ts';
+import { compareTechnicianTasks, isPastConfirmedTask, technicianTaskStage } from '../lib/technician-task-order.ts';
 
 function task(id, status, day, updatedDay = day) {
   return {
@@ -31,4 +31,12 @@ test('only confirmed appointments with passed scheduled slots are flagged', () =
   assert.equal(isPastConfirmedTask(confirmed, start + 1), true);
   assert.equal(isPastConfirmedTask({ ...confirmed, scheduled_at: null }, start + 1), false);
   assert.equal(isPastConfirmedTask({ ...confirmed, status: 'in_service' }, start + 1), false);
+});
+
+test('each loaded technician status belongs to exactly one stage', () => {
+  assert.deepEqual(
+    ['confirmed', 'in_service', 'ready_for_pickup', 'completed'].map(technicianTaskStage),
+    ['to_do', 'to_do', 'ready_for_pickup', 'completed'],
+  );
+  assert.deepEqual(['requested', 'cancelled', 'no_show'].map(technicianTaskStage), [null, null, null]);
 });

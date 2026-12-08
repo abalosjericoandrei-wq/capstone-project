@@ -41,6 +41,16 @@ export type ServiceAppointment = {
   assigned_technician_id: string | null;
   estimate_minor: number | null;
   final_total_minor: number | null;
+  work_summary: string | null;
+  parts_replaced: string | null;
+  work_completed_at: string | null;
+  work_completed_by: string | null;
+  payment_outcome: 'paid' | 'warranty_covered' | 'no_charge' | null;
+  payment_method: 'cash' | 'online' | 'home_credit' | 'other' | null;
+  payment_reference: string | null;
+  paid_amount_minor: number | null;
+  released_at: string | null;
+  released_by: string | null;
   created_by: string;
   updated_by: string | null;
   created_at: string;

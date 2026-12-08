@@ -48,6 +48,28 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
           </Fact>
         </dl>
       </section>
+      {(appointment.work_summary || ['ready_for_pickup', 'completed'].includes(appointment.status)) && (
+        <section className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-4 lg:col-span-2">
+          <h3 className="font-semibold">Technician Service Report</h3>
+          <p className="whitespace-pre-wrap break-words text-sm">{appointment.work_summary ?? 'No work report was recorded.'}</p>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <Fact label="Parts replaced">{appointment.parts_replaced ?? 'None recorded'}</Fact>
+            <Fact label="Work completed">{appointment.work_completed_at ? formatStaffAppointmentDate(appointment.work_completed_at) : 'Not recorded'}</Fact>
+          </dl>
+        </section>
+      )}
+      {appointment.payment_outcome && (
+        <section className="space-y-3 rounded-lg border p-4 lg:col-span-2">
+          <h3 className="font-semibold">Payment &amp; release</h3>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <Fact label="Outcome"><span className="capitalize">{appointment.payment_outcome.replaceAll('_', ' ')}</span></Fact>
+            <Fact label="Amount paid">{formatPhp(appointment.paid_amount_minor ?? 0)}</Fact>
+            {appointment.payment_method && <Fact label="Method">{appointment.payment_method.replaceAll('_', ' ')}</Fact>}
+            {appointment.payment_reference && <Fact label="Reference">{appointment.payment_reference}</Fact>}
+            {appointment.released_at && <Fact label="Released">{formatStaffAppointmentDate(appointment.released_at)}</Fact>}
+          </dl>
+        </section>
+      )}
       <section className="space-y-3 rounded-lg border p-4 lg:col-span-2">
         <h3 className="font-semibold">Service &amp; costs</h3>
         <dl className="grid gap-3 sm:grid-cols-3">

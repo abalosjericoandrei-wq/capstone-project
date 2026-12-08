@@ -11,12 +11,13 @@ export function AdminAppointmentsView() {
   const params = useSearchParams();
   const view = serviceAppointmentFiltersSchema.shape.view.safeParse(params.get('view') ?? undefined).data ?? 'attention';
   const q = params.get('q');
+  const branchId = serviceAppointmentFiltersSchema.shape.branchId.parse(params.get('branch') ?? '');
   if (!profile || !(hasPermission(profile, PERMISSIONS.serviceAppointmentsRead) && profile.role !== 'technician')) return null;
 
   const search = q?.trim().slice(0, 100) ?? '';
   return (
     <StaffServiceAppointments
-      key={view + ":" + search} initialSearch={search} initialView={view}
+      key={JSON.stringify([view, search, branchId])} initialSearch={search} initialView={view} initialBranchId={branchId}
       userId={profile.id}
       canManage={hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)}
       canWork={hasPermission(profile, PERMISSIONS.serviceAppointmentsWork)}

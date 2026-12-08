@@ -1,7 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { appointmentWarrantyGateKey } from '@/data/appointments/query-keys';
+import { createClient } from '@/data/supabase/client';
 import { toast } from 'sonner';
+import { Textarea } from '@/components/ui/Textarea';
 import { Button } from '@/components/ui/Button';
 import { useInvalidateServiceAppointmentsQuery } from '@/data/appointments/client';
 import { updateAssignedServiceAppointmentStatusAction } from '@/data/actions/service-appointments';
@@ -13,16 +17,32 @@ export function AssignedServiceAppointmentWorkActions({
   userId,
   canWork,
   primaryOnly = false,
+  onInspectWarranty,
 }: {
   appointment: StaffServiceAppointment;
   userId: string;
   canWork: boolean;
   primaryOnly?: boolean;
+  onInspectWarranty?: () => void;
 }) {
   const [savingStatus, setSavingStatus] = useState<ServiceAppointmentStatus | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [error, setError] = useState('');
   const invalidate = useInvalidateServiceAppointmentsQuery();
   const isAssignedWorker = canWork && appointment.assigned_technician_id === userId;
+  const checkingCompletion = isAssignedWorker && appointment.status === 'in_service';
+  const warranty = useQuery({
+    queryKey: appointmentWarrantyGateKey(userId, appointment.id),
+    enabled: checkingCompletion,
+    queryFn: async () => {
+      const { data, error } = await createClient().rpc('service_appointment_requires_warranty_decision', { p_appointment_id: appointment.id });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 30000,
+  });
+  const completionBlocked = checkingCompletion && (warranty.data !== false || warranty.isError);
+  const inspect = checkingCompletion && warranty.data === true && !warranty.isError && onInspectWarranty;
   const primaryAction: { label: string; status: ServiceAppointmentStatus } | null =
     appointment.status === 'confirmed'
       ? { label: 'Start service', status: 'in_service' }
@@ -34,18 +54,20 @@ export function AssignedServiceAppointmentWorkActions({
 
   if (!isAssignedWorker || (!primaryAction && appointment.status !== 'ready_for_pickup')) return null;
 
-  async function updateStatus(status: ServiceAppointmentStatus) {
+  async function updateStatus(status: ServiceAppointmentStatus, report?: { workSummary: string; partsReplaced: string }) {
     setError('');
     setSavingStatus(status);
     try {
       const result = await updateAssignedServiceAppointmentStatusAction({
         appointmentId: appointment.id,
         status,
+        ...report,
       });
       if (!result.success) {
         setError(result.error);
         return;
       }
+      setReportOpen(false);
       await invalidate();
       toast.success(
         status === 'no_show'
@@ -60,18 +82,59 @@ export function AssignedServiceAppointmentWorkActions({
     }
   }
 
+  function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!primaryAction || savingStatus || completionBlocked) return;
+    const form = new FormData(event.currentTarget);
+    const workSummary = String(form.get('workSummary') ?? '').trim();
+    if (workSummary.length < 3) {
+      setError('Enter at least 3 characters describing the work performed.');
+      return;
+    }
+    void updateStatus(primaryAction.status, {
+      workSummary,
+      partsReplaced: String(form.get('partsReplaced') ?? ''),
+    });
+  }
+
   return (
     <div className="space-y-2">
-      {primaryAction && (
+      {primaryAction && !reportOpen && (
         <Button
           type="button"
           className="min-h-11 w-full"
           loading={savingStatus === primaryAction.status}
-          disabled={savingStatus !== null}
-          onClick={() => { void updateStatus(primaryAction.status); }}
+          disabled={savingStatus !== null || (completionBlocked && !inspect)}
+          onClick={() => {
+            if (inspect) { inspect(); return; }
+            if (appointment.status === 'in_service') setReportOpen(true);
+            else void updateStatus(primaryAction.status);
+          }}
         >
-          {primaryAction.label}
+          {inspect ? 'Inspect & record decision' : primaryAction.label}
         </Button>
+      )}
+      {checkingCompletion && warranty.data === true && !inspect && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {appointment.service_mode === 'branch_visit'
+            ? 'Record a warranty decision above before marking this unit ready for pickup.'
+            : 'Record a warranty decision above before finishing this repair.'}
+        </p>
+      )}
+      {checkingCompletion && warranty.isError && (
+        <Button type="button" variant="link" onClick={() => void warranty.refetch()}>Retry warranty check</Button>
+      )}
+      {reportOpen && primaryAction && (
+        <form onSubmit={submitReport} className="space-y-3 rounded-lg border bg-card p-4">
+          <Textarea name="workSummary" label="Work Done / Service Summary" required minLength={3} maxLength={2000}
+            placeholder="Describe repairs, adjustments, or diagnostics performed..." />
+          <Textarea name="partsReplaced" label="Parts Replaced" maxLength={1000}
+            placeholder="List any replaced parts or serials, or leave blank." />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={completionBlocked} loading={savingStatus !== null}>{primaryAction.label}</Button>
+            <Button type="button" variant="outline" disabled={savingStatus !== null} onClick={() => { setReportOpen(false); setError(''); }}>Back</Button>
+          </div>
+        </form>
       )}
       {!primaryOnly && appointment.status === 'confirmed' && (
         <Button

@@ -21,6 +21,11 @@ export function AdminSettingsView() {
         <p className="mt-1 text-sm text-muted-foreground">Upload release photos and manage what appears on the storefront.</p>
         <Button asChild variant="outline" className="mt-3"><Link prefetch={true} href={releasesPath}>Manage Customer Releases</Link></Button>
       </section>
+      <section className="rounded-xl border bg-card p-5">
+        <h2 className="text-lg font-semibold">Branch hours &amp; closures</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Manage the service timetable and one-off closures by branch.</p>
+        <Button asChild variant="outline" className="mt-3"><Link href="/admin/settings/branch-schedule">Manage branch schedule</Link></Button>
+      </section>
       <SystemSettingsQuery userId={profile.id} />
     </div>
   );

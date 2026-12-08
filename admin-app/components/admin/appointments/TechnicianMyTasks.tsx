@@ -16,16 +16,15 @@ import {
   useMyAssignedServiceAppointmentsQuery,
 } from '@/data/appointments/client';
 import type { StaffServiceAppointment } from '@/data/appointments/queries';
-import { ACTIVE_TASK_STATUSES, compareTechnicianTasks } from '@/lib/technician-task-order';
+import { compareTechnicianTasks, technicianTaskStage } from '@/lib/technician-task-order';
 
-type TaskFilter = 'all' | 'active' | 'in_service' | 'ready_for_pickup' | 'completed';
+type TaskFilter = 'all' | NonNullable<ReturnType<typeof technicianTaskStage>>;
 
 const FILTERS: { id: TaskFilter; label: string }[] = [
-  { id: 'active', label: 'Active' },
-  { id: 'in_service', label: 'In progress' },
-  { id: 'ready_for_pickup', label: 'Ready for pickup' },
+  { id: 'to_do', label: 'To Do' },
+  { id: 'ready_for_pickup', label: 'Ready for Pickup' },
   { id: 'completed', label: 'Completed' },
-  { id: 'all', label: 'All tasks' },
+  { id: 'all', label: 'All' },
 ];
 
 const REALTIME_TABLES = [
@@ -48,17 +47,16 @@ function matchesSearch(appointment: StaffServiceAppointment, search: string) {
   ].some((value) => value.toLocaleLowerCase().includes(search));
 }
 
-function matchesFilter(appointment: StaffServiceAppointment, filter: TaskFilter) {
-  if (filter === 'all') return true;
-  if (filter === 'active') return ACTIVE_TASK_STATUSES.includes(appointment.status);
-  return appointment.status === filter;
-}
-
-export function TechnicianMyTasks({ userId }: { userId: string }) {
-  const [filter, setFilter] = useState<TaskFilter>('active');
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+export function TechnicianMyTasks({ userId, initialSearch = "", branchId = "" }: {
+  userId: string;
+  initialSearch?: string;
+  branchId?: string;
+}) {
+  const [filter, setFilter] = useState<TaskFilter>(initialSearch ? 'all' : 'to_do');
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch.toLocaleLowerCase());
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(null);
+  const [openWarrantyDecision, setOpenWarrantyDecision] = useState(false);
   const [now, setNow] = useState(0);
   const appointmentsQuery = useMyAssignedServiceAppointmentsQuery(userId);
   const invalidateAppointments = useInvalidateServiceAppointmentsQuery();
@@ -88,21 +86,25 @@ export function TechnicianMyTasks({ userId }: { userId: string }) {
     };
   }, []);
 
-  const tasks = appointmentsQuery.data ?? EMPTY_TASKS;
+  const tasks = useMemo(() => {
+    const assignedTasks = appointmentsQuery.data ?? EMPTY_TASKS;
+    return branchId ? assignedTasks.filter((task) => task.branch_id === branchId) : assignedTasks;
+  }, [appointmentsQuery.data, branchId]);
   const selectedAppointment = tasks.find((task) => task.id === openAppointmentId) ?? null;
   const visibleTasks = useMemo(
     () => tasks
-      .filter((task) => matchesFilter(task, filter) && matchesSearch(task, search))
+      .filter((task) => (filter === 'all' || technicianTaskStage(task.status) === filter) && matchesSearch(task, search))
       .sort(compareTechnicianTasks),
     [tasks, filter, search],
   );
-  const filterCounts = useMemo(() => ({
-    all: tasks.length,
-    active: tasks.filter((task) => ACTIVE_TASK_STATUSES.includes(task.status)).length,
-    in_service: tasks.filter((task) => task.status === 'in_service').length,
-    ready_for_pickup: tasks.filter((task) => task.status === 'ready_for_pickup').length,
-    completed: tasks.filter((task) => task.status === 'completed').length,
-  }), [tasks]);
+  const filterCounts = useMemo(() => {
+    const counts = { all: tasks.length, to_do: 0, ready_for_pickup: 0, completed: 0 };
+    for (const task of tasks) {
+      const stage = technicianTaskStage(task.status);
+      if (stage) counts[stage]++;
+    }
+    return counts;
+  }, [tasks]);
   const initialLoading = !appointmentsQuery.data && appointmentsQuery.isPending;
 
   return (
@@ -173,19 +175,20 @@ export function TechnicianMyTasks({ userId }: { userId: string }) {
                   appointment={appointment}
                   userId={userId}
                   referenceTime={now}
-                  onView={() => setOpenAppointmentId(appointment.id)}
+                  onView={() => { setOpenWarrantyDecision(false); setOpenAppointmentId(appointment.id); }}
+                  onInspectWarranty={() => { setOpenWarrantyDecision(true); setOpenAppointmentId(appointment.id); }}
                 />
               ))}
             </div>
           ) : (
             <div className="rounded-xl border bg-card p-8 text-center">
               <h2 className="font-semibold">
-                {search ? 'No matching tasks' : filter === 'active' ? 'No active tasks' : 'No tasks in this view'}
+                {search ? 'No matching tasks' : filter === 'to_do' ? 'No tasks to do' : 'No tasks in this view'}
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
                 {search
                   ? 'Try another appointment, customer, or bike search.'
-                  : 'Assigned active tasks and completions from the past 30 days will appear here.'}
+                  : 'Assigned tasks and completions from the past 30 days will appear here.'}
               </p>
             </div>
           )}
@@ -206,6 +209,7 @@ export function TechnicianMyTasks({ userId }: { userId: string }) {
                 cardOpen
                 onCardOpenChange={() => setOpenAppointmentId(null)}
                 hideSummary
+                openWarrantyDecision={openWarrantyDecision}
               />
             )}
           </Modal>

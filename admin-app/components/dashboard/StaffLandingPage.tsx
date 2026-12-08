@@ -224,6 +224,9 @@ export function StaffLandingPage() {
       <StaffDashboardDataQuery
         profile={profile}
         branchName={branchContext.selectedBranchName}
+        branchId={branchContext.canSelectBranch
+          ? branchContext.branches.find(({ id }) => id === requestedBranchId)?.id ?? null
+          : branchContext.selectedBranchId}
         showInventoryBranch={branchContext.selectedBranchId === null}
         quickActions={quickActionsSection}
         sections={{
