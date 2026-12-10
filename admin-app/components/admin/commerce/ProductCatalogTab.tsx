@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 
 import { useRef, useState } from "react";
 import { MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import { CatalogThumbnail } from "@/components/admin/commerce/CatalogThumbnail";
 import { ProductCategoryManager } from "@/components/admin/commerce/ProductCategoryManager";
 import { ProductSubcategoryManager } from "@/components/admin/commerce/ProductSubcategoryManager";
 import { Button } from "@/components/ui/Button";
@@ -17,14 +18,13 @@ import {
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import type { AdminCatalogProduct, AdminCatalogVariant } from "@/data/commerce/admin-queries";
 import type { Database } from "@/types/database";
 
-type Product = Database["public"]["Tables"]["products"]["Row"];
-type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
 type Subcategory = Database["public"]["Tables"]["product_subcategories"]["Row"];
 
-type CatalogModal = { kind: "product"; product: Product } | null;
+type CatalogModal = { kind: "product"; product: AdminCatalogProduct } | null;
 
 const ProductEditor = dynamic(() => import('./ProductEditor').then((module) => module.ProductEditor));
 
@@ -36,8 +36,8 @@ export function ProductCatalogTab({
   canManageProducts,
   onCreateProduct,
 }: {
-  products: Product[];
-  variants: Variant[];
+  products: AdminCatalogProduct[];
+  variants: AdminCatalogVariant[];
   categories: Category[];
   subcategories: Subcategory[];
   canManageProducts: boolean;
@@ -189,10 +189,11 @@ export function ProductCatalogTab({
                 return (
                   <article
                     key={product.id}
-                    className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5"
+                    className="rounded-xl border bg-card p-4 sm:p-5"
                   >
                     <header className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      <CatalogThumbnail src={product.imageUrl} size={64} />
+                      <div className="min-w-0 flex-1 wrap-anywhere">
                         <h3 className="font-semibold">{product.name}</h3>
                         <p className="mt-1 text-sm text-muted-foreground">
                           /{product.slug} · {categoryName} ·{" "}
@@ -204,6 +205,10 @@ export function ProductCatalogTab({
                             ? (subcategoryById.get(product.subcategory_id)
                                 ?.name ?? "No subcategory")
                             : "No subcategory"}
+                        </p>
+                        <p className="mt-2 text-sm font-medium text-muted-foreground">
+                          {variantCount}{" "}
+                          {variantCount === 1 ? "variant" : "variants"}
                         </p>
                       </div>
                       {canManageProducts && (
@@ -235,10 +240,6 @@ export function ProductCatalogTab({
                         </details>
                       )}
                     </header>
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {variantCount}{" "}
-                      {variantCount === 1 ? "variant" : "variants"}
-                    </p>
                   </article>
                 );
               })}
