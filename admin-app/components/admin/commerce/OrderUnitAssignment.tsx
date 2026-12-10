@@ -11,20 +11,10 @@ import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
 import { formatOrderUnit } from '@/lib/order-unit-label';
 import type { StaffOrder } from '@/data/commerce/admin-orders';
 
-export function orderDocumentsApproved(order: StaffOrder) {
-  if (order.order_source !== 'online') return true;
-  const ids = order.documents.filter(({ kind }) => kind === 'identity');
-  const needsId = order.items.some(({ product_type }) => product_type === 'ebike');
-  const needsProof = order.payment_method === 'online' || order.home_credit_downpayment_due_minor > 0;
-  return (!needsId || (ids.length > 0 && ids.every(({ verification_status }) => verification_status === 'approved'))) &&
-    (!needsProof || order.documents.some(({ kind, verification_status }) =>
-      kind === 'payment_proof' && verification_status === 'approved'));
-}
-
 export function useOrderUnitAssignment(order: StaffOrder, canManage: boolean) {
   const profile = useAdminProfile();
   const items = order.items.filter(({ product_type }) => product_type === 'ebike');
-  const picking = canManage && order.order_source === 'online' && order.status === 'awaiting_confirmation' && items.length > 0;
+  const picking = canManage && order.status === 'awaiting_confirmation' && items.length > 0;
   const showAssigned = items.length > 0 && (order.status === 'confirmed' || order.status === 'completed');
   const [selected, setSelected] = useState<Record<string, string>>({});
   const query = useQuery({
@@ -48,7 +38,8 @@ export function useOrderUnitAssignment(order: StaffOrder, canManage: boolean) {
   });
   const complete = !picking || (assignments.length === slots.length &&
     new Set(assignments.map(({ unit_id }) => unit_id)).size === slots.length);
-  const canChangeUnits = canManage && order.status === 'confirmed' && !order.completed_at &&
+  const canChangeUnits = canManage && order.status === 'confirmed' &&
+    order.fulfillment_status === 'unfulfilled' && !order.completed_at &&
     items.length > 0 && items.every((item) =>
       units.filter((unit) => unit.assigned && unit.order_item_id === item.id).length === item.quantity);
   return { items, picking, showAssigned, selected, setSelected, query, units, slots, assignments, complete,

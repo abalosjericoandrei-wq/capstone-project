@@ -1,24 +1,25 @@
 "use client";
 
-import type { OrderUnitAssignment } from '@/data/commerce/order-physical-units';
 import { useQueryClient } from "@tanstack/react-query";
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ClipboardList, Clock, Upload } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type {
   StaffOrder,
 } from "@/data/commerce/admin-orders";
 import {
   OrderDetailsPanel,
   type OrderMutationAction,
+  type OrderMutationOptions,
 } from "@/components/admin/commerce/OrderDetailsPanel";
 import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
 import { OrderStatusBadge } from "@/components/commerce/OrderStatusBadge";
 import { Button } from "@/components/ui/Button";
-import { getOrderNextStep, getOrderTab, ORDER_TABS } from "@/lib/order-queue";
-import { buildOrdersHref, formatPhp } from "@/lib/commerce";
+import { OrderNextStep } from "@/components/admin/commerce/OrderNextStep";
+import { getOrderNextStep } from "@/lib/order-queue";
+import { formatPhp } from "@/lib/commerce";
 import type { OrderFilters } from "@/lib/validations/order-filters";
 
 type OrderAction = (
@@ -53,7 +54,7 @@ export function OrderManager({
     orderId: string,
     action: OrderAction,
     mutation: OrderMutationAction,
-    options?: { reason?: string; unitAssignments?: OrderUnitAssignment[]; targetBranchId?: string },
+    options?: OrderMutationOptions,
   ) => {
     setPendingAction({ orderId, mutation });
     setError(null);
@@ -66,14 +67,9 @@ export function OrderManager({
         if (mutation === 'confirm') onDataChanged();
         return message;
       }
-      if (mutation === "start" && filters.view !== "history") {
-        window.history.replaceState(null, "", buildOrdersHref({
-          view: "in_progress", search: filters.q, branchId: filters.branch,
-          startDate: filters.startDate, endDate: filters.endDate,
-        }));
-      }
-      toast.success(mutation === "start" ? "Order processing started." : mutation === 'release' ? 'Stock released. The order is back in the active queue.'
+      toast.success(mutation === 'release' ? 'Stock released. The order is back in the active queue.'
         : mutation === 'transfer' ? 'Order transferred to the destination branch.'
+        : mutation === 'fulfillment' ? 'Order fulfillment updated.'
         : 'Order status updated.');
       onDataChanged();
       if (mutation === "cancel" || mutation === "release" || mutation === "transfer") {
@@ -122,16 +118,11 @@ export function OrderManager({
                 (order.payment_method === "online"
                   ? 0
                   : order.reservation_due_minor);
-          const nextStep = getOrderNextStep(order);
-          const tab = getOrderTab(order);
-          const statusLabel = ORDER_TABS.find(({ id }) => id === tab)?.label;
-          const reuploaded = nextStep?.startsWith("Re-uploaded ");
-          const waiting = nextStep?.startsWith("Waiting ");
-          const NextStepIcon = reuploaded ? Upload : waiting ? Clock : ClipboardList;
-          const nextStepColor = reuploaded ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
-            : waiting ? "bg-muted text-muted-foreground"
-              : "bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100";
+          const fulfillmentStage = order.status === "confirmed" &&
+            (order.fulfillment_status === "ready_for_pickup" || order.fulfillment_status === "out_for_delivery")
+            ? order.fulfillment_status : null;
           const isExpanded = expandedOrderId === order.id;
+          const nextStep = isExpanded ? null : getOrderNextStep(order);
           const detailsId = `order-details-${order.id}`;
           return (
             <article
@@ -155,8 +146,14 @@ export function OrderManager({
                 </div>
                 <div className="min-w-0 space-y-1 sm:text-right">
                   <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <OrderStatusBadge status={tab === "in_progress" ? "confirmed" : order.status} label={statusLabel} />
+                    <OrderStatusBadge status={fulfillmentStage ?? order.status} />
                   </div>
+                  {fulfillmentStage === "out_for_delivery" && (order.delivery_rider_name || order.delivery_tracking_ref) && (
+                    <p className="break-words text-xs text-muted-foreground">
+                      {[order.delivery_rider_name && "Rider " + order.delivery_rider_name,
+                        order.delivery_tracking_ref && "Tracking " + order.delivery_tracking_ref].filter(Boolean).join(" / ")}
+                    </p>
+                  )}
                   <Button
                     variant="link"
                     size="sm"
@@ -176,12 +173,7 @@ export function OrderManager({
                   </Button>
                 </div>
               </header>
-                  {nextStep && (
-                    <p className={"mt-2 inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-sm font-semibold " + nextStepColor}>
-                      <NextStepIcon className="size-4 shrink-0" aria-hidden="true" />
-                      {nextStep}
-                    </p>
-                  )}
+              {nextStep && <OrderNextStep label={nextStep} />}
 
               {order.status === "cancelled" && order.cancellation_reason && (
                 <div className="mt-3"><CancellationReason reason={order.cancellation_reason} /></div>

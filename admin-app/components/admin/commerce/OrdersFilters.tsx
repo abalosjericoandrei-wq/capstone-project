@@ -140,7 +140,10 @@ export function OrdersFilters({
         </div>
       </div>
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          applySelection(branchValue);
+        }}
         className="space-y-3 rounded-xl border bg-card p-3 sm:p-4"
       >
         <div className="flex items-center gap-3">

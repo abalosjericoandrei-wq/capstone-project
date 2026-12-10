@@ -263,6 +263,10 @@ export type Database = {
       };
     };
     Functions: DatabaseFunctions & {
+      list_order_release_subcategories: {
+        Args: { p_order_ids: string[] };
+        Returns: { order_item_id: string; subcategory: string }[];
+      };
       appointment_status_email_details: {
         Args: { p_id: string; p_event: AppointmentEmailEvent; p_scheduled_at: string | null };
         Returns: AppointmentEmailDetails[];

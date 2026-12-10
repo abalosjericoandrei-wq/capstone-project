@@ -167,15 +167,6 @@ test("admin filters reuse the current route and keep controls visible", async ({
   }
 
   observedPath = "";
-  await page.goto("/admin/orders");
-  const orderViews = main.getByRole("group", { name: "Order views" });
-  await expect(orderViews.getByRole("button", { name: "History", exact: true })).toBeVisible();
-  observedPath = "/admin/orders";
-  await orderViews.getByRole("button", { name: "History", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.searchParams.get("view") === "history");
-  await expect(orderViews.getByRole("button", { name: "History", exact: true })).toHaveAttribute("aria-pressed", "true");
-
-  observedPath = "";
   await page.goto("/admin/chats");
   await expect(main.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
   observedPath = "/admin/chats";

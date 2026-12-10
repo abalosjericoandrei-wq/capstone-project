@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { orderHandoverSchema } from './order-handover.ts';
 
 const MAX_MINOR_UNITS = 2147483647;
 
@@ -34,4 +35,5 @@ export const homeCreditProcessingSchema = z.object({
 export const completeHomeCreditOrderSchema =
   homeCreditProcessingSchema.extend({
     orderId: z.string().uuid(),
+    handover: orderHandoverSchema,
   });

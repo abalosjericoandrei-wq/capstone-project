@@ -87,7 +87,7 @@ function ReleaseStockPrompt({ branchName, disabled, busy, error, onConfirm, onCa
   return (
     <div ref={ref} className="scroll-mt-20 space-y-3 rounded-lg border bg-background/60 p-3">
       <p className="text-sm">
-        Return the reserved stock to {branchName || 'the current branch'} and move the order back to Needs attention?
+        Return the reserved stock to {branchName || 'the current branch'} and move the order back to Pending?
       </p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">

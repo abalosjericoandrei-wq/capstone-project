@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { OrderManager } from '@/components/admin/commerce/OrderManager';
 import { OrdersFilters } from '@/components/admin/commerce/OrdersFilters';
@@ -30,6 +30,14 @@ const MANAGER_REALTIME_TABLES: RealtimeTable[] = [
   'ebike_units',
 ];
 
+function navigateOrderPage(page: number, replace = false) {
+  const url = new URL(window.location.href);
+  if (page > 1) url.searchParams.set('page', String(page));
+  else url.searchParams.delete('page');
+  if (replace) window.history.replaceState(null, '', url);
+  else window.history.pushState(null, '', url);
+}
+
 export function OrdersQuery({
   filters,
   canManage,
@@ -42,6 +50,13 @@ export function OrdersQuery({
   branchLocked: boolean;
 }) {
   const query = useCommerceOrdersQuery(userId, canManage, filters);
+  const loadedPage = query.data?.pagination.page;
+  useEffect(() => {
+    if (!query.isPlaceholderData && loadedPage !== undefined && loadedPage !== filters.page) {
+      navigateOrderPage(loadedPage, true);
+    }
+  }, [filters.page, loadedPage, query.isPlaceholderData]);
+
   const invalidateQuery = query.invalidate;
   const invalidateProducts = useInvalidateAdminProductsQuery();
   const invalidateOrders = useCallback(() => invalidateQuery(), [invalidateQuery]);
@@ -88,6 +103,10 @@ export function OrdersQuery({
     );
   }
 
+  const { page, pageSize, totalCount, totalPages } = query.data.pagination;
+  const updating = query.isPlaceholderData && query.isFetching;
+  const pagingDisabled = query.isPlaceholderData || page !== filters.page;
+
   return (
     <div className="space-y-4">
       {header}
@@ -104,12 +123,27 @@ export function OrdersQuery({
         filters={filters}
         canManage={canManage}
         branchLocked={branchLocked}
-        isUpdating={query.isPlaceholderData && query.isFetching}
+        isUpdating={updating}
         onDataChanged={() => {
           void query.invalidate();
           void invalidateProducts();
         }}
       />
+      {totalCount > 0 && (
+        <nav aria-label="Orders pagination" aria-busy={pagingDisabled}
+          className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">
+            Showing {(page - 1) * pageSize + 1}{'\u2013'}{Math.min(page * pageSize, totalCount)} of {totalCount} {totalCount === 1 ? 'order' : 'orders'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={pagingDisabled || page <= 1}
+              onClick={() => navigateOrderPage(page - 1)}>Previous</Button>
+            <span className="text-sm text-muted-foreground tabular-nums">Page {page} of {totalPages}</span>
+            <Button type="button" variant="outline" size="sm" disabled={pagingDisabled || page >= totalPages}
+              onClick={() => navigateOrderPage(page + 1)}>Next</Button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

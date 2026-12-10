@@ -1,5 +1,6 @@
 import type {
   Fulfillment,
+  OrderFulfillmentStatus,
   OrderPaymentMethod,
   OrderPaymentTransactionType,
   OrderPhoneVerificationStatus,
@@ -21,6 +22,15 @@ export type Order = {
   phone_verified_at: string | null;
   phone_verified_by: string | null;
   fulfillment: Fulfillment;
+  fulfillment_status: OrderFulfillmentStatus;
+  ready_for_pickup_at: string | null;
+  dispatched_at: string | null;
+  dispatched_by: string | null;
+  delivery_rider_name: string | null;
+  delivery_tracking_ref: string | null;
+  handed_over_at: string | null;
+  handed_over_by: string | null;
+  fulfillment_queued_at: string | null;
   branch_id: string | null;
   branch_name: string;
   delivery_zone_id: string | null;

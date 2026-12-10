@@ -18,6 +18,7 @@ export function OrdersContent() {
     branch: params.get('branch') ?? undefined,
     startDate: params.get('startDate') ?? undefined,
     endDate: params.get('endDate') ?? undefined,
+    page: params.get('page') ?? undefined,
   });
   const branchLocked =
     profile.scope === 'staff' && !profile.is_full_access;

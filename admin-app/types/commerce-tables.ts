@@ -32,6 +32,7 @@ export type {
 
 export type ProductType = 'ebike' | 'part' | 'accessory';
 export type Fulfillment = 'pickup' | 'delivery';
+export type OrderFulfillmentStatus = 'unfulfilled' | 'ready_for_pickup' | 'out_for_delivery' | 'fulfilled';
 export type PaymentMethod = 'cash' | 'online' | 'home_credit';
 export type PaymentProvider = 'gcash' | 'bank_transfer' | 'card';
 export type OrderPaymentMethod = PaymentMethod | 'other';
@@ -238,7 +239,13 @@ type StorefrontLegalPolicyVersion = {
 
 export type CommerceTables = {
   branches: Table<Branch>;
-  products: Table<Product>;
+  products: Table<Product, [{
+    foreignKeyName: 'products_category_subcategory_fkey';
+    columns: ['category_id', 'subcategory_id'];
+    isOneToOne: false;
+    referencedRelation: 'product_subcategories';
+    referencedColumns: ['category_id', 'id'];
+  }]>;
   product_categories: Table<ProductCategory>;
   product_subcategories: Table<ProductSubcategory>;
   product_variants: Table<

@@ -78,7 +78,8 @@ async function loadOrders(
     const confirmedQuery = supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'confirmed');
+      .eq('status', 'confirmed')
+      .eq('fulfillment_status', 'unfulfilled');
     const recentQuery = supabase
       .from('orders')
       .select('id, order_number, customer_name, status, total_minor, created_at')

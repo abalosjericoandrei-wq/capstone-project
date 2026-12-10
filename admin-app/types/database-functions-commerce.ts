@@ -7,6 +7,12 @@ import type {
   ProductVariant,
 } from './commerce-tables';
 
+type OrderHandoverRpcArgs = {
+  p_handed_over: boolean;
+  p_unit_handovers: Json;
+  p_handover_on?: string;
+};
+
 export type DatabaseCommerceFunctions = {
   admin_product_variants: {
     Args: Record<PropertyKey, never>;
@@ -270,6 +276,15 @@ export type DatabaseCommerceFunctions = {
     Args: { p_order_id: string };
     Returns: undefined;
   };
+  mark_order_fulfillment: {
+    Args: {
+      p_order_id: string;
+      p_status: 'ready_for_pickup' | 'out_for_delivery';
+      p_rider_name?: string | null;
+      p_tracking_ref?: string | null;
+    };
+    Returns: undefined;
+  };
   complete_commerce_order_with_payment: {
     Args: {
       p_order_id: string;
@@ -277,7 +292,7 @@ export type DatabaseCommerceFunctions = {
       p_payment_method: 'cash' | 'online' | 'other' | null;
       p_payment_provider: PaymentProvider | null;
       p_reference: string | null;
-    };
+    } & OrderHandoverRpcArgs;
     Returns: undefined;
   };
   record_order_payment_transaction: {
@@ -300,7 +315,7 @@ export type DatabaseCommerceFunctions = {
       p_downpayment_minor: number;
       p_terms_months: number;
       p_monthly_payment_minor: number;
-    };
+    } & OrderHandoverRpcArgs;
     Returns: undefined;
   };
   save_order_invoice: {

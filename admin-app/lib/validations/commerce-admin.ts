@@ -2,27 +2,6 @@ import { z } from 'zod';
 
 const slug = z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
 
-export const completeOrderWithPaymentSchema = z.object({
-  orderId: z.string().uuid(),
-  amountMinor: z.number().int().min(0).max(2147483647),
-  paymentMethod: z.enum(['cash', 'online', 'other']).nullable(),
-  paymentProvider: z.enum(['gcash', 'bank_transfer', 'card']).nullable(),
-  reference: z.string().trim().max(120).nullable(),
-}).strict().superRefine(({ amountMinor, paymentMethod, paymentProvider, reference }, context) => {
-  if (amountMinor === 0 && (paymentMethod !== null || paymentProvider !== null || reference !== null)) {
-    context.addIssue({ code: 'custom', message: 'Payment details must be empty when no amount was collected.' });
-  }
-  if (amountMinor > 0 && paymentMethod === null) {
-    context.addIssue({ code: 'custom', path: ['paymentMethod'], message: 'Choose a payment method.' });
-  }
-  if (paymentMethod === 'online' && paymentProvider === null) {
-    context.addIssue({ code: 'custom', path: ['paymentProvider'], message: 'Choose an online payment provider.' });
-  }
-  if (paymentMethod !== 'online' && paymentProvider !== null) {
-    context.addIssue({ code: 'custom', path: ['paymentProvider'], message: 'A provider is only valid for online payments.' });
-  }
-});
-
 export const productAdminSchema = z.object({
   id: z.string().uuid().nullable(),
   slug,

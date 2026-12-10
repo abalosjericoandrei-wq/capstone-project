@@ -1,6 +1,6 @@
 export type OrderSalesDatePreset = 'today' | 'this_week' | 'this_month' | 'year_to_date';
 
-function datePartsInManila(date: Date) {
+export function getManilaDate(date: Date) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Manila',
     year: 'numeric',
@@ -12,7 +12,7 @@ function datePartsInManila(date: Date) {
 }
 
 export function getManilaToday() {
-  return datePartsInManila(new Date());
+  return getManilaDate(new Date());
 }
 
 export function addCalendarDays(date: string, days: number) {
