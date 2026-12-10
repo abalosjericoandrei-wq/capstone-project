@@ -284,8 +284,12 @@ export async function getStaffServiceAppointments(
   }
 }
 
-export function appointmentSearchCondition(search: string) {
-  const term = search.replace(/[%,()_"\\]/g, ' ').trim();
+export function normalizeAppointmentSearch(search: string) {
+  return search.replace(/[%,()_"\\]/g, ' ').trim();
+}
+
+function appointmentSearchCondition(search: string) {
+  const term = normalizeAppointmentSearch(search);
   if (!term) return '';
   return ['appointment_number', 'customer_name', 'contact_number', 'bike_make', 'bike_model', 'bike_serial_number', 'branch_name']
     .map((column) => column + '.ilike.%' + term + '%').join(',');

@@ -17,6 +17,7 @@ import type { ProductDiscountTables } from './product-discount-tables';
 import type { ProductReviewTables } from './product-review-tables';
 import type { CrmTables } from './crm';
 import type { DatabaseFunctions } from './database-functions';
+import type { QueueCountFunctions } from './queue-count-functions';
 
 export type {
   Permission,
@@ -262,7 +263,7 @@ export type Database = {
         ];
       };
     };
-    Functions: DatabaseFunctions & {
+    Functions: DatabaseFunctions & QueueCountFunctions & {
       list_order_release_subcategories: {
         Args: { p_order_ids: string[] };
         Returns: { order_item_id: string; subcategory: string }[];

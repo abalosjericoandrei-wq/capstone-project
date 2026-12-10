@@ -24,13 +24,15 @@ hooks.deregister();
 
 test('pending queue sorts FIFO before the row limit and counts every tab in branch scope', async () => {
   const urls = [];
+  const counts = { pending: 7, confirmed: 1, for_pickup_delivery: 1, completed: 2, cancelled: 1, all: 12 };
   const client = createClient('https://example.test', 'test-key', {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: async (url, init) => {
       const request = new URL(url);
-      if (init?.method === 'HEAD') {
-        urls.push({ countQuery: request.searchParams });
-        return new Response(null, { headers: { 'Content-Range': '*/7' } });
+      assert.notEqual(init?.method, 'HEAD');
+      if (request.pathname.endsWith('/rpc/admin_order_queue_counts')) {
+        urls.push({ countQuery: JSON.parse(init.body) });
+        return Response.json(counts);
       }
       urls.push({ request, prefer: new Headers(init?.headers).get('Prefer') });
       return Response.json(request.pathname.endsWith('/branches') ? [{ id: 'branch-a', name: 'Main' }] : [], {
@@ -47,17 +49,11 @@ test('pending queue sorts FIFO before the row limit and counts every tab in bran
   const orders = orderRequest.request.searchParams;
   assert.match(orderRequest.prefer, /count=exact/);
   assert.deepEqual(result.pagination, { page: 1, pageSize: 25, totalCount: 7, totalPages: 1 });
-  assert.deepEqual(result.counts, { pending: 7, confirmed: 7, for_pickup_delivery: 7, completed: 7, cancelled: 7, all: 7 });
-  const counters = urls.flatMap(({ countQuery }) => countQuery ? [countQuery] : []);
-  assert.equal(counters.length, 5);
-  assert.ok(counters.every((query) => query.get('branch_id') === 'eq.branch-a'));
-  assert.ok(counters.every((query) => query.getAll('or').some((filter) => filter.includes('2026-12-01'))));
-  assert.deepEqual(counters.map((query) => query.get('status')), [
-    'in.(confirmed)', 'in.(confirmed)', 'in.(completed)', 'in.(cancelled,expired)', null,
-  ]);
-  assert.deepEqual(counters.map((query) => query.get('fulfillment_status')), [
-    'eq.unfulfilled', 'in.(ready_for_pickup,out_for_delivery)', null, null, null,
-  ]);
+  assert.deepEqual(result.counts, counts);
+  assert.deepEqual(urls.flatMap(({ countQuery }) => countQuery ? [countQuery] : []), [{
+    p_branch_id: 'branch-a', p_search: 'NJET-000012',
+    p_start: '2026-12-01T00:00:00+08:00', p_end: '2026-12-03T00:00:00+08:00',
+  }]);
   assert.equal(orders.get('status'), 'in.(awaiting_confirmation,awaiting_payment)');
   assert.equal(orders.get('order'), 'status.asc,created_at.asc,id.asc');
   assert.equal(orders.has('processing_started_at'), false);

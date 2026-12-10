@@ -116,11 +116,12 @@ test('appointment pages retain filtered sort order and pill counts span every pa
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: async (url, init) => {
       const request = new URL(url);
-      if (!request.pathname.endsWith('/service_appointments')) return Response.json([]);
-      if (init?.method === 'HEAD') {
-        countRequests.push(request.searchParams);
-        return new Response(null, { headers: { 'Content-Range': '*/42' } });
+      assert.notEqual(init?.method, 'HEAD');
+      if (request.pathname.endsWith('/rpc/admin_appointment_queue_counts')) {
+        countRequests.push(JSON.parse(init.body));
+        return Response.json({ completed: 42 });
       }
+      if (!request.pathname.endsWith('/service_appointments')) return Response.json([]);
       assert.match(new Headers(init?.headers).get('Prefer'), /count=exact/);
       requests.push(request.searchParams);
       const from = Number(request.searchParams.get('offset'));
@@ -146,12 +147,10 @@ test('appointment pages retain filtered sort order and pill counts span every pa
 
   const counts = await getAppointmentStatusCounts(client, filters);
   assert.equal(counts.completed, 42);
-  assert.equal(countRequests.length, 6);
-  for (const query of [...requests, ...countRequests]) {
+  assert.deepEqual(countRequests, [{ p_branch_id: branchId, p_search: 'Tiger 215', p_date: '2026-12-01' }]);
+  for (const query of requests) {
     assert.equal(query.get('branch_id'), 'eq.' + branchId);
     assert.match(query.get('or'), /bike_model\.ilike\.%Tiger 215%/);
     assert.deepEqual(query.getAll('scheduled_at'), ['gte.2026-11-30T16:00:00.000Z', 'lt.2026-12-01T16:00:00.000Z']);
   }
-  assert.ok(countRequests.every((query) => !query.has('offset') && !query.has('limit')));
-  assert.ok(countRequests.some((query) => query.get('status') === 'in.(cancelled,no_show)'));
 });
