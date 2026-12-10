@@ -9,8 +9,9 @@ export function e2eCredentials(role: "USER" | "ADMIN" | "STAFF" | "WRONG_STAFF" 
 export async function logIn(
   page: Page,
   credentials: NonNullable<ReturnType<typeof e2eCredentials>>,
+  portal: 'customer' | 'staff' = 'customer',
 ) {
-  await page.goto("/login");
+  await page.goto(portal === "staff" ? "/secret/login" : "/login");
   await page.getByRole("textbox", { name: "Email" }).fill(credentials.email);
   await page.getByLabel("Password", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

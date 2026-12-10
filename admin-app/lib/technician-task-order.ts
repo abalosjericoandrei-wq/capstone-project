@@ -1,8 +1,13 @@
 import type { ServiceAppointmentStatus } from '@/types/commerce-tables';
 
-export const ACTIVE_TASK_STATUSES: readonly ServiceAppointmentStatus[] = [
-  'requested', 'confirmed', 'in_service', 'ready_for_pickup',
-];
+const TO_DO_STATUSES: readonly ServiceAppointmentStatus[] = ['confirmed', 'in_service'];
+export const ACTIVE_TASK_STATUSES: readonly ServiceAppointmentStatus[] = [...TO_DO_STATUSES, 'ready_for_pickup'];
+
+export function technicianTaskStage(status: ServiceAppointmentStatus) {
+  if (TO_DO_STATUSES.includes(status)) return 'to_do';
+  if (status === 'ready_for_pickup' || status === 'completed') return status;
+  return null;
+}
 
 type Task = {
   status: ServiceAppointmentStatus;

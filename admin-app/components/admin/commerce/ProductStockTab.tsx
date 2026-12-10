@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { BranchInventorySection } from '@/components/admin/commerce/BranchInventorySection';
 import { BranchTransferManager } from '@/components/admin/commerce/BranchTransferManager';
 import { InventoryMovementLog } from '@/components/admin/commerce/InventoryMovementLog';
@@ -15,6 +16,12 @@ type Movement = Database['public']['Tables']['inventory_movements']['Row'];
 type Transfer = Database['public']['Tables']['branch_transfers']['Row'];
 type TransferItem = Database['public']['Tables']['branch_transfer_items']['Row'];
 
+const stockViews = [
+  { id: 'inventory', label: 'Branch inventory' },
+  { id: 'transfers', label: 'Branch transfers' },
+  { id: 'movements', label: 'Inventory movements' },
+] as const;
+
 export function ProductStockTab({
   products,
   variants,
@@ -24,6 +31,7 @@ export function ProductStockTab({
   ebikeUnits,
   inventoryMovements,
   transfers,
+  pendingTransferReceiptCount,
   transferItems,
   transferUnits,
   canManageProducts,
@@ -38,6 +46,7 @@ export function ProductStockTab({
   ebikeUnits: Unit[];
   inventoryMovements: Movement[];
   transfers: Transfer[];
+  pendingTransferReceiptCount: number;
   transferItems: TransferItem[];
   transferUnits: {
     transferItemId: string;
@@ -51,6 +60,7 @@ export function ProductStockTab({
   const activeVariants = variants.filter((variant) =>
     products.some((product) => product.id === variant.product_id)
   );
+  const [view, setView] = useState<(typeof stockViews)[number]['id']>('inventory');
   const [transferRequest, setTransferRequest] = useState<{
     sourceBranchId: string;
     variantId: string;
@@ -69,21 +79,48 @@ export function ProductStockTab({
     : branches;
 
   return (
-    <div className="space-y-8">
-      <BranchInventorySection
-        products={products}
-        variants={variants}
-        branches={inventoryBranches}
-        transferBranches={transferBranches}
-        assignedBranchId={assignedBranchId}
-        inventory={inventory}
-        units={ebikeUnits}
-        canManageProducts={canManageProducts}
-        onTransfer={(sourceBranchId, variantId) =>
-          setTransferRequest({ sourceBranchId, variantId })
-        }
-      />
+    <div className="space-y-4">
+      <div role="group" aria-label="Stocks views" className="flex flex-wrap gap-2">
+        {stockViews.map(({ id, label }) => (
+          <Button
+            key={id}
+            type="button"
+            variant={view === id ? 'default' : 'outline'}
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+          >
+            {label}
+            {id === 'transfers' && pendingTransferReceiptCount > 0 && (
+              <>
+                <span className="sr-only">, {pendingTransferReceiptCount} awaiting receipt</span>
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${view === id ? 'bg-card text-card-foreground' : 'bg-primary text-primary-foreground'}`}
+                >
+                  {pendingTransferReceiptCount}
+                </span>
+              </>
+            )}
+          </Button>
+        ))}
+      </div>
+      <div hidden={view !== 'inventory'}>
+        <BranchInventorySection
+          products={products}
+          variants={variants}
+          branches={inventoryBranches}
+          transferBranches={transferBranches}
+          assignedBranchId={assignedBranchId}
+          inventory={inventory}
+          units={ebikeUnits}
+          canManageProducts={canManageProducts}
+          onTransfer={(sourceBranchId, variantId) =>
+            setTransferRequest({ sourceBranchId, variantId })
+          }
+        />
+      </div>
       <BranchTransferManager
+        hidden={view !== 'transfers'}
         branches={transferBranches}
         variants={activeVariants.map((variant) => ({
           id: variant.id,
@@ -103,11 +140,13 @@ export function ProductStockTab({
         transferRequest={transferRequest}
         onCloseTransfer={() => setTransferRequest(null)}
       />
-      <InventoryMovementLog
-        movements={inventoryMovements}
-        branches={branches}
-        variants={variants}
-      />
+      <div hidden={view !== 'movements'}>
+        <InventoryMovementLog
+          movements={inventoryMovements}
+          branches={branches}
+          variants={variants}
+        />
+      </div>
     </div>
   );
 }

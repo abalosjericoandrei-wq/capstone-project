@@ -24,7 +24,7 @@ export function AdminReceiptView() {
   if (!allowed) return null;
   const header = <AdminPageHeader eyebrow="Sales & Inventory" title="Sales Receipt" subtitle="Review and print the receipt for this order." />;
   if (query.data) {
-    const href = '/admin/orders?view=history&status=completed&q=' + encodeURIComponent(query.data.receipt.orderNumber);
+    const href = '/admin/orders?view=completed&q=' + encodeURIComponent(query.data.receipt.orderNumber);
     return <PrintableSalesReceipt {...query.data} screenHeader={header} backLink={<SmartLink className="text-sm font-medium underline" href={href} prefetch={true}>Back to Order</SmartLink>} />;
   }
   return (

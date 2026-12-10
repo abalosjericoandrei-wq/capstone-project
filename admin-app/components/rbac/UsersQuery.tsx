@@ -19,15 +19,17 @@ export function UsersQuery({
   canManage,
   search,
   roleId,
+  branchId,
   page,
 }: {
   userId: string;
   canManage: boolean;
   search?: string;
   roleId?: string;
+  branchId?: string;
   page: number;
 }) {
-  const query = useAdminUsersQuery(userId, canManage, search, roleId, page);
+  const query = useAdminUsersQuery(userId, canManage, search, roleId, page, branchId);
   const totalPages = query.data
     ? Math.max(1, Math.ceil(query.data.total / query.data.pageSize))
     : 1;
@@ -37,15 +39,15 @@ export function UsersQuery({
 
   useEffect(() => {
     if (outOfRange) {
-      window.history.replaceState(null, '', buildUsersHref({ page: totalPages, search, roleId }));
+      window.history.replaceState(null, '', buildUsersHref({ page: totalPages, search, roleId, branchId }));
     }
-  }, [outOfRange, page, roleId, search, totalPages]);
+  }, [outOfRange, page, roleId, search, totalPages, branchId]);
 
   if (!query.data && query.isPending) {
     return (
       <UsersLoadingSkeleton
         canManage={canManage}
-        hasFilters={Boolean(search || roleId)}
+        hasFilters={Boolean(search || roleId || branchId)}
       />
     );
   }
@@ -73,7 +75,7 @@ export function UsersQuery({
     return (
       <UsersLoadingSkeleton
         canManage={canManage}
-        hasFilters={Boolean(search || roleId)}
+        hasFilters={Boolean(search || roleId || branchId)}
       />
     );
   }
@@ -82,7 +84,9 @@ export function UsersQuery({
 
   return (
     <div className="space-y-6">
-      <UsersFilters roles={roles} search={search} roleId={roleId} />
+      <UsersFilters roles={roles} branchId={branchId} search={search} roleId={roleId} />
+
+      {branchId && <p className="text-sm text-muted-foreground">Staff branch: {branches?.find((branch) => branch.id === branchId)?.name ?? users[0]?.branch_name ?? "Selected branch"}</p>}
 
       {query.isPlaceholderData && <p className="text-sm text-muted-foreground" role="status">Updating users…</p>}
 
@@ -108,7 +112,7 @@ export function UsersQuery({
           icon={Users}
           title="No users found"
           description={
-            search || roleId
+            search || roleId || branchId
               ? 'No accounts match the current filters.'
               : 'Accounts will appear here after people sign up.'
           }
@@ -126,7 +130,7 @@ export function UsersQuery({
             page={page}
             pageSize={pageSize}
             total={total}
-            onPageChange={(nextPage) => window.history.pushState(null, '', buildUsersHref({ page: nextPage, search, roleId }))}
+            onPageChange={(nextPage) => window.history.pushState(null, '', buildUsersHref({ page: nextPage, search, roleId, branchId }))}
           />}
         </>
       )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { OrderStockWorkflow } from '@/components/admin/commerce/OrderStockWorkflow';
-import { OrderUnitAssignment, orderDocumentsApproved, useOrderUnitAssignment } from '@/components/admin/commerce/OrderUnitAssignment';
+import { OrderUnitAssignment, useOrderUnitAssignment } from '@/components/admin/commerce/OrderUnitAssignment';
 import type { OrderUnitAssignment as UnitAssignment } from '@/data/commerce/order-physical-units';
 import Link from "next/link";
 import { useState } from "react";
@@ -10,16 +10,18 @@ import {
   cancelCommerceOrderAction,
   confirmCommerceOrderAction,
 } from "@/data/actions/commerce-admin";
-import { getOrderTab } from "@/lib/order-queue";
-import { startOrderProcessingAction } from "@/data/actions/commerce-orders";
+import { getOrderConfirmationBlocker } from "@/lib/order-queue";
+import { OrderNextStep } from "@/components/admin/commerce/OrderNextStep";
 import { markOrderPhoneManuallyVerifiedAction } from "@/data/actions/phone-verification";
 import { OrderWarrantyHandover } from "@/components/admin/commerce/OrderWarrantyHandover";
 import { CompletedOrderDocuments } from "@/components/admin/commerce/CompletedOrderDocuments";
 import { OrderPhoneVerification } from "@/components/admin/commerce/OrderPhoneVerification";
 import { OrderPrivateDocuments } from "@/components/admin/commerce/OrderPrivateDocuments";
 import { OrderOverviewSections } from "@/components/admin/commerce/OrderOverviewSections";
-import { HomeCreditOrderCompletionForm } from "@/components/admin/commerce/HomeCreditOrderCompletionForm";
-import { OrderCollectionForm } from "@/components/admin/commerce/OrderCompletionPaymentForm";
+import { DispatchOrderDialog } from "@/components/admin/commerce/DispatchOrderDialog";
+import { OrderReleaseDialog } from "@/components/admin/commerce/OrderReleaseDialog";
+import { OrderCollectionForm, ORDER_DEPOSIT_LABEL, ORDER_RELEASE_LABEL } from "@/components/admin/commerce/OrderCompletionPaymentForm";
+import { markOrderFulfillmentAction } from "@/data/actions/commerce-order-completion";
 import { Button } from "@/components/ui/Button";
 import { CancellationReasonDialog } from "@/components/admin/CancellationReasonDialog";
 import { toast } from "sonner";
@@ -27,7 +29,15 @@ import { toast } from "sonner";
 type OrderAction = (
   payload: unknown,
 ) => Promise<{ success: boolean; error?: string }>;
-export type OrderMutationAction = "start" | "confirm" | "cancel" | "release" | "transfer";
+export type OrderMutationAction = "confirm" | "cancel" | "release" | "transfer" | "fulfillment";
+export type OrderMutationOptions = {
+  reason?: string;
+  unitAssignments?: UnitAssignment[];
+  targetBranchId?: string;
+  status?: "ready_for_pickup" | "out_for_delivery";
+  riderName?: string;
+  trackingRef?: string;
+};
 
 export function OrderDetailsPanel({
   order,
@@ -46,12 +56,13 @@ export function OrderDetailsPanel({
   onUpdateOrder: (
     action: OrderAction,
     mutation: OrderMutationAction,
-    options?: { reason?: string; unitAssignments?: UnitAssignment[]; targetBranchId?: string },
+    options?: OrderMutationOptions,
   ) => Promise<string | undefined>;
   onDataChanged: () => void;
 }) {
-  const [completingHomeCredit, setCompletingHomeCredit] = useState(false);
-  const [completingSale, setCompletingSale] = useState(false);
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [verifyingPhone, setVerifyingPhone] = useState(false);
   const [phoneVerificationError, setPhoneVerificationError] = useState<
@@ -63,11 +74,17 @@ export function OrderDetailsPanel({
   const activeReview =
     order.status === "awaiting_payment" ||
     order.status === "awaiting_confirmation";
-  const processingLocked = activeReview && getOrderTab(order) === "pending";
-  const canProcess = canManage && !processingLocked;
-  const collectBeforeConfirmation = canProcess && activeReview && order.payment_method === "cash";
-  const documentsApproved = orderDocumentsApproved(order);
-  const unitAssignment = useOrderUnitAssignment(order, canProcess);
+  const collectBeforeConfirmation = canManage && activeReview && order.payment_method === "cash";
+  const isPreparing = order.status === "confirmed" && order.fulfillment_status === "unfulfilled";
+  const canCompleteRelease = canManage && order.status === "confirmed" && (
+    order.fulfillment === "pickup" || order.fulfillment_status === "out_for_delivery"
+  );
+  const unitAssignment = useOrderUnitAssignment(order, canManage);
+  const selectedUnits = unitAssignment.picking ? {
+    complete: unitAssignment.complete,
+    isError: unitAssignment.query.isError,
+  } : undefined;
+  const confirmationBlocker = activeReview ? getOrderConfirmationBlocker(order, selectedUnits) : null;
 
   const markPhoneVerified = async () => {
     setVerifyingPhone(true);
@@ -104,17 +121,6 @@ export function OrderDetailsPanel({
       id={`order-details-${order.id}`}
       className="mt-5 space-y-5 border-t pt-5"
     >
-      {processingLocked && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/60 p-4">
-          <p className="text-sm">Start processing to review documents, assign a unit, or record payment.</p>
-          {canManage && (
-            <Button type="button" loading={busyAction === "start"} disabled={isAnyOrderBusy}
-              onClick={() => void onUpdateOrder(startOrderProcessingAction, "start")}>
-              Start processing
-            </Button>
-          )}
-        </div>
-      )}
       <OrderOverviewSections order={order} storeDue={storeDue} units={unitAssignment.units} />
 
       <div
@@ -125,7 +131,7 @@ export function OrderDetailsPanel({
         }
       >
         <OrderPhoneVerification order={order}
-          canMarkVerified={canProcess && Boolean(order.customer_id) && order.order_source === "online" &&
+          canMarkVerified={canManage && Boolean(order.customer_id) && order.order_source === "online" &&
             order.phone_verification_status === "manual_pending" && order.status === "awaiting_confirmation"}
           busy={verifyingPhone} disabled={isAnyOrderBusy} error={phoneVerificationError}
           onVerify={() => void markPhoneVerified()} />
@@ -137,7 +143,7 @@ export function OrderDetailsPanel({
         ) : (
           <OrderPrivateDocuments
             documents={order.documents}
-            canReview={canProcess && activeReview}
+            canReview={canManage && activeReview}
             onReviewed={onDataChanged}
           />
         )}
@@ -154,17 +160,10 @@ export function OrderDetailsPanel({
       )}
 
       <OrderUnitAssignment state={unitAssignment} disabled={isAnyOrderBusy} />
-      {canProcess && !order.completed_at && (
+      {canManage && !order.completed_at && (
         <OrderStockWorkflow order={order} busyAction={busyAction} disabled={isAnyOrderBusy || verifyingPhone} onUpdateOrder={onUpdateOrder} />
       )}
-      {canProcess && order.status === "awaiting_confirmation" && (!documentsApproved || !unitAssignment.complete) && (
-        <p className="text-sm text-muted-foreground">
-          {[
-            !documentsApproved && 'Approve all required documents.',
-            !unitAssignment.complete && 'Assign a physical unit for every e-bike.',
-          ].filter(Boolean).join(' ')}
-        </p>
-      )}
+      {activeReview && <OrderNextStep label={confirmationBlocker ?? "Ready to confirm"} />}
       {canManage &&
         ["awaiting_payment", "awaiting_confirmation", "confirmed"].includes(
           order.status,
@@ -180,16 +179,12 @@ export function OrderDetailsPanel({
             >
               Cancel order
             </Button>
-            {canProcess && order.status === "awaiting_confirmation" && (
+            {order.status === "awaiting_confirmation" && (
               <Button
                 type="button"
                 className="w-full sm:w-auto"
                 loading={busyAction === "confirm"}
-                disabled={
-                  isAnyOrderBusy ||
-                  !documentsApproved || !unitAssignment.complete || unitAssignment.query.isError ||
-                  order.phone_verification_status === "manual_pending"
-                }
+                disabled={isAnyOrderBusy || verifyingPhone || confirmationBlocker !== null}
                 onClick={() =>
                   onUpdateOrder(confirmCommerceOrderAction, "confirm", { unitAssignments: unitAssignment.assignments })
                 }
@@ -197,28 +192,29 @@ export function OrderDetailsPanel({
                 Confirm and reserve stock
               </Button>
             )}
-            {(order.status === "confirmed" || collectBeforeConfirmation) &&
-              (order.payment_method === "home_credit" ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full sm:w-auto"
-                  disabled={isAnyOrderBusy}
-                  onClick={() => setCompletingHomeCredit(true)}
-                >
-                  Enter Home Credit details
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full sm:w-auto"
-                  disabled={isAnyOrderBusy}
-                  onClick={() => setCompletingSale(true)}
-                >
-                  Record payment
-                </Button>
-              ))}
+            {collectBeforeConfirmation && (
+              <Button type="button" variant="secondary" disabled={isAnyOrderBusy} onClick={() => setPaymentOpen(true)}>
+                {ORDER_DEPOSIT_LABEL}
+              </Button>
+            )}
+            {canCompleteRelease && (
+              <Button type="button" variant={isPreparing ? "secondary" : "default"}
+                disabled={isAnyOrderBusy} onClick={() => setReleaseOpen(true)}>
+                {isPreparing ? "Release & Complete Now"
+                  : order.payment_method === "home_credit" ? "Enter Home Credit & Release Unit" : ORDER_RELEASE_LABEL}
+              </Button>
+            )}
+            {isPreparing && order.fulfillment === "pickup" && (
+              <Button type="button" loading={busyAction === "fulfillment"} disabled={isAnyOrderBusy}
+                onClick={() => void onUpdateOrder(markOrderFulfillmentAction, "fulfillment", { status: "ready_for_pickup" })}>
+                Mark Ready for Pickup
+              </Button>
+            )}
+            {isPreparing && order.fulfillment === "delivery" && (
+              <Button type="button" disabled={isAnyOrderBusy} onClick={() => setDispatchOpen(true)}>
+                Mark Out for Delivery
+              </Button>
+            )}
           </footer>
         )}
 
@@ -250,34 +246,23 @@ export function OrderDetailsPanel({
         />
       )}
 
-      {order.status === "confirmed" &&
-        order.payment_method === "home_credit" &&
-        completingHomeCredit && (
-          <HomeCreditOrderCompletionForm
-            orderId={order.id}
-            totalMinor={order.total_minor}
-            onCancel={() => setCompletingHomeCredit(false)}
-            onComplete={() => {
-              setCompletingHomeCredit(false);
-              onDataChanged();
-            }}
-          />
-        )}
-      {canProcess && (order.status === "confirmed" || collectBeforeConfirmation) &&
-        order.payment_method !== "home_credit" &&
-        completingSale && (
-          <OrderCollectionForm
-            orderId={order.id}
-            balanceDueMinor={collectBeforeConfirmation ? order.total_minor : storeDue}
-            collectionOnly={collectBeforeConfirmation}
-            pickupCard={Boolean(order.pickup_card_payment_name)}
-            onCancel={() => setCompletingSale(false)}
-            onComplete={() => {
-              setCompletingSale(false);
-              onDataChanged();
-            }}
-          />
-        )}
+      {canManage && isPreparing && order.fulfillment === "delivery" && dispatchOpen && (
+        <DispatchOrderDialog onClose={() => setDispatchOpen(false)}
+          onDispatch={(details) => onUpdateOrder(markOrderFulfillmentAction, "fulfillment", {
+            status: "out_for_delivery", ...details,
+          })} />
+      )}
+      {canCompleteRelease && releaseOpen && (
+        <OrderReleaseDialog order={order} storeDue={storeDue} unitAssignment={unitAssignment}
+          onClose={() => setReleaseOpen(false)}
+          onComplete={() => { setReleaseOpen(false); onDataChanged(); }} />
+      )}
+      {collectBeforeConfirmation && paymentOpen && (
+        <OrderCollectionForm orderId={order.id} balanceDueMinor={order.total_minor} collectionOnly
+          pickupCard={Boolean(order.pickup_card_payment_name)}
+          onCancel={() => setPaymentOpen(false)}
+          onComplete={() => { setPaymentOpen(false); onDataChanged(); }} />
+      )}
     </div>
   );
 }

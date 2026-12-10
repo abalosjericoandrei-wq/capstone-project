@@ -15,3 +15,9 @@ export const customerServiceAvailabilityQueryKey = [
   ...customerServiceAppointmentsQueryKey,
   'availability',
 ] as const;
+
+export const appointmentWarrantyGateKey = (userId: string, appointmentId: string) =>
+  [...staffServiceAppointmentsQueryKey, 'warranty-gate', userId, appointmentId] as const;
+
+export const customerAppointmentFormQueryKey = (userId: string) =>
+  [...customerServiceAppointmentsQueryKey, 'form', userId] as const;

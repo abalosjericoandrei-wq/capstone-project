@@ -20,13 +20,14 @@ export async function getAdminProductReviewsAction(
   ActionResult<AdminProductReview[]>
 > {
   const parsed = adminProductReviewPageSchema.safeParse(payload);
-  if (!parsed.success) return { success: false, error: 'Choose a valid moderation page.' };
+  if (!parsed.success) return { success: false, error: 'Choose a valid review page.' };
   const context = await getAuthContext();
   if (!context || !hasPermission(context.profile, PERMISSIONS.productReviewsModerate)) {
     return { success: false, error: 'You do not have permission to moderate reviews.' };
   }
   try {
     const { data, error } = await context.supabase.rpc('admin_product_reviews', {
+      p_status: parsed.data.status,
       p_limit: parsed.data.limit,
       p_offset: parsed.data.offset,
     });
@@ -36,7 +37,7 @@ export async function getAdminProductReviewsAction(
     return { success: true, data: reviews.data };
   } catch (error) {
     console.error('Could not load product reviews for moderation.', error);
-    return { success: false, error: 'Reviews awaiting moderation could not be loaded.' };
+    return { success: false, error: 'Reviews could not be loaded.' };
   }
 }
 
@@ -53,8 +54,12 @@ export async function moderateProductReviewAction(
   try {
     const { error } = await context.supabase.rpc('moderate_product_review', {
       p_review_id: parsed.data.reviewId,
+      p_expected_status: parsed.data.expectedStatus,
       p_status: parsed.data.status,
     });
+    if (error?.message === 'This review changed. Refresh the list and try again.') {
+      return { success: false, error: error.message };
+    }
     if (error) throw error;
     revalidatePath('/admin/products');
     revalidateStorefrontCatalog();

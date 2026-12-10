@@ -1,5 +1,4 @@
 import type { createClient } from '@/data/supabase/server';
-import { productDiscountRowsSchema } from '@/lib/validations/product-discount';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -19,8 +18,13 @@ async function getInventoryUnits(supabase: SupabaseClient) {
   }
 }
 
-export async function getCommerceManagementData(supabase: SupabaseClient) {
+export async function getCommerceManagementData(supabase: SupabaseClient, assignedBranchId: string | null) {
   try {
+    let pendingReceipts = supabase.from('branch_transfers')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'in_transit');
+    if (assignedBranchId) pendingReceipts = pendingReceipts.eq('destination_branch_id', assignedBranchId);
+
     const [
       productsResult,
       variantsResult,
@@ -32,7 +36,7 @@ export async function getCommerceManagementData(supabase: SupabaseClient) {
       unitsResult,
       movementsResult,
       transfersResult,
-      discountsResult,
+      pendingReceiptsResult,
     ] = await Promise.all([
       supabase.from('products').select('*').order('name').limit(200),
       supabase.rpc('admin_product_variants'),
@@ -44,7 +48,7 @@ export async function getCommerceManagementData(supabase: SupabaseClient) {
       getInventoryUnits(supabase),
       supabase.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('branch_transfers').select('*').order('dispatched_at', { ascending: false }).limit(50),
-      supabase.rpc('admin_product_discounts'),
+      pendingReceipts,
     ]);
     if (productsResult.error) throw productsResult.error;
     if (variantsResult.error) throw variantsResult.error;
@@ -55,9 +59,7 @@ export async function getCommerceManagementData(supabase: SupabaseClient) {
     if (subcategoriesResult.error) throw subcategoriesResult.error;
     if (movementsResult.error) throw movementsResult.error;
     if (transfersResult.error) throw transfersResult.error;
-    if (discountsResult.error) throw discountsResult.error;
-    const discounts = productDiscountRowsSchema.safeParse(discountsResult.data);
-    if (!discounts.success) throw new Error('Product discount response failed validation.');
+    if (pendingReceiptsResult.error) throw pendingReceiptsResult.error;
 
     const transferIds = transfersResult.data.map((transfer) => transfer.id);
     const transferItemsResult = transferIds.length
@@ -88,12 +90,12 @@ export async function getCommerceManagementData(supabase: SupabaseClient) {
         ebikeUnits: unitsResult,
         inventoryMovements: movementsResult.data,
         transfers: transfersResult.data,
+        pendingTransferReceiptCount: pendingReceiptsResult.count ?? 0,
         transferItems: transferItemsResult.data,
         transferUnits: transferUnitLinksResult.data.map((link) => ({
           transferItemId: link.transfer_item_id,
           ...(transferUnitById.get(link.unit_id) ?? { serial_number: null, motor_number: null }),
         })),
-        productDiscounts: discounts.data,
       },
       error: null,
     };

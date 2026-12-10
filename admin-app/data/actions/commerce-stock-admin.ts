@@ -19,14 +19,16 @@ const transferIdSchema = z.object({ transferId: z.string().uuid() });
 export async function saveCommerceInventoryAction(payload: unknown): Promise<ActionResult> {
   const { supabase } = await requirePermission(PERMISSIONS.productsManage, '/admin/products');
   const parsed = inventoryAdminSchema.safeParse(payload);
-  if (!parsed.success) return { success: false, error: 'Check the stock quantity.', fieldErrors: parsed.error.flatten().fieldErrors };
-  const { branchId, variantId, stock } = parsed.data;
+  if (!parsed.success) return { success: false, error: 'Check the stock quantity and unit cost.', fieldErrors: parsed.error.flatten().fieldErrors };
+  const { branchId, variantId, stock, unitCostMinor } = parsed.data;
   try {
     const { error } = await supabase.rpc('save_batch_inventory', {
       p_branch_id: branchId, p_variant_id: variantId, p_stock: stock,
+      p_unit_cost_minor: unitCostMinor,
     });
     if (error) return failure(error, 'Could not update stock.');
     revalidatePath('/admin/products');
+    revalidatePath('/admin/inventory');
     revalidateStorefrontCatalog();
     return { success: true, data: undefined };
   } catch (error) {

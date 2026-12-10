@@ -5,6 +5,7 @@ import { SmartLink } from "@/components/ui/SmartLink";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { useStorefrontDiscountRealtime } from "@/components/commerce/useDiscountRealtime";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UserNav } from "@/components/auth/UserNav";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -40,6 +41,7 @@ export function StorefrontShell({
   businessInfo,
   branches,
 }: StorefrontShellProps) {
+  useStorefrontDiscountRealtime();
   const pathname = usePathname();
   const activeLink = useStorefrontActiveLink(pathname);
   const hasPanoramicHero = pathname === "/";
@@ -107,7 +109,7 @@ export function StorefrontShell({
           {displayUser ? (
             <SmartLink
               href="/orders"
-              prefetch={true}
+              prefetch={false}
               className="underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-white"
             >
               <strong className="text-[#e0f2ef]">MEMBER PERKS:</strong> Track
@@ -121,7 +123,7 @@ export function StorefrontShell({
           )}
         </div>
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
-          <SmartLink
+          <SmartLink prefetch={false}
             href="/"
             className="flex min-w-0 items-center gap-2 text-base font-semibold leading-none tracking-tight sm:text-lg"
           >
@@ -147,7 +149,7 @@ export function StorefrontShell({
             {sectionLinks.map(({ name, href }) => {
               const active = href === activeLink;
               return (
-                <SmartLink
+                <SmartLink prefetch={false}
                   key={href}
                   href={href}
                   scroll={true}
@@ -233,13 +235,14 @@ export function StorefrontShell({
               <UserNav user={displayUser} showHelp />
             ) : (
               <div className="flex shrink-0 items-center gap-1">
-                <SmartLink
+                <SmartLink prefetch={false}
                   href="/login"
+                  showPending
                   className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium hover:bg-accent"
                 >
                   Sign in
                 </SmartLink>
-                <SmartLink
+                <SmartLink prefetch={false}
                   href="/register"
                   className="inline-flex min-h-10 items-center rounded-md bg-primary-action px-3 text-sm font-medium text-primary-foreground hover:bg-primary-action-hover"
                 >

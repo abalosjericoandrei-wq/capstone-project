@@ -2,11 +2,11 @@
 
 import { queryOptions } from '@tanstack/react-query';
 import { getCustomerAppointmentFormAction, getCustomerAppointmentViewAction } from '@/data/actions/customer-appointment-views';
-import { customerServiceAppointmentsQueryKey } from '@/data/appointments/query-keys';
+import { customerAppointmentFormQueryKey, customerServiceAppointmentsQueryKey } from '@/data/appointments/query-keys';
 
 export function appointmentFormOptions(userId: string) {
   return queryOptions({
-    queryKey: [...customerServiceAppointmentsQueryKey, 'form', userId],
+    queryKey: customerAppointmentFormQueryKey(userId),
     queryFn: () => getCustomerAppointmentFormAction(userId),
     enabled: Boolean(userId),
     staleTime: 60_000,

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
 import { useCallback, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,13 +15,11 @@ import { useServiceAvailabilityRealtime } from '@/components/realtime/useService
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { CustomerPhoneVerification } from '@/components/auth/CustomerPhoneVerification';
-import { useCustomerProfileQuery } from '@/data/auth/customer-profile-client';
 import { CustomerAppointmentAvailabilityPanel } from '@/components/dashboard/CustomerAppointmentAvailabilityPanel';
 import { CustomerAppointmentDateTimeFields } from '@/components/dashboard/CustomerAppointmentDateTimeFields';
 import { CustomerServiceAppointmentFormSkeleton } from '@/components/dashboard/CustomerServiceAppointmentFormSkeleton';
-import { PhilippineAddressFields, type PhilippineAddressValues } from '@/components/admin/commerce/PhilippineAddressFields';
-import { ServiceAppointmentsQueryError, useCustomerServiceAppointmentBranchesQuery,
-  useInvalidateServiceAppointmentsQuery } from '@/data/appointments/client';
+import type { PhilippineAddressValues } from '@/components/admin/commerce/PhilippineAddressFields';
+import { useInvalidateServiceAppointmentsQuery } from '@/data/appointments/client';
 import { useCustomerServiceAppointmentSlotsQuery } from '@/data/appointments/availability-client';
 import { customerServiceAvailabilityQueryKey } from '@/data/appointments/query-keys';
 import { appointmentConfirmationPath } from '@/lib/customer-confirmation';
@@ -30,6 +29,11 @@ import {
   SERVICE_APPOINTMENT_TYPES,
 } from '@/lib/validations/service-appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+const PhilippineAddressFields = dynamic(
+  () => import('@/components/admin/commerce/PhilippineAddressFields').then((module) => module.PhilippineAddressFields),
+  { loading: () => <p role="status" className="text-sm text-muted-foreground">Loading address fields…</p> },
+);
 
 function fieldError(errors: Record<string, string[] | undefined>, name: string) {
   return errors[name]?.[0];
@@ -49,22 +53,22 @@ export function CustomerServiceAppointmentForm() {
   );
 }
 
-function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: {
+function AppointmentForm({ initialPhoneNumber, initialVerifiedPhoneNumber, verificationEnabled, initialAddress, previousBikes, branches }: {
   initialPhoneNumber: string;
   initialAddress: PhilippineAddressValues;
   previousBikes: ComponentProps<typeof CustomerAppointmentBikeFields>['previousBikes'];
+  initialVerifiedPhoneNumber: string | null;
+  verificationEnabled: boolean;
+  branches: { id: string; name: string }[];
 }) {
   const userId = useCustomerSessionId();
 
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: contact } = useCustomerProfileQuery(userId);
-  const branchesQuery = useCustomerServiceAppointmentBranchesQuery(userId);
   const invalidate = useInvalidateServiceAppointmentsQuery();
   const [serviceMode, setServiceMode] = useState<'branch_visit' | 'home_service'>('branch_visit');
   const [serviceType, setServiceType] = useState('maintenance');
   const [selectedBranchId, setBranchId] = useState('');
-  const branches = branchesQuery.data ?? [];
   const branchId = branches.length === 1 ? branches[0].id : selectedBranchId;
   const [appointmentDate, setAppointmentDate] = useState('');
   const [appointmentTime, setAppointmentTime] = useState('');
@@ -88,7 +92,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
   const slotStart = appointmentDate && selectedAppointmentTime
     ? `${appointmentDate}T${selectedAppointmentTime}:00+08:00`
     : '';
-  const selectedBranchName = branchesQuery.data?.find(
+  const selectedBranchName = branches.find(
     (branch) => branch.id === branchId
   )?.name ?? '';
 
@@ -139,20 +143,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
     }
   }
 
-  if (branchesQuery.isPending) {
-    return <CustomerServiceAppointmentFormSkeleton />;
-  }
-  if (!branchesQuery.data) {
-    return (
-      <div className="space-y-3">
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
-          {branchesQuery.error instanceof ServiceAppointmentsQueryError ? branchesQuery.error.message : 'Service branches could not be loaded.'}
-        </p>
-        <Button type="button" variant="outline" onClick={() => { void branchesQuery.refetch(); }}>Try again</Button>
-      </div>
-    );
-  }
-  if (!branchesQuery.data.length) {
+  if (!branches.length) {
     return <p className="rounded-lg border bg-card p-5 text-sm text-muted-foreground">No service branches are available right now.</p>;
   }
 
@@ -185,7 +176,7 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
                 }}
               >
                 <option value="">Select a branch</option>
-                {branchesQuery.data.map((branch) => (
+                {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>{branch.name}</option>
                 ))}
               </Select>
@@ -232,9 +223,9 @@ function AppointmentForm({ initialPhoneNumber, initialAddress, previousBikes }: 
               />
               <CustomerPhoneVerification
                 name="contactNumber"
-                initialPhoneNumber={contact ? contact.phone_number : initialPhoneNumber}
-                initialVerifiedPhoneNumber={contact?.phone_verified_at ? contact.phone_number : null}
-                verificationEnabled={contact?.phoneVerificationEnabled ?? false}
+                initialPhoneNumber={initialPhoneNumber}
+                initialVerifiedPhoneNumber={initialVerifiedPhoneNumber}
+                verificationEnabled={verificationEnabled}
                 helperText="Staff will use this mobile number to confirm your request."
                 required
                 fieldError={fieldError(fieldErrors, 'contactNumber')}

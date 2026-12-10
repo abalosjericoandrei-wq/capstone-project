@@ -210,7 +210,7 @@ function ProductPurchaseBranchQuery(
 
 function BackLink() {
   return (
-    <Link
+    <Link prefetch={false}
       href="/shop"
       className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
     >

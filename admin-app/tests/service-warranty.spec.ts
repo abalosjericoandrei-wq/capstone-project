@@ -38,14 +38,16 @@ test('a customer can book a regular service without a warranty choice on mobile'
   expect(pageErrors).toEqual([]);
 });
 
-test('staff can start a warranty review from a normal inspected appointment', async ({ page }) => {
+test('staff see an automatic warranty check and the relevant action', async ({ page }) => {
   test.skip(!admin || !standardReference, 'Set E2E_STANDARD_APPOINTMENT_REFERENCE to an eligible appointment without a warranty case.');
   if (!admin || !standardReference) return;
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   await page.goto('/admin/appointments?' + new URLSearchParams({ q: standardReference }));
   const appointment = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: standardReference }) });
   await appointment.locator('summary').click();
-  await expect(appointment.getByRole('button', { name: 'Start warranty review' })).toBeVisible();
+  await expect(appointment.getByRole('heading', { name: 'Warranty Status' })).toBeVisible();
+  await expect(appointment.getByRole('button', { name: /^(Record decision|Edit decision|Verify purchased bike|Link different serial)$/ }).first()).toBeVisible();
+  await expect(appointment.getByRole('button', { name: 'Start warranty review' })).toHaveCount(0);
 });
 
 test('a customer can view their saved assessment', async ({ page }) => {
@@ -64,7 +66,7 @@ test('a customer can view their saved assessment', async ({ page }) => {
 test('staff can open the assessment from the appointment queue', async ({ page }) => {
   test.skip(!admin || !appointmentReference, 'Set E2E_WARRANTY_APPOINTMENT_REFERENCE to an existing assessment reference.');
   if (!admin || !appointmentReference) return;
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   await page.goto('/admin/appointments?' + new URLSearchParams({ q: appointmentReference }));
   const appointment = page.locator('summary').filter({ hasText: appointmentReference });
   await expect(appointment.getByText('Warranty assessment', { exact: true })).toBeVisible();
@@ -75,7 +77,7 @@ test('staff can open the assessment from the appointment queue', async ({ page }
 test('staff can open the warranty handover panel for a completed e-bike order', async ({ page }) => {
   test.skip(!admin || !orderNumber, 'Set E2E_WARRANTY_ORDER_NUMBER to a completed serialized e-bike order.');
   if (!admin || !orderNumber) return;
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   await page.goto('/admin/orders?' + new URLSearchParams({ view: 'all', q: orderNumber }));
   const order = page.locator('article').filter({ has: page.getByRole('heading', { name: orderNumber, exact: true }) });
   await order.getByRole('button', { name: 'View details', exact: true }).click();
@@ -84,4 +86,31 @@ test('staff can open the warranty handover panel for a completed e-bike order', 
   await expect(order.getByRole('combobox', { name: 'Purchased bike' })
     .or(order.getByText(/\d wheels \/ /)).first()).toBeVisible();
   await expect(order.getByText(/Could not load handovers|No serialized bikes/)).toHaveCount(0);
+});
+
+test('appointment cancellation dialog has its own form', async ({ page }) => {
+  test.skip(!admin, 'Requires an admin fixture.');
+  await logIn(page, admin!, 'staff');
+  const hydrationErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /form.*(descendant|nested).*form/i.test(message.text())) {
+      hydrationErrors.push(message.text());
+    }
+  });
+  await page.goto('/admin/appointments');
+  await page.getByRole('group', { name: 'Appointment status' })
+    .getByRole('button', { name: /^(Pending|Confirmed) [1-9]/ }).first().click();
+  const booking = page.locator('details > summary').filter({ hasNotText: 'Cancellation requested' }).first();
+  await expect(booking).toBeVisible();
+  await booking.click();
+  await page.getByRole('button', { name: 'Decline / Cancel' }).click();
+  const reason = page.getByRole('textbox', { name: 'Cancellation reason' });
+  await expect(reason).toBeVisible();
+  await expect(page.locator('form form')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await expect(reason).toHaveCount(0);
+  await page.getByRole('button', { name: 'Decline / Cancel' }).click();
+  await reason.fill('Test cancellation reason');
+  await expect(page.getByRole('button', { name: 'Confirm cancellation' })).toBeEnabled();
+  expect(hydrationErrors).toEqual([]);
 });

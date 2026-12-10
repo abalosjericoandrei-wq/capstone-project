@@ -10,7 +10,7 @@ export function LegalAgreementNotice({ className }: { className?: string }) {
       )}
     >
       By continuing, you agree to our{" "}
-      <Link
+      <Link prefetch={false}
         href="/terms"
         target="_blank"
         rel="noopener noreferrer"
@@ -19,7 +19,7 @@ export function LegalAgreementNotice({ className }: { className?: string }) {
         Terms &amp; Conditions
       </Link>
       {" and "}
-      <Link
+      <Link prefetch={false}
         href="/privacy"
         target="_blank"
         rel="noopener noreferrer"

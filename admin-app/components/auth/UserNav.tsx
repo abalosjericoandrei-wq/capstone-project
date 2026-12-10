@@ -2,9 +2,7 @@
 
 import { Button } from '@/components/ui/Button';
 import { SmartLink } from "@/components/ui/SmartLink";
-import { useRouter } from "next/navigation";
 import { CalendarDays, CircleHelp, Package, LogOut, User, Shield } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   DropdownMenu,
@@ -24,8 +22,7 @@ interface UserNavProps {
 }
 
 export function UserNav({ user, showHelp = false }: UserNavProps) {
-  const router = useRouter();
-  const { user: clientUser, signOut } = useAuth();
+  const { user: clientUser, isSigningOut, signOut } = useAuth();
 
   const displayUser = clientUser ?? user;
 
@@ -38,16 +35,6 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
       .slice(0, 2) ||
     displayUser?.email?.[0]?.toUpperCase() ||
     "U";
-
-  const handleLogout = async () => {
-    try {
-      await signOut();
-      router.push("/login");
-      router.refresh();
-    } catch {
-      toast.error("Could not sign out. Please try again.");
-    }
-  };
 
   if (!displayUser) {
     return null;
@@ -100,13 +87,13 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
             {showHelp && displayUser.scope === "customer" && (
               <>
                 <DropdownMenuItem asChild>
-                  <SmartLink href="/orders" prefetch={true} className="flex items-center gap-2">
+                  <SmartLink href="/orders" prefetch={false} className="flex items-center gap-2">
                     <Package className="size-4" aria-hidden="true" />
                     My orders
                   </SmartLink>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <SmartLink href="/appointments" prefetch={true} className="flex items-center gap-2">
+                  <SmartLink href="/appointments" prefetch={false} className="flex items-center gap-2">
                     <CalendarDays className="size-4" aria-hidden="true" />
                     Service history
                   </SmartLink>
@@ -115,7 +102,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
             )}
             {showHelp && (
               <DropdownMenuItem asChild>
-                <SmartLink href="/help" className="flex items-center gap-2">
+                <SmartLink prefetch={false} href="/help" className="flex items-center gap-2">
                   <CircleHelp className="h-4 w-4" aria-hidden="true" />
                   Help
                 </SmartLink>
@@ -125,7 +112,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         {canUseAdmin && showHelp && (
           <DropdownMenuItem asChild>
-            <SmartLink href="/admin/help" className="flex items-center gap-2">
+            <SmartLink prefetch={false} href="/admin/help" className="flex items-center gap-2">
               <CircleHelp className="size-4" aria-hidden="true" />
               Help
             </SmartLink>
@@ -134,7 +121,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         {(canUseAdmin || canUseStorefront) && (
           <DropdownMenuItem asChild>
             <SmartLink
-              href={canUseAdmin ? "/admin/profile" : "/profile"} prefetch={true}
+              href={canUseAdmin ? "/admin/profile" : "/profile"} prefetch={false}
               className="flex items-center gap-2"
             >
               <User className="h-4 w-4" aria-hidden="true" />
@@ -144,7 +131,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         {canUseAdmin && (
           <DropdownMenuItem asChild>
-            <SmartLink prefetch={true} href="/admin" className="flex items-center gap-2">
+            <SmartLink prefetch={false} href="/admin" className="flex items-center gap-2">
               <Shield className="h-4 w-4" aria-hidden="true" />
               Dashboard
             </SmartLink>
@@ -152,11 +139,15 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={handleLogout}
+          disabled={isSigningOut}
+          onSelect={(event) => {
+            event.preventDefault();
+            void signOut();
+          }}
           className="flex items-center gap-2 text-destructive focus:text-destructive"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
-          Log out
+          {isSigningOut ? 'Signing out\u2026' : 'Log out'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

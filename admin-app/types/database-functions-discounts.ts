@@ -42,6 +42,14 @@ export type DatabaseDiscountFunctions = {
       discount_name: string | null;
     }[];
   };
+  storefront_discount_next_change: {
+    Args: Record<PropertyKey, never>;
+    Returns: number | null;
+  };
+  preview_storefront_coupon: {
+    Args: { p_items: Json; p_coupon_code: string };
+    Returns: Json;
+  };
   preview_product_discount_cart: {
     Args: {
       p_items: Json;

@@ -3,25 +3,21 @@ import { Button } from '@/components/ui/Button';
 import { ServiceAppointmentsQueryError } from '@/data/appointments/client';
 import type { useStaffServiceAppointmentOptionsQuery } from '@/data/appointments/client';
 
-const AppointmentClosureCalendar = dynamic(() => import('./AppointmentClosureCalendar').then((module) => module.AppointmentClosureCalendar));
 const StaffServiceAppointmentForm = dynamic(() => import('./StaffServiceAppointmentForm').then((module) => module.StaffServiceAppointmentForm));
 
 type OptionsQuery = ReturnType<typeof useStaffServiceAppointmentOptionsQuery>;
-type Branch = { id: string; name: string };
-type Tab = 'appointments' | 'create' | 'schedule';
+import type { StaffAppointmentsTab } from './StaffServiceAppointmentTabList';
 
 export function StaffServiceAppointmentManagementTabs({
   userId,
-  branches,
   selectedTab,
   optionsQuery,
-  visitedTabs,
+  visitedCreate,
 }: {
   userId: string;
-  branches: Branch[];
-  selectedTab: Tab;
+  selectedTab: StaffAppointmentsTab;
   optionsQuery: OptionsQuery;
-  visitedTabs: Tab[];
+  visitedCreate: boolean;
 }) {
   return (
     <>
@@ -46,7 +42,7 @@ export function StaffServiceAppointmentManagementTabs({
             aria-label="Loading appointment setup"
           />
         ) : optionsQuery.data?.branches.length ? (
-          visitedTabs.includes('create') && <StaffServiceAppointmentForm userId={userId} branches={optionsQuery.data.branches} />
+          visitedCreate && <StaffServiceAppointmentForm userId={userId} branches={optionsQuery.data.branches} />
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
@@ -63,34 +59,6 @@ export function StaffServiceAppointmentManagementTabs({
         )}
       </section>
 
-      <section
-        id="appointments-schedule-panel"
-        role="tabpanel"
-        aria-labelledby="appointments-schedule-tab"
-        tabIndex={0}
-        hidden={selectedTab !== 'schedule'}
-      >
-        {optionsQuery.isPending ? (
-          <div
-            className="h-32 animate-pulse rounded-xl border bg-card"
-            role="status"
-            aria-label="Loading branch schedule"
-          />
-        ) : optionsQuery.data ? (
-          visitedTabs.includes('schedule') && <AppointmentClosureCalendar userId={userId} branches={branches} />
-        ) : optionsQuery.isError ? (
-          <div className="space-y-3 rounded-xl border bg-card p-5">
-            <p className="text-sm text-destructive" role="alert">
-              {optionsQuery.error instanceof ServiceAppointmentsQueryError
-                ? optionsQuery.error.message
-                : 'Branch schedule could not be loaded.'}
-            </p>
-            <Button type="button" variant="outline" onClick={() => { void optionsQuery.refetch(); }}>
-              Retry branch options
-            </Button>
-          </div>
-        ) : null}
-      </section>
     </>
   );
 }

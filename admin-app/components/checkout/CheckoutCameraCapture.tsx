@@ -4,14 +4,26 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { checkoutFaceInFrame, checkoutFrameSharpness } from '@/lib/checkout-camera-frame';
 
-function drawGuide(frame: HTMLVideoElement, outline: HTMLDivElement, canvas: HTMLCanvasElement, maxSize: number) {
-  const view = frame.getBoundingClientRect();
-  const crop = outline.getBoundingClientRect();
-  if (!frame.videoWidth || !frame.videoHeight || !view.width || !view.height || !crop.width || !crop.height) return null;
+function drawCameraFrame(frame: HTMLVideoElement, canvas: HTMLCanvasElement, maxSize: number, outline?: HTMLDivElement) {
+  const { videoWidth, videoHeight } = frame;
+  if (!videoWidth || !videoHeight) return null;
 
-  const scale = Math.max(view.width / frame.videoWidth, view.height / frame.videoHeight);
-  const width = Math.min(frame.videoWidth, crop.width / scale);
-  const height = Math.min(frame.videoHeight, crop.height / scale);
+  let sourceX = 0;
+  let sourceY = 0;
+  let width = videoWidth;
+  let height = videoHeight;
+  if (outline) {
+    const view = frame.getBoundingClientRect();
+    const crop = outline.getBoundingClientRect();
+    if (!view.width || !view.height || !crop.width || !crop.height) return null;
+
+    const scale = Math.max(view.width / videoWidth, view.height / videoHeight);
+    width = Math.min(videoWidth, crop.width / scale);
+    height = Math.min(videoHeight, crop.height / scale);
+    sourceX = (videoWidth - view.width / scale) / 2 + (crop.left - view.left) / scale;
+    sourceY = (videoHeight - view.height / scale) / 2 + (crop.top - view.top) / scale;
+  }
+
   const resize = Math.min(1, maxSize / Math.max(width, height));
   const targetWidth = Math.max(1, Math.round(width * resize));
   const targetHeight = Math.max(1, Math.round(height * resize));
@@ -19,8 +31,7 @@ function drawGuide(frame: HTMLVideoElement, outline: HTMLDivElement, canvas: HTM
   if (canvas.height !== targetHeight) canvas.height = targetHeight;
   const context = canvas.getContext('2d', { willReadFrequently: maxSize < 400 });
   if (!context) return null;
-  context.drawImage(frame, (frame.videoWidth - width) / 2, (frame.videoHeight - height) / 2,
-    width, height, 0, 0, canvas.width, canvas.height);
+  context.drawImage(frame, sourceX, sourceY, width, height, 0, 0, canvas.width, canvas.height);
   return context;
 }
 
@@ -46,7 +57,7 @@ export function CheckoutCameraCapture({ mode, onCapture, onClose }: {
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState('');
   const selfie = mode === 'selfie';
-  const instruction = selfie ? 'Center your face in the circle.' : 'Align your ID inside the frame.';
+  const instruction = selfie ? 'Position your face inside the oval.' : 'Align your ID inside the frame.';
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +95,7 @@ export function CheckoutCameraCapture({ mode, onCapture, onClose }: {
   function capture() {
     if (!video.current || !guide.current || captureLocked.current) return;
     const canvas = document.createElement('canvas');
-    if (!drawGuide(video.current, guide.current, canvas, 1600)) return;
+    if (!drawCameraFrame(video.current, canvas, 1600, selfie ? undefined : guide.current)) return;
     captureLocked.current = true;
     setCapturing(true);
     canvas.toBlob((blob) => {
@@ -121,7 +132,7 @@ export function CheckoutCameraCapture({ mode, onCapture, onClose }: {
           reset(instruction);
           return;
         }
-        const context = drawGuide(video.current, guide.current, canvas, 320);
+        const context = drawCameraFrame(video.current, canvas, 320, guide.current);
         if (!context) return;
         if (checkoutFrameSharpness(context.getImageData(0, 0, canvas.width, canvas.height)) < 70) {
           reset('Too blurry — move closer or hold steady.');
@@ -137,7 +148,7 @@ export function CheckoutCameraCapture({ mode, onCapture, onClose }: {
           return;
         }
         if (faces.length !== 1 || !checkoutFaceInFrame(faces[0].box, canvas.width, canvas.height, selfie)) {
-          reset(selfie ? 'Center one face in the circle.' : 'Keep the ID portrait visible inside the frame.');
+          reset(selfie ? 'Center one face inside the oval.' : 'Keep the ID portrait visible inside the frame.');
           return;
         }
 
@@ -176,22 +187,29 @@ export function CheckoutCameraCapture({ mode, onCapture, onClose }: {
     <div className="space-y-2">
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : (
         <>
-          <div className="relative mx-auto max-w-md overflow-hidden rounded-lg bg-black">
+          <div className={`relative mx-auto overflow-hidden rounded-lg bg-black ${selfie ? 'max-w-[320px] sm:max-w-[360px]' : 'max-w-md'}`}>
             <video ref={video} autoPlay muted playsInline onPlaying={() => setReady(true)}
-              className={`aspect-[4/3] w-full object-cover ${selfie ? '-scale-x-100' : ''}`}
+              className={`block w-full object-cover ${selfie ? 'aspect-[3/4] -scale-x-100' : 'aspect-[4/3]'}`}
               aria-label={selfie ? 'Selfie camera preview' : 'ID camera preview'} />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div ref={guide} className={`relative border-2 shadow-[0_0_0_100vmax_rgb(0_0_0/0.55)] ${
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 grid place-items-center ${selfie ? 'bottom-[8%]' : ''}`}>
+              <div ref={guide} className={`relative ${
                 aligned ? 'border-emerald-400 text-emerald-400' : 'border-white text-white'
-              } ${selfie ? 'aspect-square w-1/2 rounded-full' : 'aspect-[1.586/1] w-4/5 rounded-lg'}`}>
+              } ${selfie
+                ? 'aspect-[3/4.1] w-[62%] max-w-[230px] rounded-[50%] border-[3px] shadow-[0_0_0_100vmax_rgb(0_0_0/0.45)]'
+                : 'aspect-[1.586/1] w-4/5 rounded-lg border-2 shadow-[0_0_0_100vmax_rgb(0_0_0/0.55)]'}`}>
                 {!selfie && guideCorners.map((corner) => (
                   <span key={corner} className={`absolute size-5 border-current ${corner}`} />
                 ))}
               </div>
             </div>
+            {selfie && (
+              <p className="pointer-events-none absolute inset-x-2 top-2 mx-auto w-fit rounded-full bg-black/70 px-3 py-1 text-center text-xs font-medium text-white">
+                {instruction}
+              </p>
+            )}
           </div>
           <p role="status" className="mx-auto min-h-5 max-w-md text-sm text-muted-foreground">
-            {feedback || instruction}
+            {feedback || (!selfie && instruction)}
           </p>
         </>
       )}

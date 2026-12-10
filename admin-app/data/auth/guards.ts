@@ -1,10 +1,11 @@
+import { isAdminDestination, LOGIN_PATHS } from '@/lib/customer-routes';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { needsAuthenticatorVerification } from '@/data/auth/mfa';
 import { createClient } from '@/data/supabase/server';
 import type { UserProfile } from '@/types/database';
-import { hasPermission, PERMISSIONS } from '@/lib/permissions';
+import { hasPermission, isStaff, PERMISSIONS } from '@/lib/permissions';
 
 export interface AuthContext {
   supabase: Awaited<ReturnType<typeof createClient>>;
@@ -39,7 +40,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 function insufficientPermissionRedirect(
   profile: UserProfile | null
 ): string {
-  if (hasPermission(profile, PERMISSIONS.adminAccess)) {
+  if (isStaff(profile)) {
     return '/admin?error=insufficient_permissions';
   }
   if (hasPermission(profile, PERMISSIONS.storefrontAccess)) {
@@ -55,14 +56,15 @@ export async function requirePermission(
   const context = await getAuthContext();
 
   if (!context) {
-    redirect(`/login?redirect=${encodeURIComponent(redirectTo)}`);
+    redirect(LOGIN_PATHS.customer + '?' + new URLSearchParams({ redirect: redirectTo }));
   }
 
   if (!context.profile) {
     redirect('/no-access');
   }
 
-  if (!hasPermission(context.profile, permission)) {
+  if ((isAdminDestination(redirectTo) && context.profile.scope !== 'staff') ||
+      !hasPermission(context.profile, permission)) {
     redirect(insufficientPermissionRedirect(context.profile));
   }
 

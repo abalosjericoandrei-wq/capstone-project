@@ -1,6 +1,6 @@
 "use client";
 
-import Link, { type LinkProps } from "next/link";
+import Link, { useLinkStatus, type LinkProps } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 type SmartLinkProps = LinkProps & Omit<ComponentPropsWithRef<"a">, keyof LinkProps | "children"> & {
   children: ReactNode;
   className?: string;
+  showPending?: boolean;
 };
 
 const routePath = (path: string) => path.replace(/\/+$/, "") || "/";
@@ -20,8 +21,20 @@ function internalDestination(anchor: HTMLAnchorElement) {
     : null;
 }
 
+function LinkPendingIndicator() {
+  const { pending } = useLinkStatus();
+  return (
+    <span role="status">
+      {pending && <>
+        <span aria-hidden="true" className="ml-1 inline-block size-3 rounded-full border border-current border-r-transparent motion-safe:animate-spin" />
+        <span className="sr-only">Opening sign-in page</span>
+      </>}
+    </span>
+  );
+}
+
 export function SmartLink({
-  className, children, onClick, onMouseEnter, onTouchStart, onFocus, prefetch: prefetchMode, ...props
+  className, children, showPending, onClick, onMouseEnter, onTouchStart, onFocus, prefetch: prefetchMode, ...props
 }: SmartLinkProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -72,6 +85,7 @@ export function SmartLink({
       }}
     >
       {children}
+      {showPending && <LinkPendingIndicator />}
     </Link>
   );
 }

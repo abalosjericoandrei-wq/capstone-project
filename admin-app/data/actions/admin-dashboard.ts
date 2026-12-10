@@ -20,17 +20,18 @@ export async function getStaffDashboardDataAction(
 
   const { supabase, profile } = await requireStaff('/admin');
   try {
-    const branchContext = await getDashboardBranchContext(
+    const branchContextPromise = getDashboardBranchContext(
       supabase,
       profile,
       validation.data ?? undefined
     );
-    const data = await getStaffDashboardData(
-      supabase,
-      profile,
-      branchContext.selectedBranchId,
-      branchContext.branches
-    );
+    const branchId = validation.data && validation.data !== 'all'
+      ? (await branchContextPromise).selectedBranchId
+      : null;
+    const [branchContext, data] = await Promise.all([
+      branchContextPromise,
+      getStaffDashboardData(supabase, profile, branchId, branchContextPromise.then((context) => context.branches)),
+    ]);
     return { success: true, data: { branchContext, data } };
   } catch (error) {
     console.error('Could not load the staff dashboard.', error);

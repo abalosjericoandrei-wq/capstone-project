@@ -1,3 +1,4 @@
+import { LOGIN_PATHS } from '@/lib/customer-routes';
 import { redirect } from 'next/navigation';
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { AuthenticatorSignIn } from '@/components/auth/AuthenticatorSignIn';
@@ -12,7 +13,7 @@ export default async function VerifyAuthenticatorPage({
   const destination = authenticatorDestination((await searchParams).redirect);
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) redirect('/login?' + new URLSearchParams({ redirect: destination }));
+  if (error || !user) redirect(LOGIN_PATHS.customer + '?' + new URLSearchParams({ redirect: destination }));
   if (!await needsAuthenticatorVerification(supabase.auth, user)) redirect(destination);
 
   return (

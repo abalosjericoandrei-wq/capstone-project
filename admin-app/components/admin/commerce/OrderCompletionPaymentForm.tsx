@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderReleaseFields, readOrderHandover, type OrderReleaseDetails } from '@/components/admin/commerce/OrderReleaseFields';
 import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { useOrderRemainingCollection } from '@/data/commerce/order-collection-client';
 import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
@@ -15,33 +16,44 @@ import { formatPhp, parsePhpAmount } from "@/lib/commerce";
 
 type PaymentMethod = "cash" | "online" | "other";
 
+export const ORDER_DEPOSIT_LABEL = "Record Deposit / Cash Payment";
+export const ORDER_RELEASE_LABEL = "Complete Release & Settle Sale";
+
+type OrderPaymentFormProps = {
+  orderId: string;
+  balanceDueMinor: number;
+  pickupCard?: boolean;
+  onBusyChange?: (busy: boolean) => void;
+  onCancel: () => void;
+  onComplete: () => void;
+} & (
+  | { collectionOnly: true; release?: never }
+  | { collectionOnly?: false; release: OrderReleaseDetails }
+);
+
 export function OrderCompletionPaymentForm({
   orderId,
   balanceDueMinor,
   pickupCard = false,
   collectionOnly = false,
+  release,
+  onBusyChange,
   onCancel,
   onComplete,
-}: {
-  orderId: string;
-  balanceDueMinor: number;
-  pickupCard?: boolean;
-  collectionOnly?: boolean;
-  onCancel: () => void;
-  onComplete: () => void;
-}) {
+}: OrderPaymentFormProps) {
   const [amount, setAmount] = useState((balanceDueMinor / 100).toFixed(2));
   const [method, setMethod] = useState<PaymentMethod>(pickupCard ? "online" : "cash");
   const [provider, setProvider] = useState(pickupCard ? "card" : "");
   const [reference, setReference] = useState("");
-  const actionRef = useRevealOrderAction<HTMLFormElement>();
+  const actionRef = useRevealOrderAction<HTMLFormElement>(collectionOnly);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountMinor = parsePhpAmount(amount);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const markSaved = prepareAdminFormSave(event.currentTarget);
+    const form = event.currentTarget;
+    const markSaved = prepareAdminFormSave(form);
     if (busy) return;
     if (amountMinor === null || amountMinor < (collectionOnly ? 1 : 0)) {
       setError(collectionOnly ? "Enter an amount greater than zero." : "Enter a valid amount received.");
@@ -52,7 +64,13 @@ export function OrderCompletionPaymentForm({
       return;
     }
 
+    const handover = release ? readOrderHandover(form, release.units) : null;
+    if (!collectionOnly && !handover?.date) {
+      setError("Choose the handover date before completing release.");
+      return;
+    }
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
       const paymentProvider = amountMinor > 0 && method === "online" ? provider || null : null;
@@ -66,6 +84,7 @@ export function OrderCompletionPaymentForm({
         paymentMethod: amountMinor > 0 ? method : null,
         paymentProvider,
         reference: paymentReference,
+        handover,
       });
       if (!result.success) {
         setError(result.error);
@@ -85,16 +104,17 @@ export function OrderCompletionPaymentForm({
       toast.error("Could not save the payment. Please try again.");
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   };
 
   return (
     <form ref={actionRef} data-admin-edit
-      className="scroll-mt-20 space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4"
+      className={collectionOnly ? "scroll-mt-20 space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4" : "space-y-4"}
       onSubmit={submit}
     >
       <div>
-        <h3 className="font-semibold">{collectionOnly ? "Record payment" : "Complete sale and record payment"}</h3>
+        <h3 className="font-semibold">{collectionOnly ? ORDER_DEPOSIT_LABEL : "Payment settlement"}</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Balance due: {formatPhp(balanceDueMinor)}. Any unpaid remainder stays
           due.
@@ -151,6 +171,7 @@ export function OrderCompletionPaymentForm({
           )}
         </div>
       )}
+      {release && <OrderReleaseFields {...release} />}
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -158,7 +179,7 @@ export function OrderCompletionPaymentForm({
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={busy}>
-          {collectionOnly ? "Save payment" : "Complete sale"}
+          {collectionOnly ? ORDER_DEPOSIT_LABEL : ORDER_RELEASE_LABEL}
         </Button>
         <Button
           type="button"
@@ -173,7 +194,7 @@ export function OrderCompletionPaymentForm({
   );
 }
 
-export function OrderCollectionForm(props: Parameters<typeof OrderCompletionPaymentForm>[0]) {
+export function OrderCollectionForm(props: OrderPaymentFormProps) {
   const profile = useAdminProfile();
   const remaining = useOrderRemainingCollection(profile.id, props.orderId, true);
   if (remaining.isError) {

@@ -38,6 +38,7 @@ export interface PermissionListResult {
 }
 
 export interface UserListQuery {
+  branchId?: string;
   search?: string;
   roleId?: string;
   page?: number;
@@ -238,6 +239,7 @@ export async function getRole(id: string): Promise<RoleDetailResult> {
 }
 
 export async function getUsers({
+  branchId,
   search,
   roleId,
   page = 1,
@@ -267,6 +269,7 @@ export async function getUsers({
     if (roleId) {
       query = query.eq('role_id', roleId);
     }
+    if (branchId) query = query.eq('branch_id', branchId).eq('scope', 'staff');
 
     const { data, count, error } = await query;
 

@@ -1,18 +1,12 @@
 "use client";
 
-import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
-import { useId, useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { Boxes } from "lucide-react";
-import { saveCommerceInventoryAction } from "@/data/actions/commerce-admin";
+import { useId, useState } from "react";
+import { BatchStockForm } from "./BatchStockForm";
 import { EbikeUnitForm } from "./EbikeUnitForm";
 import { InventoryReceiptForm } from "@/components/admin/commerce/InventoryReceiptForm";
-import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { useInvalidateAdminProductsQuery } from "@/data/commerce/admin-products-client";
-import { useInvalidateInventoryValuationQuery } from "@/data/commerce/inventory-valuation-client";
 import type { Database } from "@/types/database";
 import type { ProductType } from "@/types/commerce-tables";
 
@@ -22,6 +16,7 @@ type Variant = {
   modelName: string;
   sku: string;
   productType: ProductType;
+  unitCostMinor: number | null;
 };
 type Unit = {
   id: string;
@@ -32,95 +27,6 @@ type Unit = {
   status: Database["public"]["Tables"]["ebike_units"]["Row"]["status"];
 };
 type Stock = { branch_id: string; variant_id: string; stock: number };
-
-function BatchStockForm({
-  branchId,
-  variantId,
-  stock,
-  onCancel,
-  onSaved,
-}: {
-  branchId: string;
-  variantId: string;
-  stock: number;
-  onCancel: () => void;
-  onSaved: () => void;
-}) {
-  const invalidateProducts = useInvalidateAdminProductsQuery();
-  const invalidateValuation = useInvalidateInventoryValuationQuery();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const markSaved = prepareAdminFormSave(event.currentTarget);
-    setBusy(true);
-    setError(null);
-    const formData = new FormData(event.currentTarget);
-    try {
-      const result = await saveCommerceInventoryAction({
-        branchId,
-        variantId,
-        stock: Number(formData.get("stock")),
-      });
-      if (!result.success) {
-        setError(result.error);
-        toast.error(result.error);
-        return;
-      }
-      toast.success("Stock quantity saved.");
-      void invalidateProducts();
-      void invalidateValuation();
-      markSaved();
-      onSaved();
-    } catch (saveError) {
-      console.error("Could not update batch stock.", saveError);
-      const message = "Could not update stock. Please try again.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form data-admin-edit className="space-y-4" onSubmit={submit}>
-      <Input
-        name="stock"
-        label="Adjusted on-hand quantity"
-        type="number"
-        min="0"
-        max="1000000"
-        step="1"
-        defaultValue={stock}
-        required
-        leadingIcon={<Boxes className="h-4 w-4" />}
-      />
-      <p className="text-xs text-muted-foreground">
-        Quantity increases without a supplier receipt are tracked as
-        unknown-cost stock.
-      </p>
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          data-admin-cancel onClick={onCancel}
-          disabled={busy}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" loading={busy}>
-          Save adjustment
-        </Button>
-      </div>
-    </form>
-  );
-}
 
 export function InventoryEditor({
   branches,
@@ -144,7 +50,7 @@ export function InventoryEditor({
   const [branchId, setBranchId] = useState(
     assignedBranchId ?? initialBranchId ?? "",
   );
-  const [variantId, setVariantId] = useState("");
+  const [variantId, setVariantId] = useState(initialVariantId ?? "");
   const [mode, setMode] = useState<"receipt" | "adjustment">("receipt");
   const [receiptBusy, setReceiptBusy] = useState(false);
   const receiptFormId = useId();
@@ -278,6 +184,7 @@ export function InventoryEditor({
                 branchId={branchId}
                 variantId={variantId}
                 stock={stock}
+                suggestedUnitCostMinor={variant.unitCostMinor}
                 onCancel={onClose}
                 onSaved={onClose}
               />

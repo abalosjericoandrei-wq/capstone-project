@@ -5,7 +5,7 @@ async function signedIn(browser: Browser, baseURL: string, role: Parameters<type
   const credentials = e2eCredentials(role);
   if (!credentials) throw new Error(`Missing credentials for ${role}`);
   const page = await browser.newPage({ baseURL, timezoneId: "Asia/Manila" });
-  await logIn(page, credentials);
+  await logIn(page, credentials, ['ADMIN', 'STAFF', 'WRONG_STAFF'].includes(role) ? 'staff' : 'customer');
   return page;
 }
 

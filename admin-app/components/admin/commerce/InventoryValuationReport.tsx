@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, Boxes, CircleDollarSign, PackageX } from "lucide-react";
+import { AlertCircle, Boxes, CircleDollarSign } from "lucide-react";
 import { useInventoryValuationQuery } from "@/data/commerce/inventory-valuation-client";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -53,10 +53,6 @@ function InventoryTable({
                 <dt className="text-muted-foreground">Known-cost units</dt>
                 <dd>{row.known_cost_quantity}</dd>
               </div>
-              <div>
-                <dt className="text-muted-foreground">Unknown-cost units</dt>
-                <dd>{row.unknown_cost_quantity}</dd>
-              </div>
             </dl>
           </article>
         ))}
@@ -75,7 +71,6 @@ function InventoryTable({
               <th className="px-4 py-3">SKU</th>
               <th className="px-4 py-3 text-right">On hand</th>
               <th className="px-4 py-3 text-right">Known cost</th>
-              <th className="px-4 py-3 text-right">Unknown cost</th>
               <th className="px-4 py-3 text-right">Known value</th>
             </tr>
           </thead>
@@ -96,9 +91,6 @@ function InventoryTable({
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {row.known_cost_quantity}
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {row.unknown_cost_quantity}
                 </td>
                 <td className="px-4 py-3 text-right font-medium tabular-nums">
                   {formatMinor(row.known_value_minor)}
@@ -196,13 +188,13 @@ export function InventoryValuationReport({
       {!data && query.isPending ? (
         <>
           <div
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid gap-3 sm:grid-cols-2"
             aria-label="Loading inventory valuation"
           >
-            {Array.from({ length: 3 }, (_, index) => (
+            {Array.from({ length: 2 }, (_, index) => (
               <div
                 key={index}
-                className={`p-5 h-28 animate-pulse rounded-xl border bg-card ${index === 0 ? "md:col-span-2 lg:col-span-1" : ""}`}
+                className="p-5 h-28 animate-pulse rounded-xl border bg-card"
               >
                 <div className="h-6 w-3/4 animate-pulse bg-muted" />
                 <div className="mt-5 h-7 w-1/4 animate-pulse bg-muted" />
@@ -224,13 +216,12 @@ export function InventoryValuationReport({
                     "SKU",
                     "On hand",
                     "Known cost",
-                    "Unknown cost",
                     "Known value",
                   ].map((heading) => (
                     <th
                       key={heading}
                       scope="col"
-                      className={`px-4 py-3 ${heading === "On hand" || heading === "Known cost" || heading === "Unknown cost" || heading === "Known value" ? "text-right" : ""}`}
+                      className={`px-4 py-3 ${heading === "On hand" || heading === "Known cost" || heading === "Known value" ? "text-right" : ""}`}
                     >
                       {heading}
                     </th>
@@ -256,9 +247,6 @@ export function InventoryValuationReport({
                       <div className="ml-auto h-4 w-10 animate-pulse rounded bg-muted" />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="ml-auto h-4 w-10 animate-pulse rounded bg-muted" />
-                    </td>
-                    <td className="px-4 py-3 text-right">
                       <div className="ml-auto h-4 w-24 animate-pulse rounded bg-muted" />
                     </td>
                   </tr>
@@ -269,23 +257,14 @@ export function InventoryValuationReport({
         </>
       ) : data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <article className="rounded-xl border bg-card p-5 md:col-span-2 lg:col-span-1">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <article className="rounded-xl border bg-card p-5">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CircleDollarSign className="size-4" aria-hidden="true" />
                 Known inventory value
               </p>
               <p className="mt-3 text-2xl font-semibold tabular-nums">
                 {formatMinor(data.result.summary.known_value_minor)}
-              </p>
-            </article>
-            <article className="rounded-xl border bg-card p-5">
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <PackageX className="size-4" aria-hidden="true" />
-                Units with unknown cost
-              </p>
-              <p className="mt-3 text-2xl font-semibold tabular-nums">
-                {data.result.summary.unknown_cost_quantity.toLocaleString()}
               </p>
             </article>
             <article className="rounded-xl border bg-card p-5">

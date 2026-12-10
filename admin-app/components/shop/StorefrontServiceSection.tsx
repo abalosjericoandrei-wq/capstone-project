@@ -31,7 +31,7 @@ export function StorefrontServiceSection() {
         <ul className="mt-4 divide-y">
           {parts.map(([label, query]) => (
             <li key={query}>
-              <Link
+              <Link prefetch={false}
                 href={`/shop?q=${query}`}
                 className="flex min-h-12 items-center justify-between gap-3 text-sm font-medium hover:text-foreground hover:underline"
               >
@@ -63,13 +63,13 @@ export function StorefrontServiceSection() {
         )}
         <div className="mt-5 flex flex-wrap w-full items-center gap-x-4 gap-y-2">
           <Link
-            href={canBook ? serviceBookingPath : serviceSignInPath} prefetch={true}
+            href={canBook ? serviceBookingPath : serviceSignInPath} prefetch={false}
             className="inline-flex min-[320px]:max-[768px]:w-full min-h-11 min-[320px]:max-[768px]:justify-center items-center rounded-lg bg-primary-action px-4 text-sm font-semibold text-primary-foreground ring-1 ring-inset ring-white/40 hover:bg-primary-action-hover focus-visible:outline-white"
           >
             {canBook ? "Book a Service Checkup" : "Sign in to Book a Service"}
           </Link>
           {!canBook && (
-            <Link
+            <Link prefetch={false}
               href="/register"
               className="inline-flex min-[320px]:max-[768px]:w-full min-[205px]:max-[768px]:justify-center min-h-11 items-center text-sm font-semibold underline underline-offset-4"
             >

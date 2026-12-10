@@ -21,14 +21,17 @@ const maxEbikeQuantity = 50;
 
 function ebikeQuantity(value: string) {
   const quantity = Number(value);
-  return Number.isInteger(quantity) && quantity >= 1 && quantity <= maxEbikeQuantity
+  return Number.isInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= maxEbikeQuantity
     ? quantity
     : 0;
 }
 
 function resizeUnits(units: ReceiptUnit[], quantity: number) {
-  return Array.from({ length: quantity }, (_, index) =>
-    units[index] ?? { serialNumber: "", motorNumber: "" },
+  return Array.from(
+    { length: quantity },
+    (_, index) => units[index] ?? { serialNumber: "", motorNumber: "" },
   );
 }
 
@@ -49,9 +52,14 @@ export function InventoryReceiptLines({
   lines: ReceiptLine[];
   setLines: Dispatch<SetStateAction<ReceiptLine[]>>;
 }) {
-  const updateLine = (key: number, patch: (line: ReceiptLine) => Partial<ReceiptLine>) => {
+  const updateLine = (
+    key: number,
+    patch: (line: ReceiptLine) => Partial<ReceiptLine>,
+  ) => {
     setLines((current) =>
-      current.map((line) => (line.key === key ? { ...line, ...patch(line) } : line)),
+      current.map((line) =>
+        line.key === key ? { ...line, ...patch(line) } : line,
+      ),
     );
   };
 
@@ -92,10 +100,7 @@ export function InventoryReceiptLines({
           .filter((entry) => entry.key !== line.key)
           .map((entry) => entry.variantId);
         return (
-          <fieldset
-            key={line.key}
-            className="space-y-3 rounded-lg border p-3"
-          >
+          <fieldset key={line.key} className="space-y-3 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">
               Product {index + 1}
             </legend>
@@ -113,7 +118,9 @@ export function InventoryReceiptLines({
                   }))}
                 onChange={(value) =>
                   updateLine(line.key, (current) =>
-                    current.variantId === value ? {} : { variantId: value, units: [] },
+                    current.variantId === value
+                      ? {}
+                      : { variantId: value, units: [] },
                   )
                 }
                 browseOnFocus
@@ -132,7 +139,9 @@ export function InventoryReceiptLines({
                   const count = isEbike ? ebikeQuantity(quantity) : 0;
                   updateLine(line.key, (current) => ({
                     quantity,
-                    units: count ? resizeUnits(current.units, count) : current.units,
+                    units: count
+                      ? resizeUnits(current.units, count)
+                      : current.units,
                   }));
                 }}
                 required
@@ -140,7 +149,9 @@ export function InventoryReceiptLines({
               <Input
                 label="Supplier unit price (PHP)"
                 type="number"
-                min="0"
+                min="0.01"
+                step="0.01"
+                helperText="Required. Enter at least PHP 0.01."
                 max="21474836.47"
                 onWheel={(event) => event.currentTarget.blur()}
                 className="number-no-spinner"
@@ -156,9 +167,15 @@ export function InventoryReceiptLines({
             {unitCount > 0 && (
               <div className="space-y-3">
                 {resizeUnits(line.units, unitCount).map((unit, unitIndex) => (
-                  <div key={unitIndex} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div
+                    key={unitIndex}
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 border-b pb-3 last:border-b-0 last:pb-0"
+                  >
                     {(["serialNumber", "motorNumber"] as const).map((field) => {
-                      const label = field === "serialNumber" ? "Serial number" : "Motor number";
+                      const label =
+                        field === "serialNumber"
+                          ? "Serial number"
+                          : "Motor number";
                       return (
                         <Input
                           key={field}
@@ -170,8 +187,11 @@ export function InventoryReceiptLines({
                           onChange={(event) => {
                             const value = event.target.value;
                             updateLine(line.key, (current) => ({
-                              units: resizeUnits(current.units, unitCount).map((entry, entryIndex) =>
-                                entryIndex === unitIndex ? { ...entry, [field]: value } : entry,
+                              units: resizeUnits(current.units, unitCount).map(
+                                (entry, entryIndex) =>
+                                  entryIndex === unitIndex
+                                    ? { ...entry, [field]: value }
+                                    : entry,
                               ),
                             }));
                           }}

@@ -4,10 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { revalidateStorefrontCatalog } from '@/data/commerce/revalidate-storefront';
 import { queueOrderStatusEmail } from '@/data/email/order-status-email';
 import type { ActionResult } from '@/data/actions/auth';
-import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
+import { orderFulfillmentFailure } from '@/data/commerce/order-fulfillment-error';
 import { requirePermission } from '@/data/auth/guards';
 import { PERMISSIONS } from '@/lib/permissions';
-import { completeOrderWithPaymentSchema } from '@/lib/validations/commerce-admin';
+import { completeOrderWithPaymentSchema, orderFulfillmentSchema, orderHandoverRpcArgs } from '@/lib/validations/order-handover';
 
 export async function completeCommerceOrderWithPaymentAction(
   payload: unknown,
@@ -15,7 +15,8 @@ export async function completeCommerceOrderWithPaymentAction(
   const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
   const parsed = completeOrderWithPaymentSchema.safeParse(payload);
   if (!parsed.success) {
-    return { success: false, error: 'Review the payment details.', fieldErrors: parsed.error.flatten().fieldErrors };
+    const { fieldErrors } = parsed.error.flatten();
+    return { success: false, error: fieldErrors.handover?.[0] ?? 'Review the payment details.', fieldErrors };
   }
 
   try {
@@ -25,20 +26,40 @@ export async function completeCommerceOrderWithPaymentAction(
       p_payment_method: parsed.data.paymentMethod,
       p_payment_provider: parsed.data.paymentProvider,
       p_reference: parsed.data.reference,
+      ...orderHandoverRpcArgs(parsed.data.handover),
     });
-    if (error) {
-      console.error('Could not complete the order with its payment.', error);
-      return { success: false, error: toUserFriendlyError(error, 'Could not complete the order. Review the order and payment details.') };
-    }
+    if (error) return orderFulfillmentFailure(error, 'Could not complete the order. Review the order and payment details.');
 
     queueOrderStatusEmail(parsed.data.orderId, 'completed');
     revalidatePath('/admin/orders');
     revalidatePath('/admin/reports');
+    revalidatePath('/admin/customer-releases');
     revalidatePath('/orders');
     revalidateStorefrontCatalog();
     return { success: true, data: undefined };
   } catch (error) {
-    console.error('Could not complete the order with its payment.', error);
-    return { success: false, error: toUserFriendlyError(error, 'Could not confirm completion. Check the order before trying again.') };
+    return orderFulfillmentFailure(error, 'Could not confirm completion. Check the order before trying again.');
+  }
+}
+
+export async function markOrderFulfillmentAction(payload: unknown): Promise<ActionResult> {
+  const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
+  const parsed = orderFulfillmentSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: 'Review the order and dispatch details.' };
+  const step = parsed.data;
+  try {
+    const { error } = await supabase.rpc('mark_order_fulfillment', {
+      p_order_id: step.orderId,
+      p_status: step.status,
+      ...(step.status === 'out_for_delivery' ? {
+        p_rider_name: step.riderName || null,
+        p_tracking_ref: step.trackingRef || null,
+      } : {}),
+    });
+    if (error) return orderFulfillmentFailure(error, 'Could not update fulfillment.');
+    revalidatePath('/admin/orders');
+    return { success: true, data: undefined };
+  } catch (error) {
+    return orderFulfillmentFailure(error, 'Could not update fulfillment. Check the order before trying again.');
   }
 }

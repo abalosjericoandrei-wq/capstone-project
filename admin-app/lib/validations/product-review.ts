@@ -23,7 +23,11 @@ export const productReviewPageSchema = z.object({
   offset: z.number().int().min(0).max(10000),
 }).strict();
 
+const reviewStatusSchema = z.enum(['pending', 'published', 'rejected']);
+export type ProductReviewStatus = z.infer<typeof reviewStatusSchema>;
+
 export const adminProductReviewPageSchema = z.object({
+  status: reviewStatusSchema,
   limit: z.number().int().min(1).max(50),
   offset: z.number().int().min(0).max(10000),
 }).strict();
@@ -39,6 +43,7 @@ export const submitProductReviewSchema = z.object({
 
 export const moderateProductReviewSchema = z.object({
   reviewId: productReviewIdSchema,
+  expectedStatus: reviewStatusSchema,
   status: z.enum(['published', 'rejected']),
 }).strict();
 
@@ -104,6 +109,7 @@ export const adminProductReviewRowsSchema = z.array(z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().nullable(),
   created_at: z.string().datetime({ offset: true }),
+  reviewed_at: z.string().datetime({ offset: true }).nullable(),
 }));
 
 export type SubmitProductReviewInput = z.infer<typeof submitProductReviewSchema>;

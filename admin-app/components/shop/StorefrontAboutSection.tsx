@@ -42,14 +42,14 @@ export function StorefrontAboutSection({
           maintenance services to help keep you moving.
         </p>
         <div className="flex max-[375px]:w-full  flex-wrap gap-3 pt-1">
-          <SmartLink
+          <SmartLink prefetch={false}
             href="/shop"
             className="inline-flex max-[375px]:w-full max-[375px]:justify-center min-h-11 items-center gap-2 rounded-md bg-primary-action px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-action-hover"
           >
             Explore the shop
             <ArrowRight className="size-4" aria-hidden="true" />
           </SmartLink>
-          <SmartLink
+          <SmartLink prefetch={false}
             href="#branches"
             className="inline-flex max-[375px]:w-full max-[375px]:justify-center min-h-11 items-center gap-2 rounded-md border px-5 text-sm font-medium hover:bg-accent"
           >
@@ -131,7 +131,7 @@ export function StorefrontAboutSection({
                     <span className="font-semibold">
                       {review.reviewer_name ?? "Anonymous customer"}
                     </span>
-                    <SmartLink
+                    <SmartLink prefetch={false}
                       href={`/shop/view-product/${review.slug}`}
                       className="text-foreground hover:underline"
                     >

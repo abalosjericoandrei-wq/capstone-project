@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ActionResult } from '@/data/actions/auth';
-import { requirePermission } from '@/data/auth/guards';
+import { getAuthContext, requirePermission } from '@/data/auth/guards';
 import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
-import { PERMISSIONS } from '@/lib/permissions';
+import { warrantyDecisionRequiresNote } from '@/lib/service-warranty';
+import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import type { WarrantyDetails, WarrantyUnit } from '@/types/service-warranty';
 
 const serial = z.string().trim().min(1).max(100);
@@ -36,8 +37,17 @@ export async function recordWarrantyHandoverAction(input: unknown): Promise<Acti
   return { success: true, data: undefined };
 }
 
+async function getWarrantyStaffContext() {
+  const context = await getAuthContext();
+  if (!context?.profile || (!hasPermission(context.profile, PERMISSIONS.serviceAppointmentsManage) &&
+      !hasPermission(context.profile, PERMISSIONS.serviceAppointmentsWork))) return null;
+  return context;
+}
+
 export async function getStaffWarrantyDetailsAction(appointmentId: string): Promise<ActionResult<WarrantyDetails | null>> {
-  const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsManage, '/admin/appointments');
+  const context = await getWarrantyStaffContext();
+  if (!context) return { success: false as const, error: 'You do not have permission to access service warranties.' };
+  const { supabase } = context;
   if (!z.uuid().safeParse(appointmentId).success) return { success: false, error: 'Choose a valid appointment.' };
   const { data, error } = await supabase.rpc('service_warranty_details', { p_appointment_id: appointmentId }).maybeSingle();
   return error ? failure(error, 'Could not load the warranty assessment.') : { success: true, data };
@@ -48,19 +58,33 @@ const review = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('review'), appointmentId: z.uuid(),
     decision: z.enum(['covered_repair', 'replacement_approved', 'paid_repair', 'further_review']),
-    note: z.string().trim().min(1).max(1500),
+    note: z.string().trim().max(1500).optional(),
+    matchedSerial: serial.optional(),
   }),
 ]);
 
 export async function saveStaffWarrantyAction(input: unknown): Promise<ActionResult> {
-  const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsManage, '/admin/appointments');
+  const context = await getWarrantyStaffContext();
+  if (!context) return { success: false as const, error: 'You do not have permission to access service warranties.' };
+  const { supabase } = context;
   const parsed = review.safeParse(input);
   if (!parsed.success) return { success: false, error: 'Complete the required warranty fields and try again.' };
   const value = parsed.data;
   const p_appointment_id = value.appointmentId;
+  if (value.kind === 'link' && !hasPermission(context.profile, PERMISSIONS.serviceAppointmentsManage)) {
+    return { success: false, error: 'Only appointment managers can manually link a serial.' };
+  }
+  const note = value.kind === 'review' ? value.note : undefined;
+  if (value.kind === 'review' && !note && warrantyDecisionRequiresNote(value.decision)) {
+    return { success: false, error: 'Enter a decision and charges explanation for this outcome.' };
+  }
+  if (value.kind === 'review' && value.matchedSerial) {
+    const { error } = await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.matchedSerial, p_allow_override: false });
+    if (error) return failure(error, 'Could not verify the automatically matched serial. Refresh the assessment and try again.');
+  }
   const result = value.kind === 'link'
     ? await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.serial })
-    : await supabase.rpc('review_service_warranty', { p_appointment_id, p_decision: value.decision, p_note: value.note });
+    : await supabase.rpc('review_service_warranty', { p_appointment_id, p_decision: value.decision, p_note: note || (value.decision === 'covered_repair' ? 'Repair covered by warranty.' : 'Further warranty review is needed.') });
   if (result.error) {
     const message = {
       link: 'Could not verify the serial against this customer\u0027s completed purchases.',
@@ -73,10 +97,23 @@ export async function saveStaffWarrantyAction(input: unknown): Promise<ActionRes
 }
 
 export async function startStaffWarrantyReviewAction(appointmentId: string): Promise<ActionResult> {
-  const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsManage, '/admin/appointments');
+  const context = await getWarrantyStaffContext();
+  if (!context) return { success: false as const, error: 'You do not have permission to access service warranties.' };
+  const { supabase } = context;
   if (!z.uuid().safeParse(appointmentId).success) return { success: false, error: 'Choose a valid appointment.' };
   const { error } = await supabase.rpc('start_service_warranty_review', { p_appointment_id: appointmentId });
   if (error) return failure(error, 'Could not start warranty review. Check the appointment status and branch access.');
   revalidatePath('/appointments/' + appointmentId);
   return { success: true, data: undefined };
+}
+
+export async function previewStaffWarrantyAction(appointmentId: string) {
+  const context = await getWarrantyStaffContext();
+  if (!context) return { success: false as const, error: 'You do not have permission to access service warranties.' };
+  const { supabase } = context;
+  if (!z.uuid().safeParse(appointmentId).success) return { success: false as const, error: 'Choose a valid appointment.' };
+  const { data, error } = await supabase.rpc('preview_staff_service_warranty', { p_appointment_id: appointmentId }).maybeSingle();
+  return error
+    ? { success: false as const, error: 'Could not check the linked E-bike purchase.' }
+    : { success: true as const, data };
 }

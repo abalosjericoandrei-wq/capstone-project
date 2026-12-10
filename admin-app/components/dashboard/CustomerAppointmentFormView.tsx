@@ -6,7 +6,7 @@ import { CustomerServiceAppointmentForm } from '@/components/dashboard/CustomerS
 export function CustomerAppointmentFormView() {
   return (
     <div className="space-y-6">
-      <Link href="/appointments" prefetch={true} className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
+      <Link href="/appointments" prefetch={false} className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to appointments
       </Link>
       <header>

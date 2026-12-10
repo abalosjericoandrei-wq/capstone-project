@@ -12,12 +12,15 @@ const STATUS_COLORS: Record<ServiceAppointmentStatus, string> = {
 
 export function ServiceAppointmentStatusBadge({
   status,
+  compact = false,
 }: {
   status: ServiceAppointmentStatus;
+  compact?: boolean;
 }) {
+  const label = status === 'in_service' ? 'In progress' : status.replaceAll('_', ' ');
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${STATUS_COLORS[status]}`}>
-      {status.replaceAll('_', ' ')}
+    <span title={compact ? label : undefined} className={`rounded-full font-medium capitalize ${compact ? 'min-w-0 truncate px-1.5 text-[10px] leading-4' : 'px-3 py-1 text-xs'} ${STATUS_COLORS[status]}`}>
+      {label}
     </span>
   );
 }

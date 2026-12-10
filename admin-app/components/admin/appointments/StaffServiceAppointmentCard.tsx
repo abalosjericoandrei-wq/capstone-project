@@ -18,21 +18,10 @@ import {
 } from '@/data/actions/service-appointments';
 import { reviewServiceAppointmentCancellationAction } from '@/data/actions/service-appointment-cancellations';
 import { StaffAppointmentDetails } from '@/components/admin/appointments/StaffAppointmentDetails';
-import { canStartStaffWarrantyReview } from '@/lib/service-warranty';
 import { StaffWarrantyPanel } from '@/components/admin/appointments/StaffWarrantyPanel';
 import { formatStaffAppointmentDate, isClosedStaffAppointment } from '@/lib/staff-appointment-editing';
 import type { StaffServiceAppointment } from '@/data/appointments/queries';
-import type { ServiceAppointmentStatus } from '@/types/commerce-tables';
-
-const nextStatuses: Record<ServiceAppointmentStatus, ServiceAppointmentStatus[]> = {
-  requested: ['confirmed', 'cancelled'],
-  confirmed: ['in_service', 'cancelled', 'no_show'],
-  in_service: ['ready_for_pickup', 'completed'],
-  ready_for_pickup: ['completed'],
-  completed: [],
-  cancelled: [],
-  no_show: [],
-};
+import { StaffAppointmentReleaseForm } from './StaffAppointmentReleaseForm';
 
 export function StaffServiceAppointmentCard({
   appointment,
@@ -43,6 +32,7 @@ export function StaffServiceAppointmentCard({
   onCardOpenChange,
   referenceTime = 0,
   hideSummary = false,
+  openWarrantyDecision = false,
   hideWorkActions = false,
 }: {
   appointment: StaffServiceAppointment;
@@ -53,6 +43,7 @@ export function StaffServiceAppointmentCard({
   onCardOpenChange: (open: boolean) => void;
   referenceTime?: number;
   hideSummary?: boolean;
+  openWarrantyDecision?: boolean;
   hideWorkActions?: boolean;
 }) {
   const [error, setError] = useState('');
@@ -162,11 +153,13 @@ export function StaffServiceAppointmentCard({
   const cardContent = (
     <div className={hideSummary ? 'space-y-4' : 'mt-4 space-y-4 border-t pt-4'}>
         {hideSummary && appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
-        <StaffAppointmentDetails appointment={appointment} />
-        {canManage && (appointment.warranty_assessment || canStartStaffWarrantyReview(appointment.status)) && (
+        {(canManage || (canWork && appointment.assigned_technician_id === userId)) && (
           <StaffWarrantyPanel appointmentId={appointment.id} userId={userId} status={appointment.status}
-            existing={Boolean(appointment.warranty_assessment)} />
+            existing={Boolean(appointment.warranty_assessment)} canManage={canManage}
+            canWork={canWork && appointment.assigned_technician_id === userId}
+            openDecision={openWarrantyDecision} />
         )}
+        <StaffAppointmentDetails appointment={appointment} />
         {canManage && appointment.cancellation_request && (
         <section className="mt-4 space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
           <div>
@@ -199,18 +192,16 @@ export function StaffServiceAppointmentCard({
         </section>
         )}
 
-        {canManage && !closed && (
+        {canManage && !closed && appointment.status !== "ready_for_pickup" && (
           <StaffAppointmentManageForm
             key={[appointment.status, appointment.scheduled_at, appointment.assigned_technician_id,
               appointment.estimate_minor, appointment.final_total_minor].join(':')}
             appointment={appointment}
             userId={userId}
-            statusOptions={[appointment.status, ...nextStatuses[appointment.status]].filter(
-              (status) => status !== 'cancelled' && (status !== 'ready_for_pickup' || appointment.service_mode === 'branch_visit')
-            )}
           />
         )}
 
+        {canManage && appointment.status === "ready_for_pickup" && <StaffAppointmentReleaseForm appointment={appointment} userId={userId} />}
         {!hideWorkActions && (
           <AssignedServiceAppointmentWorkActions
             appointment={appointment}

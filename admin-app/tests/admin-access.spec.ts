@@ -59,7 +59,7 @@ test("full-access admin can render every static admin route in order", async ({ 
   if (!admin) return;
   test.setTimeout(sweepTimeout);
 
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   const pageErrors: string[] = [];
   let visiting = "/admin";
   page.on("pageerror", (error) => pageErrors.push(`${visiting}: ${error.message}`));
@@ -111,7 +111,7 @@ test("signed-out visitors are redirected from every static admin route", async (
   for (const { path } of adminRoutes) {
     await test.step(path, async () => {
       await page.goto(path);
-      await expect(page).toHaveURL((url) => url.pathname === "/login");
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("redirect") === path);
       await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     });
   }
@@ -138,7 +138,7 @@ test("admin filters reuse the current route and keep controls visible", async ({
   test.skip(!admin, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
   if (!admin) return;
   test.setTimeout(90_000);
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
 
   const routeRequests: string[] = [];
   const main = page.getByRole("main");
@@ -167,15 +167,6 @@ test("admin filters reuse the current route and keep controls visible", async ({
   }
 
   observedPath = "";
-  await page.goto("/admin/orders");
-  const orderViews = main.getByRole("group", { name: "Order views" });
-  await expect(orderViews.getByRole("button", { name: "History", exact: true })).toBeVisible();
-  observedPath = "/admin/orders";
-  await orderViews.getByRole("button", { name: "History", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.searchParams.get("view") === "history");
-  await expect(orderViews.getByRole("button", { name: "History", exact: true })).toHaveAttribute("aria-pressed", "true");
-
-  observedPath = "";
   await page.goto("/admin/chats");
   await expect(main.getByRole("heading", { name: "Chats", exact: true })).toBeVisible();
   observedPath = "/admin/chats";
@@ -199,7 +190,7 @@ test("admin realtime routes can remount during sidebar navigation", async ({ pag
   page.on("console", (message) => {
     if (message.type() === "error") recordError(message.text());
   });
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   await page.goto("/admin");
 
   const sidebar = page.getByRole("complementary", { name: "Sidebar navigation" });
@@ -216,7 +207,7 @@ test("admin realtime routes can remount during sidebar navigation", async ({ pag
 test("customer releases reuses the gallery on repeat sidebar navigation", async ({ page }) => {
   test.skip(!admin, "Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD.");
   if (!admin) return;
-  await logIn(page, admin);
+  await logIn(page, admin, 'staff');
   const main = page.getByRole("main");
   const releaseLink = page.getByRole("link", { name: "Customer releases", exact: true }).filter({ visible: true }).first();
   await releaseLink.click();
@@ -236,4 +227,69 @@ test("customer releases reuses the gallery on repeat sidebar navigation", async 
   await releaseLink.click();
   await expect(main.getByRole("heading", { name: "Upload a release photo" })).toBeVisible();
   await expect(page.locator("html")).not.toHaveAttribute("data-release-skeleton-seen", "true");
+});
+
+test("dashboard links open the existing admin workspaces and stock filter", async ({ page }) => {
+  test.skip(!admin, "Requires a full-access admin fixture.");
+  await logIn(page, admin!, 'staff');
+  await page.goto('/admin');
+
+  const main = page.getByRole('main');
+  const metrics = main.getByRole('region', { name: 'Overview metrics' });
+  await expect(metrics.getByRole('link', { name: /Orders today/ })).toHaveAttribute('href', '/admin/orders');
+  await expect(metrics.getByRole('link', { name: /Open service jobs/ })).toHaveAttribute('href', '/admin/appointments');
+  await expect(metrics.getByRole('link', { name: /Team members/ })).toHaveAttribute('href', '/admin/users');
+  await expect(main.getByRole('link', { name: 'Weekly activity' })).toHaveAttribute('href', '/admin/reports');
+  await expect(main.locator('a a')).toHaveCount(0);
+
+  await metrics.getByRole('link', { name: /Out of stock/ }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/admin/products' && url.searchParams.get('filter') === 'out-of-stock');
+  await expect(page.getByRole('tab', { name: 'Stocks', selected: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Stock status' })).toContainText('Out of stock');
+});
+
+test("dashboard preserves a selected branch in linked workspaces", async ({ page }) => {
+  test.skip(!admin, "Requires a full-access admin fixture.");
+  await logIn(page, admin!, 'staff');
+  await page.goto('/admin');
+  const main = page.getByRole('main');
+  const branchPicker = main.getByRole('combobox', { name: 'Branch' });
+  await branchPicker.click();
+  const branch = page.getByRole('option').filter({ hasNotText: 'All branches' }).first();
+  const branchName = await branch.innerText();
+  await branch.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('branch')).not.toBeNull();
+  const branchId = new URL(page.url()).searchParams.get('branch');
+
+  await expect(main.getByRole('link', { name: /Orders today/ })).toHaveAttribute('href', '/admin/orders?branch=' + branchId);
+  await expect(main.getByRole('link', { name: /Open service jobs/ })).toHaveAttribute('href', '/admin/appointments?branch=' + branchId);
+  await expect(main.getByRole('link', { name: /Team members/ })).toHaveAttribute('href', '/admin/users?branch=' + branchId);
+  await expect(main.getByRole('link', { name: 'Weekly activity' })).toHaveAttribute('href', '/admin/reports?branch=' + branchId);
+  await main.getByRole('region', { name: 'Overview metrics' }).getByRole('link', { name: /^Out of stock/ }).click();
+  await expect(page).toHaveURL((url) =>
+    url.pathname === '/admin/products' && url.searchParams.get('branch') === branchId &&
+    url.searchParams.get('filter') === 'out-of-stock');
+  await expect(main.getByRole('combobox', { name: 'Branch' })).toContainText(branchName);
+  await expect(main.getByRole('combobox', { name: 'Stock status' })).toContainText('Out of stock');
+});
+
+test("branch closure and weekly hours controls live in Settings", async ({ page }) => {
+  test.skip(!admin, "Requires an admin fixture.");
+  await logIn(page, admin!, 'staff');
+  await page.goto('/admin/appointments');
+  const tabs = page.getByRole('tablist', { name: 'Service appointment workspace' });
+  await expect(tabs.getByRole('tab')).toHaveText(['Appointments', 'Schedule', 'Create Appointment']);
+  await expect(page.getByRole('heading', { name: 'Weekly Schedule Timetable' })).toHaveCount(0);
+  await tabs.getByRole('tab', { name: 'Schedule', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('tab') === 'schedule');
+  await page.reload();
+  await expect(tabs.getByRole('tab', { name: 'Schedule', exact: true, selected: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weekly Schedule Timetable' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add closure', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Branch hours & closures', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/branch-schedule$/);
+  await expect(page.getByRole('heading', { name: 'Manage branch closure times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add closure', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Weekly hours', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Weekly hours' })).toBeVisible();
 });

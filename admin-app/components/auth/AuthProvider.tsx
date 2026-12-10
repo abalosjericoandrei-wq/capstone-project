@@ -9,15 +9,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
-import { createClient } from '@/data/supabase/client';
+import { beginBrowserSignOut, clearBrowserAuthCookies, createClient } from '@/data/supabase/client';
+import { withAuthDeadline } from '@/data/auth/session-lifecycle';
+import { isAdminDestination, LOGIN_PATHS } from '@/lib/customer-routes';
 import { postgresRealtimeTopic } from '@/data/supabase/postgres-realtime-topic';
 import type { UserProfile } from '@/types/database';
 
 interface AuthContextType {
   user: UserProfile | null;
   sessionResolved: boolean;
+  isSigningOut: boolean;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -48,7 +49,7 @@ export function AuthProvider({
   children: ReactNode;
   initialUser: UserProfile | null;
 }) {
-  const router = useRouter();
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [sessionResolved, setSessionResolved] = useState(Boolean(initialUser));
   const [user, setUser] = useState<UserProfile | null>(initialUser);
   const accessAssignment = useRef<Pick<UserProfile, 'id' | 'role_id' | 'branch_id'> | null>(
@@ -62,15 +63,51 @@ export function AuthProvider({
   );
   const userId = user?.id;
   const signOutPending = useRef<Promise<void> | null>(null);
+  const acknowledgeLocalSignOut = useRef<(() => void) | null>(null);
+
+  const startSignOut = useCallback((scope: 'local' | 'global') => {
+    if (signOutPending.current) return signOutPending.current;
+
+    const destination = isAdminDestination(window.location.pathname) ? LOGIN_PATHS.staff : LOGIN_PATHS.customer;
+    beginBrowserSignOut();
+    setIsSigningOut(true);
+
+    // Register the flight before invoking the SDK, which can notify listeners.
+    const request = Promise.resolve().then(async () => {
+      try {
+        const localSignOut = new Promise<void>((resolve) => {
+          if (scope === 'local') acknowledgeLocalSignOut.current = resolve;
+        });
+        const revocation = createClient().auth.signOut({ scope }).then(({ error }) => {
+          if (error && scope === 'global') console.error('Could not revoke all account sessions.', error);
+        });
+        await withAuthDeadline(scope === 'local' ? Promise.race([revocation, localSignOut]) : revocation);
+      } catch (error) {
+        if (scope === 'global') console.error('Could not revoke all account sessions.', error);
+      } finally {
+        acknowledgeLocalSignOut.current = null;
+        clearBrowserAuthCookies();
+        setUser(null);
+        setSessionResolved(true);
+        window.location.replace(destination);
+      }
+    });
+    signOutPending.current = request;
+    return request;
+  }, []);
+
+  const signOut = useCallback(() => startSignOut('local'), [startSignOut]);
 
   useEffect(() => {
     const supabase = createClient();
 
     let loadVersion = 0;
     let profileLoad: ReturnType<typeof setTimeout> | undefined;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const version = ++loadVersion;
       if (profileLoad) clearTimeout(profileLoad);
+      if (event === 'SIGNED_OUT') acknowledgeLocalSignOut.current?.();
+      if (signOutPending.current) return;
       if (!session) {
         setSessionResolved(true);
         setUser(null);
@@ -79,7 +116,7 @@ export function AuthProvider({
       // Defer Supabase calls until the auth callback has released its lock.
       profileLoad = setTimeout(() => {
         void loadProfile().then((profile) => {
-          if (version === loadVersion) {
+          if (version === loadVersion && !signOutPending.current) {
             setUser(profile);
             setSessionResolved(true);
           }
@@ -113,7 +150,7 @@ export function AuthProvider({
     let active = true;
     let checking = false;
     const verifyAssignment = async () => {
-      if (!active || checking) return;
+      if (!active || checking || signOutPending.current) return;
       checking = true;
 
       try {
@@ -128,7 +165,7 @@ export function AuthProvider({
           .select('*')
           .eq('id', userId)
           .maybeSingle();
-        if (!active) return;
+        if (!active || signOutPending.current) return;
         if (error) {
           console.error('Could not verify account access changes.', error);
           return;
@@ -144,23 +181,7 @@ export function AuthProvider({
           (previous.role_id !== updatedProfile.role_id ||
             previous.branch_id !== updatedProfile.branch_id);
         if (accessChanged) {
-          const { error: signOutError } = await supabase.auth.signOut({
-            scope: 'global',
-          });
-          if (signOutError) {
-            console.error('Could not revoke all affected account sessions.', signOutError);
-            const { error: localSignOutError } = await supabase.auth.signOut({
-              scope: 'local',
-            });
-            if (localSignOutError) {
-              console.error('Could not sign out the affected session.', localSignOutError);
-              return;
-            }
-          }
-
-          setUser(null);
-          router.replace('/login');
-          router.refresh();
+          await startSignOut('global');
           return;
         }
 
@@ -196,29 +217,13 @@ export function AuthProvider({
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [router, userId]);
-
-  const signOut = useCallback(async () => {
-    if (signOutPending.current) return signOutPending.current;
-
-    const signOutRequest = (async () => {
-      const { error } = await createClient().auth.signOut();
-      if (error) throw error;
-      setUser(null);
-      toast.success('Signed out.', { id: 'auth-sign-out' });
-    })();
-    signOutPending.current = signOutRequest;
-
-    try {
-      await signOutRequest;
-    } finally {
-      signOutPending.current = null;
-    }
-  }, []);
+  }, [startSignOut, userId]);
 
   const refreshUser = useCallback(async () => {
+    if (signOutPending.current) return;
     try {
-      setUser(await loadProfile());
+      const profile = await loadProfile();
+      if (!signOutPending.current) setUser(profile);
     } catch {
       // Keep the last known profile on transient failures.
     }
@@ -229,6 +234,7 @@ export function AuthProvider({
       value={{
         user,
         sessionResolved,
+        isSigningOut,
         signOut,
         refreshUser,
       }}

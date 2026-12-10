@@ -101,6 +101,24 @@ export async function getFeaturedStorefrontBikes(): Promise<CatalogProduct[] | n
   }
 }
 
+export async function getStorefrontProductSlugs(): Promise<{ slug: string }[]> {
+  const client = createPublicClient();
+  const paths: { slug: string }[] = [];
+  for (let page = 1; ; page += 1) {
+    try {
+      const { products, total } = await readCatalogPage(client, {
+        search: '', category: null, subcategory: null, inStock: false, sort: 'featured', page,
+      }, shopPageSize);
+      paths.push(...products.map(({ slug }) => ({ slug })));
+      if (!products.length || page * shopPageSize >= total) return paths;
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error('Could not prebuild all storefront product paths.', catalogErrorDetails(error));
+      return paths;
+    }
+  }
+}
+
 export async function getStoreCatalog(slug: string): Promise<CatalogResult> {
   try {
     return { data: await readCatalogDetails(createPublicClient(), slug), error: null };

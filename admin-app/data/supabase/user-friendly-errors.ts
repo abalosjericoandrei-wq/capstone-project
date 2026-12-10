@@ -78,6 +78,8 @@ const orderRejections = new Set([
   'Enter valid Home Credit account and financing details before completing the order.',
   'Enter valid payment details.',
   'Home Credit is available for store pickup only.',
+  'Enter a unit cost of at least PHP 0.01 when adding stock.',
+  'Choose a branch you can access.',
   'Insufficient branch stock.',
   'Inventory records are missing; the order was not cancelled.',
   'No branch currently has all items available for delivery.',

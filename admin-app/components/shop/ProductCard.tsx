@@ -58,7 +58,7 @@ export function ProductCard({
       : "";
 
   return (
-    <SmartLink
+    <SmartLink prefetch={false}
       href={{
         pathname: `/shop/view-product/${product.slug}`,
         query: stockBranchId ? { branch: stockBranchId } : undefined,

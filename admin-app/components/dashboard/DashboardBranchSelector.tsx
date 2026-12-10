@@ -4,15 +4,14 @@ import { Select } from '@/components/ui/Select';
 import type { DashboardBranchContext } from '@/data/dashboard/branch-context';
 
 export function DashboardBranchSelector({
-  context, value, updating, onWarm,
+  context, value, updating,
 }: {
   context: DashboardBranchContext;
   value: string;
   updating: boolean;
-  onWarm: () => void;
 }) {
   return (
-    <div className="w-full sm:w-56" onPointerEnter={onWarm} onFocusCapture={onWarm}>
+    <div className="w-full sm:w-56">
       {context.canSelectBranch ? (
         <Select
           label="Branch"

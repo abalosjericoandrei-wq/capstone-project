@@ -15,8 +15,6 @@ export const config = {
     '/profile/:path*',
     '/settings/:path*',
     '/checkout/:path*',
-    '/login',
-    '/register',
     '/verify-email',
     '/forgot-password',
     '/reset-password',
@@ -28,7 +26,7 @@ export const config = {
     '/api/admin/crm/follow-ups',
     '/api/support-chat/messenger-image',
     {
-      source: '/((?!api/|_next/|.*\\.[^/]+$).*)',
+      source: '/((?!login/?$|secret/login/?$|api/|_next/|.*\\.[^/]+$).*)',
       has: [{ type: 'header', key: 'next-action' }],
     },
   ],

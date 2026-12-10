@@ -3,14 +3,18 @@
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { createClient } from '@/data/supabase/client';
+import type { LoginPortal } from '@/lib/customer-routes';
 
-async function signInWithGoogle() {
+async function signInWithGoogle(portal: LoginPortal, redirect: string | null) {
   try {
     const supabase = createClient();
+    const callback = new URL('/auth/callback', window.location.origin);
+    if (portal === 'staff') callback.searchParams.set('portal', portal);
+    if (redirect) callback.searchParams.set('next', redirect);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: callback.href,
       },
     });
     if (error) toast.error(error.message);
@@ -22,14 +26,16 @@ async function signInWithGoogle() {
 const buttonClass =
   'flex h-10 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50';
 
-export function AuthOptions({ disabled }: { disabled?: boolean }) {
+export function AuthOptions({
+  disabled, portal = 'customer', redirect = null,
+}: { disabled?: boolean; portal?: LoginPortal; redirect?: string | null }) {
   const router = useRouter();
 
   return (
     <div className="grid grid-cols-2 gap-3">
       <button
         type="button"
-        onClick={signInWithGoogle}
+        onClick={() => void signInWithGoogle(portal, redirect)}
         disabled={disabled}
         className={buttonClass}
       >

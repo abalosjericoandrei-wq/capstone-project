@@ -12,6 +12,7 @@ import { StaffDashboardSkeleton } from './StaffDashboardSkeleton';
 export function StaffDashboardDataQuery({
   profile,
   branchName,
+  branchId,
   showInventoryBranch,
   quickActions,
   sections,
@@ -23,6 +24,7 @@ export function StaffDashboardDataQuery({
 }: {
   profile: UserProfile;
   branchName: string | null;
+  branchId: string | null;
   showInventoryBranch: boolean;
   quickActions: ReactNode;
   sections: {
@@ -72,6 +74,7 @@ export function StaffDashboardDataQuery({
         profile={profile}
         data={data}
         selectedBranchName={branchName}
+        branchId={branchId}
       />
       {quickActions}
       {isError && (
@@ -83,9 +86,10 @@ export function StaffDashboardDataQuery({
         <StaffDashboardOperations
           data={data}
           showInventoryBranch={showInventoryBranch}
+          branchId={branchId}
           isTechnician={sections.isTechnician}
         />
-        <StaffDashboardActivity data={data} />
+        <StaffDashboardActivity data={data} branchId={branchId} isTechnician={sections.isTechnician} />
       </div>
     </>
   );

@@ -8,8 +8,10 @@ import * as stockActions from './commerce-stock-admin';
 import type { ActionResult } from '@/data/actions/auth';
 import { requirePermission } from '@/data/auth/guards';
 import { commerceActionFailure as failure } from '@/data/commerce/action-failure';
+import { orderFulfillmentFailure } from '@/data/commerce/order-fulfillment-error';
 import { PERMISSIONS } from '@/lib/permissions';
 import { completeHomeCreditOrderSchema } from '@/lib/validations/home-credit-processing';
+import { orderHandoverRpcArgs } from '@/lib/validations/order-handover';
 import { z } from 'zod';
 import { cancellationReasonError, cancellationReasonSchema } from '@/lib/validations/cancellation-reason';
 import {
@@ -73,11 +75,8 @@ export async function completeHomeCreditCommerceOrderAction(
   const { supabase } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
   const parsed = completeHomeCreditOrderSchema.safeParse(payload);
   if (!parsed.success) {
-    return {
-      success: false,
-      error: 'Review the Home Credit account and financing details.',
-      fieldErrors: parsed.error.flatten().fieldErrors,
-    };
+    const { fieldErrors } = parsed.error.flatten();
+    return { success: false, error: fieldErrors.handover?.[0] ?? 'Review the Home Credit account and financing details.', fieldErrors };
   }
   try {
     const { error } = await supabase.rpc('complete_commerce_order_with_home_credit', {
@@ -86,15 +85,18 @@ export async function completeHomeCreditCommerceOrderAction(
       p_downpayment_minor: parsed.data.downpayment,
       p_terms_months: parsed.data.termsMonths,
       p_monthly_payment_minor: parsed.data.monthlyPayment,
+      ...orderHandoverRpcArgs(parsed.data.handover),
     });
-    if (error) return failure(error, 'Could not complete the Home Credit order.');
+    if (error) return orderFulfillmentFailure(error, 'Could not complete the Home Credit order.');
     queueOrderStatusEmail(parsed.data.orderId, 'completed');
     revalidatePath('/admin/orders');
+    revalidatePath('/admin/reports');
+    revalidatePath('/admin/customer-releases');
     revalidatePath('/orders');
     revalidateStorefrontCatalog();
     return { success: true, data: undefined };
   } catch (error) {
-    return failure(error, 'Could not complete the Home Credit order.');
+    return orderFulfillmentFailure(error, 'Could not complete the Home Credit order.');
   }
 }
 

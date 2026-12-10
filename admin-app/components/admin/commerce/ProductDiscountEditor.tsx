@@ -3,8 +3,7 @@
 import { prepareAdminFormSave } from "@/components/admin/admin-edit-form-state";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { saveProductDiscountAction } from "@/data/actions/product-discounts";
-import { useInvalidateAdminProductsQuery } from "@/data/commerce/admin-products-client";
+import { saveProductDiscount } from "@/data/commerce/discounts-client";
 import { DiscountTargetSelector } from "@/components/admin/commerce/DiscountTargetSelector";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -61,7 +60,6 @@ export function ProductDiscountEditor({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const invalidateProducts = useInvalidateAdminProductsQuery();
   const [type, setType] = useState<DiscountType>(
     discount?.discount_type ?? "percentage",
   );
@@ -148,7 +146,7 @@ export function ProductDiscountEditor({
     const limitInput = String(formData.get("maxRedemptions") ?? "").trim();
     const maxRedemptions = limitInput ? Number(limitInput) : null;
     try {
-      const result = await saveProductDiscountAction({
+      const result = await saveProductDiscount({
         id: discount?.id ?? null,
         name: formData.get("name"),
         discountType: type,
@@ -171,7 +169,6 @@ export function ProductDiscountEditor({
         return;
       }
       toast.success(discount ? "Discount updated." : "Discount created.");
-      await invalidateProducts();
       markSaved();
       onSaved();
     } catch (saveError) {

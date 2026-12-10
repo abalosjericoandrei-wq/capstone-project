@@ -37,7 +37,7 @@ export async function getServiceAppointmentClosuresAction(
 ): Promise<ActionResult<Closure[]>> {
   const { supabase } = await requirePermission(
     PERMISSIONS.serviceAppointmentsManage,
-    '/admin/appointments'
+    '/admin/settings/branch-schedule'
   );
   const parsed = serviceAppointmentClosuresFilterSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Choose a valid branch and calendar month.' };
@@ -79,7 +79,7 @@ export async function createServiceAppointmentClosureAction(
 ): Promise<ActionResult<{ savedBranchIds: string[]; errors: string[] }>> {
   const { supabase, profile } = await requirePermission(
     PERMISSIONS.serviceAppointmentsManage,
-    '/admin/appointments'
+    '/admin/settings/branch-schedule'
   );
   const parsed = serviceAppointmentClosureCreateSchema.safeParse(payload);
   if (!parsed.success) {
@@ -126,7 +126,7 @@ export async function deleteServiceAppointmentClosureAction(
 ): Promise<ActionResult> {
   const { supabase } = await requirePermission(
     PERMISSIONS.serviceAppointmentsManage,
-    '/admin/appointments'
+    '/admin/settings/branch-schedule'
   );
   const parsed = serviceAppointmentClosureIdSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Choose a valid closure.' };

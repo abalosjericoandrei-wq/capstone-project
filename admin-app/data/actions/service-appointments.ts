@@ -10,8 +10,12 @@ import { updateServiceAppointmentNote } from '@/data/appointments/update-note';
 import {
   getCustomerServiceAppointments,
   getStaffServiceAppointments,
+  type AppointmentPagination,
+  type StaffServiceAppointment,
 } from '@/data/appointments/queries';
+import { getAppointmentStatusCounts } from '@/data/appointments/status-counts';
 import {
+  appointmentQueueFiltersSchema,
   assignedServiceAppointmentStatusSchema,
   customerServiceAppointmentRequestSchema,
   serviceAppointmentFiltersSchema,
@@ -19,18 +23,6 @@ import {
   staffServiceAppointmentCreateSchema,
 } from '@/lib/validations/service-appointments';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
-
-export async function getCustomerServiceAppointmentBranchesAction(): Promise<
-  ActionResult<{ branches: { id: string; name: string }[] }>
-> {
-  const { supabase } = await requireCustomer('/appointments/new');
-  const { data, error } = await supabase.rpc('storefront_branch_options');
-  if (error) {
-    console.error('Could not load service appointment branches.', error);
-    return { success: false, error: 'Service locations could not be loaded.' };
-  }
-  return { success: true, data: { branches: data } };
-}
 
 export async function getCustomerServiceAppointmentsAction(customerId: string): Promise<
   ActionResult<NonNullable<Awaited<ReturnType<typeof getCustomerServiceAppointments>>['data']>>
@@ -80,22 +72,22 @@ export async function requestServiceAppointmentAction(
 
 export async function getStaffServiceAppointmentsAction(
   payload: unknown
-): Promise<ActionResult<NonNullable<Awaited<ReturnType<typeof getStaffServiceAppointments>>['data']>>> {
+): Promise<ActionResult<{ appointments: StaffServiceAppointment[]; pagination: AppointmentPagination }>> {
   const { supabase, profile } = await requirePermission(
     PERMISSIONS.serviceAppointmentsRead,
     '/admin/appointments'
   );
-  const parsed = serviceAppointmentFiltersSchema.safeParse(payload);
+  const parsed = appointmentQueueFiltersSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Appointment filters are invalid.' };
   const result = await getStaffServiceAppointments(
     supabase,
     parsed.data,
     hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)
   );
-  if (!result.data) {
+  if (!result.data || !result.pagination) {
     return { success: false, error: result.error ?? 'Appointment data is unavailable.' };
   }
-  return { success: true, data: result.data };
+  return { success: true, data: { appointments: result.data, pagination: result.pagination } };
 }
 
 export async function getMyAssignedServiceAppointmentsAction(): Promise<
@@ -114,7 +106,8 @@ export async function getMyAssignedServiceAppointmentsAction(): Promise<
   if (!active.data || !completed.data) {
     return { success: false, error: active.error ?? completed.error ?? 'Assigned tasks are unavailable.' };
   }
-  return { success: true, data: [...active.data, ...completed.data] };
+  const tasksById = new Map([...active.data, ...completed.data].map((task) => [task.id, task]));
+  return { success: true, data: [...tasksById.values()] };
 }
 
 export async function getStaffServiceAppointmentOptionsAction(): Promise<
@@ -254,12 +247,17 @@ export async function updateAssignedServiceAppointmentStatusAction(
     '/admin/appointments'
   );
   const parsed = assignedServiceAppointmentStatusSchema.safeParse(payload);
-  if (!parsed.success) return { success: false, error: 'Choose a valid appointment status.' };
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Choose a valid appointment status.' };
   const { data: changed, error } = await supabase.rpc('set_assigned_service_appointment_status', {
     p_appointment_id: parsed.data.appointmentId,
     p_status: parsed.data.status,
+    p_work_summary: parsed.data.workSummary,
+    p_parts_replaced: parsed.data.partsReplaced,
   });
   if (error) {
+    if (error.message === 'Record a warranty decision before finishing this service appointment.') {
+      return { success: false, error: error.message };
+    }
     console.error('Could not update assigned service appointment.', error);
     return { success: false, error: toUserFriendlyError(error, 'Could not update your assigned appointment.') };
   }
@@ -271,4 +269,15 @@ export async function updateAssignedServiceAppointmentStatusAction(
 
 export async function updateServiceAppointmentNoteAction(payload: unknown): Promise<ActionResult> {
   return updateServiceAppointmentNote(payload);
+}
+
+export async function getAppointmentStatusCountsAction(payload: unknown): Promise<ActionResult<Record<string, number>>> {
+  const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsRead, '/admin/appointments');
+  const parsed = serviceAppointmentFiltersSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: 'Appointment filters are invalid.' };
+  try {
+    return { success: true, data: await getAppointmentStatusCounts(supabase, parsed.data) };
+  } catch {
+    return { success: false, error: 'Appointment counts are unavailable.' };
+  }
 }

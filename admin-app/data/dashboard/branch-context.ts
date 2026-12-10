@@ -1,4 +1,3 @@
-import { getBranchManagementData } from '@/data/commerce/admin-queries';
 import type { createClient } from '@/data/supabase/server';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import type { UserProfile } from '@/types/database';
@@ -46,18 +45,18 @@ export async function getDashboardBranchContext(
     };
   }
 
-  const result = await getBranchManagementData(supabase);
-  if (!result.data) {
+  const result = await supabase.from('branches').select('id, name').order('name').limit(200);
+  if (result.error) {
     return {
       branches: [],
       selectedBranchId: null,
       selectedBranchName: null,
       canSelectBranch: false,
-      error: result.error ?? 'Branch options could not be loaded.',
+      error: 'Branch options could not be loaded.',
     };
   }
 
-  const branches = result.data.map(({ id, name }) => ({ id, name }));
+  const branches = result.data;
   const selected = requestedBranchId && requestedBranchId !== 'all'
     ? branches.find((branch) => branch.id === requestedBranchId)
     : undefined;

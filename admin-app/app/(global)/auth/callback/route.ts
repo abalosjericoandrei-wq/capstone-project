@@ -1,21 +1,29 @@
 import { addSignInNotice } from '@/lib/auth-sign-in-notice';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { createClient } from '@/data/supabase/server';
+import { createClient, discardSignIn } from '@/data/supabase/server';
 import { queueWelcomeEmail } from '@/data/email/welcome-email';
 import { authenticatorVerificationPath, needsAuthenticatorVerification } from '@/data/auth/mfa';
-import { signInDestination } from '@/lib/permissions';
+import { portalSignInDestination } from '@/lib/permissions';
+import { LOGIN_PATHS, normalizeAuthDestination } from '@/lib/customer-routes';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
+  const portal = searchParams.get('portal') === 'staff' ? 'staff' : 'customer';
+  const destinationFromQuery = normalizeAuthDestination(searchParams.get('next'));
+  function loginUrl(params: Record<string, string>) {
+    const query = new URLSearchParams(params);
+    if (destinationFromQuery) query.set('redirect', destinationFromQuery);
+    return new URL(LOGIN_PATHS[portal] + '?' + query, origin);
+  }
   const code = searchParams.get('code');
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
 
   const supabase = await createClient();
 
+  let authenticated = false;
   try {
-    let authenticated = false;
     let isRecovery = false;
 
     if (code) {
@@ -47,19 +55,6 @@ export async function GET(request: NextRequest) {
         (identity) => identity.provider === 'google'
       );
 
-      if (isOAuthCallback && emailIdentity && googleIdentity) {
-        try {
-          await supabase.auth.unlinkIdentity(googleIdentity);
-        } finally {
-          const { error } = await supabase.auth.signOut({ scope: 'local' });
-          if (error) throw error;
-        }
-
-        const loginUrl = new URL('/login', origin);
-        loginUrl.searchParams.set('error', 'oauth_password_signin_required');
-        return NextResponse.redirect(loginUrl);
-      }
-
       let profile: {
         scope: 'staff' | 'customer';
         is_full_access: boolean;
@@ -75,7 +70,27 @@ export async function GET(request: NextRequest) {
         profile = data;
       }
 
-      const destination = signInDestination(profile, searchParams.get('next'));
+      if (type === 'signup' && profile?.scope === 'staff') {
+        await discardSignIn(supabase);
+        return NextResponse.redirect(loginUrl({ notice: 'staff_email_verified' }));
+      }
+
+      const destination = portalSignInDestination(portal, profile, destinationFromQuery);
+      if (!destination) {
+        await discardSignIn(supabase);
+        const error = profile?.scope === 'staff' || portal === 'staff' ? 'wrong_login_portal' : 'auth_callback_failed';
+        return NextResponse.redirect(loginUrl({ error }));
+      }
+
+      if (isOAuthCallback && emailIdentity && googleIdentity) {
+        try {
+          await supabase.auth.unlinkIdentity(googleIdentity);
+        } finally {
+          await discardSignIn(supabase);
+        }
+
+        return NextResponse.redirect(loginUrl({ error: 'oauth_password_signin_required' }));
+      }
 
       if (profile?.scope === 'customer') {
         // OAuth sign-in also uses this callback. Only welcome newly created Google accounts.
@@ -93,10 +108,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(isOAuthCallback ? addSignInNotice(destinationUrl) : destinationUrl);
     }
   } catch {
-    // Fall through to the error redirect below.
+    if (authenticated) await discardSignIn(supabase);
   }
 
-  const errorUrl = new URL('/login', origin);
-  errorUrl.searchParams.set('error', 'auth_callback_failed');
-  return NextResponse.redirect(errorUrl);
+  return NextResponse.redirect(loginUrl({ error: 'auth_callback_failed' }));
 }

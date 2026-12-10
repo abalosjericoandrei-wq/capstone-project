@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import dynamic from 'next/dynamic';
 
 import { useCallback, useMemo, useState } from "react";
@@ -43,9 +44,13 @@ export function BranchInventorySection({
   canManageProducts: boolean;
   onTransfer: (branchId: string, variantId: string) => void;
 }) {
-  const [branchId, setBranchId] = useState(assignedBranchId ?? "all");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const params = useSearchParams();
+  const requestedBranch = params.get("branch");
+  const [branchId, setBranchId] = useState(() =>
+    assignedBranchId ?? branches.find((branch) => branch.id === requestedBranch)?.id ?? "all",
+  );
+  const [search, setSearch] = useState(() => params.get("tab") === "stock" ? params.get("q") ?? "" : "");
+  const [status, setStatus] = useState(() => params.get("filter") === "out-of-stock" ? "out-of-stock" : "all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Inventory | null>(null);
   const [receiveStockOpen, setReceiveStockOpen] = useState(false);
@@ -62,6 +67,7 @@ export function BranchInventorySection({
             modelName: product.name,
             sku: variant.sku,
             productType: product.product_type,
+            unitCostMinor: variant.cost_minor,
           },
         ]
       : [];
@@ -229,6 +235,7 @@ export function BranchInventorySection({
           branches={branches}
           activeTransferBranchIds={transferBranches.filter(({ active }) => active).map(({ id }) => id)}
           rows={pageRows}
+          showBranch={selectedBranchId === "all"}
           canManage={canManageProducts}
           stockFor={stockFor}
           onView={setSelected}

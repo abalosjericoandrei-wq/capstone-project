@@ -167,7 +167,7 @@ export function ProductReviewsSection({ productId }: { productId: string }) {
           </div>
           {!user ? (
             <p className="text-sm text-muted-foreground">
-              <Link className="font-medium text-foreground underline-offset-4 hover:underline" href="/login?redirect=%2Fshop">
+              <Link prefetch={false} className="font-medium text-foreground underline-offset-4 hover:underline" href="/login?redirect=%2Fshop">
                 Sign in
               </Link>{' '}
               with your customer account to check review eligibility.

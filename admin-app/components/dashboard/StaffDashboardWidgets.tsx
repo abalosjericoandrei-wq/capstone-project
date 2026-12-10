@@ -1,9 +1,11 @@
+import Link from 'next/link';
+import { appointmentDashboardHref, dashboardLinkClass, withDashboardBranch } from './dashboard-links';
 import { SmartLink } from "@/components/ui/SmartLink";
 import { type LucideIcon } from 'lucide-react';
 import type { UserProfile } from '@/types/database';
 import type { StaffDashboardData } from '@/data/dashboard/queries';
 
-type Metric = { label: string; value: number | string; note: string };
+type Metric = { label: string; value: number | string; note: string; href: string };
 
 export function formatDashboardDate(value: string) {
   return new Intl.DateTimeFormat('en-PH', {
@@ -23,16 +25,16 @@ function metricList(
   const isTechnician = profile.role === 'technician';
   const metrics: Metric[] = [];
   if ((isAdmin || isSales) && data.orders?.data) {
-    metrics.push({ label: 'Orders today', value: data.orders.data.todayCount, note: 'Created today' });
+    metrics.push({ label: 'Orders today', href: '/admin/orders', value: data.orders.data.todayCount, note: 'Created today' });
     if (isSales) {
       metrics.push(
         {
-          label: 'Awaiting confirmation',
+          label: 'Awaiting confirmation', href: '/admin/orders?view=pending',
           value: data.orders.data.awaitingConfirmationCount,
           note: 'Needs order review',
         },
         {
-          label: 'Confirmed orders',
+          label: 'Confirmed orders', href: '/admin/orders?view=confirmed',
           value: data.orders.data.confirmedCount,
           note: 'Ready for fulfillment',
         }
@@ -42,12 +44,13 @@ function metricList(
   if ((isAdmin || isTechnician) && data.appointments?.data) {
     metrics.push({
       label: isTechnician ? 'Assigned today' : 'Open service jobs',
+      href: appointmentDashboardHref(isTechnician),
       value: isTechnician ? data.appointments.data.todayCount : data.appointments.data.openCount,
       note: isTechnician ? 'Scheduled appointments' : selectedBranchName ?? 'Across all branches',
     });
     if (isTechnician) {
       metrics.push({
-        label: 'In progress',
+        label: 'In progress', href: '/admin/my-tasks',
         value: data.appointments.data.inProgressCount,
         note: 'Active service jobs',
       });
@@ -55,49 +58,51 @@ function metricList(
   }
   if ((isAdmin || isTechnician) && data.inventory?.data) {
     metrics.push({
-      label: 'Out of stock',
+      label: 'Out of stock', href: '/admin/products?filter=out-of-stock',
       value: data.inventory.data.outOfStockCount,
       note: 'Branch inventory records',
     });
   }
   if (profile.scope === 'staff' && data.teamMembers?.data != null) {
-    metrics.push({ label: 'Team members', value: data.teamMembers.data, note: 'Staff accounts' });
+    metrics.push({ label: 'Team members', href: '/admin/users', value: data.teamMembers.data, note: 'Staff accounts' });
   }
   if (!metrics.length) {
     if (data.orders?.data) {
-      metrics.push({ label: 'Orders today', value: data.orders.data.todayCount, note: 'Created today' });
+      metrics.push({ label: 'Orders today', href: '/admin/orders', value: data.orders.data.todayCount, note: 'Created today' });
     }
     if (data.appointments?.data) {
       metrics.push({
-        label: 'Open service jobs',
+        label: 'Open service jobs', href: appointmentDashboardHref(isTechnician),
         value: data.appointments.data.openCount,
         note: 'Across your queue',
       });
     }
     if (data.inventory?.data) {
       metrics.push({
-        label: 'Out of stock',
+        label: 'Out of stock', href: '/admin/products?filter=out-of-stock',
         value: data.inventory.data.outOfStockCount,
         note: 'Branch inventory records',
       });
     }
     if (data.teamMembers?.data != null) {
-      metrics.push({ label: 'Team members', value: data.teamMembers.data, note: 'Staff accounts' });
+      metrics.push({ label: 'Team members', href: '/admin/users', value: data.teamMembers.data, note: 'Staff accounts' });
     }
   }
   return metrics.length
     ? metrics
-    : [{ label: 'Workspace', value: 'Ready', note: 'Your staff access is active' }];
+    : [{ label: 'Workspace', href: '/admin/profile', value: 'Ready', note: 'Your staff access is active' }];
 }
 
 export function DashboardMetrics({
   profile,
   data,
   selectedBranchName,
+  branchId,
 }: {
   profile: UserProfile;
   data: StaffDashboardData;
   selectedBranchName: string | null;
+  branchId: string | null;
 }) {
   const metrics = metricList(profile, data, selectedBranchName);
 
@@ -107,7 +112,7 @@ export function DashboardMetrics({
       className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3"
     >
       {metrics.map((metric, index) => (
-        <article key={metric.label} className="rounded-lg border border-border bg-card p-5 shadow-sm shadow-foreground/[0.03]">
+        <Link key={metric.label} href={withDashboardBranch(metric.href, branchId)} prefetch={false} className={`rounded-lg border border-border bg-card p-5 shadow-sm shadow-foreground/[0.03] hover:border-primary/40 ${dashboardLinkClass}`}>
           <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
           <div className="mt-4 flex items-end justify-between gap-3">
             <p className="text-3xl font-semibold tracking-tight">{metric.value}</p>
@@ -116,7 +121,7 @@ export function DashboardMetrics({
             </span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{metric.note}</p>
-        </article>
+        </Link>
       ))}
     </section>
   );
@@ -138,20 +143,22 @@ export function PanelHeader({
   eyebrow,
   title,
   id,
+  href,
 }: {
   icon: LucideIcon;
   eyebrow: string;
   title: string;
   id: string;
+  href: string;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-border px-5 py-4">
+    <Link href={href} prefetch={false} className={`flex items-center justify-between rounded-t-lg border-b border-border px-5 py-4 ${dashboardLinkClass}`}>
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{eyebrow}</p>
         <h2 id={id} className="mt-1 text-lg font-semibold">{title}</h2>
       </div>
       <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
-    </div>
+    </Link>
   );
 }
 

@@ -1,4 +1,4 @@
-import { getOrderView, ORDER_TABS, ORDER_VIEW_STATUSES, type OrderCounts, type OrderView } from '@/lib/order-queue';
+import { getOrderView, ORDER_PAGE_SIZE, ORDER_VIEW_STATUSES, type OrderCounts, type OrderPagination } from '@/lib/order-queue';
 import { addCalendarDays, getManilaToday } from '@/lib/reports/order-sales-dates';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
@@ -11,7 +11,8 @@ type OrderDocumentRow = Database['public']['Tables']['order_documents']['Row'];
 
 export type StaffOrder = Pick<
   OrderRow,
-  | 'id' | 'processing_started_at' | 'order_number' | 'customer_id' | 'customer_name' | 'contact_number' | 'fulfillment'
+  | 'id' | 'order_number' | 'customer_id' | 'customer_name' | 'contact_number' | 'fulfillment'
+  | 'fulfillment_status' | 'delivery_rider_name' | 'delivery_tracking_ref'
   | 'phone_verification_status' | 'phone_verified_at' | 'phone_verified_by'
   | 'order_source' | 'cash_tendered_minor'
   | 'delivery_gateway_name' | 'delivery_distance_km' | 'delivery_latitude' | 'delivery_longitude' | 'delivery_distance_estimated'
@@ -29,7 +30,7 @@ export type StaffOrder = Pick<
     | 'id' | 'order_id' | 'product_name' | 'product_type' | 'variant_name'
     | 'sku' | 'quantity' | 'unit_price_minor' | 'regular_unit_price_minor'
     | 'discount_unit_minor' | 'discount_name_snapshot'
-  > & { imagePath: string | null })[];
+  > & { imagePath: string | null; product: { subcategory: string | null } | null })[];
   homeCreditDetails: {
     accountNo: string;
     downpaymentMinor: number;
@@ -54,6 +55,7 @@ export async function getCommerceOrders(
   data: StaffOrder[] | null;
   branches: OrderBranchOption[];
   counts?: OrderCounts;
+  pagination?: OrderPagination;
   error: string | null;
 }> {
   try {
@@ -63,10 +65,13 @@ export async function getCommerceOrders(
     const endDate = today ?? filters.endDate;
     const branchId = branchScope ?? filters.branch;
     const searchTerm = filters.q.replace(/[%,()]/g, ' ').trim();
-    const makeQuery = (tab: OrderView, countOnly = false) => {
+    const start = startDate ? startDate + 'T00:00:00+08:00' : null;
+    const end = endDate ? addCalendarDays(endDate, 1) + 'T00:00:00+08:00' : null;
+    const makeQuery = () => {
       let query = supabase.from('orders').select(`
-        id, processing_started_at, order_number, customer_id, customer_name, contact_number, phone_verification_status,
-        phone_verified_at, phone_verified_by, fulfillment, order_source,
+        id, order_number, customer_id, customer_name, contact_number, phone_verification_status,
+        phone_verified_at, phone_verified_by, fulfillment, fulfillment_status, order_source,
+        delivery_rider_name, delivery_tracking_ref,
         cash_tendered_minor, branch_id, branch_name,
         delivery_gateway_name, delivery_distance_km, delivery_latitude, delivery_longitude, delivery_distance_estimated,
         delivery_zone_name, address_line1, barangay, city, province, postal_code,
@@ -75,21 +80,21 @@ export async function getCommerceOrders(
         delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
         home_credit_downpayment_due_minor,
         created_at, completed_at, cancelled_at, updated_at
-      `, countOnly ? { count: 'exact', head: true } : undefined);
+      `, { count: 'exact' });
       if (searchTerm) {
         query = query.or(
           'order_number.ilike.%' + searchTerm + '%,customer_name.ilike.%' + searchTerm + '%,contact_number.ilike.%' + searchTerm + '%'
         );
       }
-      const statuses = ORDER_VIEW_STATUSES[tab];
+      const statuses = ORDER_VIEW_STATUSES[view];
       if (statuses.length) query = query.in('status', statuses);
-      if (tab === 'pending') query = query.is('processing_started_at', null);
-      if (tab === 'in_progress') query = query.not('processing_started_at', 'is', null);
-      if (!countOnly && filters.status) query = query.eq('status', filters.status);
+      if (view === 'confirmed') query = query.eq('fulfillment_status', 'unfulfilled');
+      if (view === 'for_pickup_delivery') {
+        query = query.in('fulfillment_status', ['ready_for_pickup', 'out_for_delivery']);
+      }
+      if (view !== 'all' && filters.status) query = query.eq('status', filters.status);
       if (branchId) query = query.eq('branch_id', branchId);
-      if (startDate || endDate) {
-        const start = startDate && startDate + 'T00:00:00+08:00';
-        const end = endDate && addCalendarDays(endDate, 1) + 'T00:00:00+08:00';
+      if (start || end) {
         const dates = ['created_at', 'completed_at', 'cancelled_at', 'updated_at'];
         query = query.or(dates.map((column) => {
           if (start && end) return `and(${column}.gte.${start},${column}.lt.${end})`;
@@ -99,24 +104,39 @@ export async function getCommerceOrders(
       return query;
     };
 
-    const fifo = view === 'pending' || view === 'in_progress' || view === 'confirmed';
-    let orderQuery = makeQuery(view);
-    if (view === 'confirmed') orderQuery = orderQuery.order('confirmed_at', { ascending: true, nullsFirst: false });
-    if (!fifo) orderQuery = orderQuery.order('transaction_at', { ascending: false });
+    const fifo = view === 'pending' || view === 'confirmed' || view === 'for_pickup_delivery';
+    let page = Math.max(1, filters.page ?? 1);
+    const pageSize = filters.pageSize ?? ORDER_PAGE_SIZE;
+    const readPage = (pageNumber: number) => {
+      const from = (pageNumber - 1) * pageSize;
+      let query = makeQuery();
+      if (view === 'pending') query = query.order('status', { ascending: true });
+      if (view === 'confirmed') query = query.order('confirmed_at', { ascending: true, nullsFirst: false });
+      if (view === 'for_pickup_delivery') query = query.order('fulfillment_queued_at', { ascending: true, nullsFirst: false });
+      if (!fifo) query = query.order('transaction_at', { ascending: false });
+      return query.order('created_at', { ascending: fifo }).order('id', { ascending: fifo }).range(from, from + pageSize - 1);
+    };
     let branchesQuery = supabase.from('branches').select('id, name');
     if (branchScope) branchesQuery = branchesQuery.eq('id', branchScope);
-    const [orderResult, branchResult, tabResults] = await Promise.all([
-      orderQuery.order('created_at', { ascending: fifo }).order('id', { ascending: fifo }).limit(50),
+    const [initialPage, branchResult, countResult] = await Promise.all([
+      readPage(page),
       branchesQuery.order('name').limit(200),
-      Promise.all(ORDER_TABS.map(async ({ id }) => {
-        const { error, count } = await makeQuery(id, true);
-        if (error) throw error;
-        return [id, count ?? 0] as const;
-      })),
+      supabase.rpc('admin_order_queue_counts', {
+        p_branch_id: branchId || null, p_search: searchTerm, p_start: start, p_end: end,
+      }),
     ]);
+    let orderResult = initialPage;
+    // A bookmark or a live update can leave the requested page outside the current range.
+    if (page > 1 && (orderResult.error?.code === 'PGRST103' || orderResult.data?.length === 0)) {
+      page = 1;
+      orderResult = await readPage(page);
+    }
     if (orderResult.error) throw orderResult.error;
     if (branchResult.error) throw branchResult.error;
-    const counts = Object.fromEntries(tabResults) as OrderCounts;
+    if (countResult.error) throw countResult.error;
+    const totalCount = orderResult.count ?? 0;
+    const pagination = { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) };
+    const counts = countResult.data;
 
     let branches = branchResult.data.map(({ id, name }) => ({ id, name }));
     if (!branches.length) {
@@ -140,7 +160,7 @@ export async function getCommerceOrders(
     }
 
     const orders = orderResult.data;
-    if (!orders.length) return { data: [], branches, counts, error: null };
+    if (!orders.length) return { data: [], branches, counts, pagination, error: null };
 
     const orderIds = orders.map((order) => order.id);
     const homeCreditDetailsQuery = canManage
@@ -154,7 +174,7 @@ export async function getCommerceOrders(
       await Promise.all([
         supabase
           .from('order_items')
-          .select('id, order_id, product_name, product_type, variant_name, sku, quantity, unit_price_minor, regular_unit_price_minor, discount_unit_minor, discount_name_snapshot, variant:product_variants!order_items_variant_id_fkey(image_path, product:products!product_variants_product_id_fkey(image_path))')
+          .select('id, order_id, product_name, product_type, variant_name, sku, quantity, unit_price_minor, regular_unit_price_minor, discount_unit_minor, discount_name_snapshot, variant:product_variants!order_items_variant_id_fkey(image_path, product:products!product_variants_product_id_fkey(image_path, subcategory:product_subcategories!products_category_subcategory_fkey(name)))')
           .in('order_id', orderIds)
           .order('created_at')
           .limit(1500),
@@ -175,6 +195,16 @@ export async function getCommerceOrders(
     if (documentsResult.error) throw documentsResult.error;
     if (invoicesResult.error) throw invoicesResult.error;
     if (homeCreditDetailsResult.error) throw homeCreditDetailsResult.error;
+    const confirmedIds = new Set(orders.filter(({ status }) => status === 'confirmed').map(({ id }) => id));
+    const uncategorizedOrderIds = [...new Set(itemsResult.data
+      .filter((item) => confirmedIds.has(item.order_id) && item.product_type === 'ebike' && !item.variant?.product?.subcategory)
+      .map(({ order_id }) => order_id))];
+    const releaseSubcategories = new Map<string, string>();
+    if (canManage && uncategorizedOrderIds.length) {
+      const { data, error } = await supabase.rpc('list_order_release_subcategories', { p_order_ids: uncategorizedOrderIds });
+      if (error) console.error('Could not load order release subcategories.', error);
+      for (const item of data ?? []) releaseSubcategories.set(item.order_item_id, item.subcategory);
+    }
     const recipientIds = [...new Set(
       orders.map((order) => order.payment_recipient_id).filter(
         (id): id is string => Boolean(id)
@@ -203,9 +233,14 @@ export async function getCommerceOrders(
           : null,
         items: itemsResult.data
           .filter((item) => item.order_id === order.id)
-          .map(({ variant, ...item }) => ({
-            ...item, imagePath: variant?.image_path ?? variant?.product?.image_path ?? null,
-          })),
+          .map(({ variant, ...item }) => {
+            const subcategory = variant?.product?.subcategory?.name ?? releaseSubcategories.get(item.id) ?? null;
+            return {
+              ...item,
+              imagePath: variant?.image_path ?? variant?.product?.image_path ?? null,
+              product: variant?.product || subcategory ? { subcategory } : null,
+            };
+          }),
         invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,
         homeCreditDetails: (() => {
           const details = homeCreditDetailsByOrderId.get(order.id);
@@ -223,6 +258,7 @@ export async function getCommerceOrders(
       })),
       branches,
       counts,
+      pagination,
       error: null,
     };
   } catch (error) {

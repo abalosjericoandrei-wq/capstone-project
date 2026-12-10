@@ -34,13 +34,18 @@ export async function getCustomerAppointmentViewAction(appointmentId: string, cu
 export async function getCustomerAppointmentFormAction(customerId: string) {
   const { supabase, user } = await requireCustomer('/appointments/new');
   if (user.id !== customerId) throw new Error('Your session has changed.');
-  const [contact, bikes] = await Promise.all([
-    supabase.from('users').select(`phone_number, ${savedAddressColumns}`).eq('id', user.id).maybeSingle(),
+  const [contact, bikes, branches, settings] = await Promise.all([
+    supabase.from('users').select(`phone_number, phone_verified_at, ${savedAddressColumns}`).eq('id', user.id).maybeSingle(),
     supabase.rpc('customer_recent_service_bikes'),
+    supabase.rpc('storefront_branch_options'),
+    supabase.from('business_settings').select('phone_verification_required').eq('id', 1).maybeSingle(),
   ]);
-  if (contact.error || bikes.error) throw new Error('Service form options could not be loaded.');
+  if (contact.error || bikes.error || branches.error) throw new Error('Service form options could not be loaded.');
   return {
     initialPhoneNumber: formatSavedPhilippineMobileNumber(contact.data?.phone_number),
+    initialVerifiedPhoneNumber: contact.data?.phone_verified_at ? contact.data.phone_number : null,
+    verificationEnabled: settings.data?.phone_verification_required ?? false,
+    branches: branches.data ?? [],
     initialAddress: resolveCheckoutAddress(contact.data),
     previousBikes: bikes.data ?? [],
   };

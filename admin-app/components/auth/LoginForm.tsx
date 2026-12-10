@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -8,7 +8,11 @@ import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { addSignInNotice } from "@/lib/auth-sign-in-notice";
 import { loginSchema, type LoginInput } from "@/lib/validations/auth";
-import { loginAction } from "@/data/actions/auth";
+import { loginAction, staffLoginAction } from "@/data/actions/auth";
+import { existingLoginDestination } from "@/data/auth/existing-login";
+import { normalizeAuthDestination, type LoginPortal } from "@/lib/customer-routes";
+import { portalSignInError } from "@/lib/permissions";
+import { LoginHeading } from "@/components/auth/LoginHeading";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { AuthOptions } from "@/components/auth/AuthOptions";
@@ -16,19 +20,14 @@ import { rememberVerificationEmail } from "@/data/auth/verification-email";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 
-export function LoginForm() {
+export function LoginForm({ portal }: { portal: LoginPortal }) {
   const router = useRouter();
-  const { refreshUser } = useAuth();
+  const { isSigningOut } = useAuth();
+  const sessionCheck = useRef<AbortController | null>(null);
   const searchParams = useSearchParams();
-  const requestedRedirect = searchParams.get("redirect");
-  const safeRedirect =
-    requestedRedirect &&
-    requestedRedirect.startsWith("/") &&
-    !requestedRedirect.startsWith("//") &&
-    !requestedRedirect.startsWith("/\\")
-      ? requestedRedirect
-      : null;
+  const safeRedirect = normalizeAuthDestination(searchParams.get("redirect"));
   const queryError = searchParams.get("error");
+  const verifiedStaffEmail = searchParams.get("notice") === "staff_email_verified";
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -41,6 +40,18 @@ export function LoginForm() {
     defaultValues: { email: "", password: "" },
   });
 
+  useEffect(() => {
+    if (isSigningOut || queryError) return;
+    const controller = new AbortController();
+    sessionCheck.current = controller;
+    void existingLoginDestination(portal, safeRedirect, controller.signal).then((destination) => {
+      if (destination && !controller.signal.aborted) window.location.replace(destination);
+    }).catch(() => {
+      // A signed-in check should never block the form.
+    }).finally(() => controller.abort());
+    return () => controller.abort();
+  }, [isSigningOut, portal, queryError, safeRedirect]);
+
   const onSubmit = async (data: LoginInput) => {
     setServerError(null);
 
@@ -49,15 +60,17 @@ export function LoginForm() {
     formData.set("password", data.password);
     if (safeRedirect) formData.set("redirectTo", safeRedirect);
 
-    const result = await loginAction(formData);
+    const signIn = portal === 'staff' ? staffLoginAction : loginAction;
+    const result = await signIn(formData).catch(() => null);
+    if (!result) {
+      setServerError("Could not connect. Please try again.");
+      return;
+    }
 
     if (result.success) {
       const destination = new URL(result.data.redirectTo, window.location.origin);
-      if (!result.data.requiresVerification) {
-        addSignInNotice(destination);
-        void refreshUser();
-      }
-      router.replace(destination.pathname + destination.search + destination.hash);
+      if (!result.data.requiresVerification) addSignInNotice(destination);
+      window.location.replace(destination.pathname + destination.search + destination.hash);
     } else if (result.verificationRequired) {
       rememberVerificationEmail(data.email);
       toast.info("Verify your email to finish signing in.");
@@ -69,6 +82,7 @@ export function LoginForm() {
   };
 
   const queryErrorMessages: Record<string, string> = {
+    wrong_login_portal: portalSignInError(portal, 'staff'),
     auth_callback_failed: "We couldn't complete sign in. Please try again.",
     recovery_link_expired: "That reset link has expired. Request a new one.",
     oauth_password_signin_required:
@@ -81,16 +95,21 @@ export function LoginForm() {
 
   return (
     <div className="w-full">
-      <div className="mb-8 text-center">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Sign in
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Enter your email and password to access your account
+      <LoginHeading portal={portal} redirect={safeRedirect} />
+      {verifiedStaffEmail && (
+        <p role="status" className="mb-5 rounded-md border bg-accent p-3 text-sm text-accent-foreground">
+          Email verified. Use the Admin &amp; Staff Portal to sign in.
         </p>
-      </div>
+      )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      <form
+        onSubmit={(event) => {
+          sessionCheck.current?.abort();
+          void handleSubmit(onSubmit)(event);
+        }}
+        className="space-y-5"
+        noValidate
+      >
         <Input
           id="email"
           label="Email"
@@ -113,7 +132,7 @@ export function LoginForm() {
             <label htmlFor="password" className="text-sm font-medium">
               Password
             </label>
-            <Link
+            <Link prefetch={false}
               href="/forgot-password"
               className="text-sm font-medium text-foreground hover:underline"
             >
@@ -169,17 +188,17 @@ export function LoginForm() {
         </div>
       </div>
 
-      <AuthOptions disabled={isSubmitting} />
+      <AuthOptions portal={portal} redirect={safeRedirect} disabled={isSubmitting} />
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      {portal === 'customer' && <p className="mt-6 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
-        <Link
+        <Link prefetch={false}
           href="/register"
           className="font-medium text-foreground hover:underline"
         >
           Sign up
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }

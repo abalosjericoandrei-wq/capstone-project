@@ -2,12 +2,10 @@
 
 import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import { useCustomerSessionId } from '@/components/dashboard/CustomerSession';
-import { useQueryClient } from '@tanstack/react-query';
-import { appointmentFormOptions } from '@/data/appointments/customer-views-client';
 import { ServiceAppointmentStatusBadge } from '@/components/appointments/ServiceAppointmentStatusBadge';
 import { CustomerCancellationRequestForm } from '@/components/dashboard/CustomerCancellationRequestForm';
 import { CustomerServiceAppointmentsSkeleton } from '@/components/dashboard/CustomerServiceAppointmentsSkeleton';
@@ -15,7 +13,7 @@ import { RealtimeStatus } from '@/components/realtime/RealtimeStatus';
 import { Button } from '@/components/ui/Button';
 import {
   ServiceAppointmentsQueryError,
-  useCustomerServiceAppointmentsQuery, customerAppointmentBranchesOptions,
+  useCustomerServiceAppointmentsQuery,
   useInvalidateServiceAppointmentsQuery,
 } from '@/data/appointments/client';
 import { useCustomerServiceAppointmentsRealtime } from '@/components/realtime/useCustomerServiceAppointmentsRealtime';
@@ -164,15 +162,9 @@ export function CustomerAppointmentCard({ appointment, defaultExpanded = false }
 }
 
 export function CustomerServiceAppointments() {
-  const client = useQueryClient();
   const [filter, setFilter] = useState<(typeof appointmentFilters)[number]['id']>('all');
   const userId = useCustomerSessionId();
   const query = useCustomerServiceAppointmentsQuery(userId);
-  useEffect(() => {
-    if (!userId) return;
-    void client.prefetchQuery(appointmentFormOptions(userId));
-    void client.prefetchQuery(customerAppointmentBranchesOptions(userId));
-  }, [client, userId]);
   const invalidateAppointments = useInvalidateServiceAppointmentsQuery();
   const refreshAppointments = useCallback(() => {
     void invalidateAppointments();

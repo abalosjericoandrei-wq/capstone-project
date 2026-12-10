@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { surfaceHome } from "@/lib/permissions";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -18,6 +20,10 @@ import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
 
 export function RegisterForm() {
   const router = useRouter();
+  const { user, sessionResolved } = useAuth();
+  useEffect(() => {
+    if (sessionResolved && user) router.replace(surfaceHome(user));
+  }, [router, sessionResolved, user]);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -193,7 +199,7 @@ export function RegisterForm() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link
+        <Link prefetch={false}
           href="/login"
           className="font-medium text-foreground hover:underline"
         >

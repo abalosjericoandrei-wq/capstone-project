@@ -99,7 +99,7 @@ function NativeMultiSelect(props: MultiSelectProps) {
             helperText || error ? descriptionId : undefined,
           )}
           aria-invalid={error ? true : props["aria-invalid"]}
-          className={`w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground shadow-sm md:pointer-fine:text-sm outline-none transition placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`w-full rounded-md border border-input bg-card px-3 py-2 text-base text-foreground shadow-sm md:pointer-fine:text-sm outline-none transition placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${
             leadingIcon ? "pl-10" : ""
           } ${error ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive" : ""} ${className}`}
         >
@@ -254,7 +254,7 @@ function SingleSelect(props: SingleSelectProps) {
             aria-label={accessibilityProps["aria-label"]}
             aria-required={required}
             title={accessibilityProps.title}
-            className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-left text-base text-foreground shadow-sm md:pointer-fine:text-sm outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-2 text-left text-base text-foreground shadow-sm md:pointer-fine:text-sm outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground ${
               leadingIcon ? "pl-10" : ""
             } ${error ? "border-destructive focus-visible:border-destructive focus-visible:ring-destructive" : ""} ${className}`}
           >
@@ -289,7 +289,7 @@ function SingleSelect(props: SingleSelectProps) {
                 setOpen(false);
               }
             }}
-            className="z-[100] max-h-[var(--radix-select-content-available-height)] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+            className="z-[100] max-h-[var(--radix-select-content-available-height)] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-card text-foreground shadow-lg"
           >
             <SelectPrimitive.Viewport className="max-h-[var(--radix-select-content-available-height)] overflow-y-auto p-1">
               {options.map((option) => (

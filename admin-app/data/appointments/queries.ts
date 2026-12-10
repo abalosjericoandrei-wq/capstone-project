@@ -1,7 +1,7 @@
 import { ACTIVE_TASK_STATUSES } from '@/lib/technician-task-order';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
-import type { ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
+import type { AppointmentQueueFilters, ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 type ServiceAppointment =
@@ -36,6 +36,9 @@ export type StaffServiceAppointment = Pick<
   | 'assigned_technician_id'
   | 'estimate_minor'
   | 'final_total_minor'
+  | 'work_summary' | 'parts_replaced' | 'work_completed_at' | 'work_completed_by'
+  | 'payment_outcome' | 'payment_method' | 'payment_reference' | 'paid_amount_minor'
+  | 'released_at' | 'released_by'
 > & {
   internal_note: string;
   assigned_technician_name: string | null;
@@ -97,13 +100,17 @@ export async function getCustomerServiceAppointments(
   }
 }
 
+export type AppointmentPagination = { page: number; pageSize: number; totalCount: number; totalPages: number };
+
 export async function getStaffServiceAppointments(
   supabase: SupabaseClient,
-  filters: ServiceAppointmentFilters,
+  filters: ServiceAppointmentFilters & Partial<Pick<AppointmentQueueFilters, 'page' | 'pageSize'>>,
   canManage: boolean,
-  assignedTask?: { technicianId: string; group: 'active' | 'completed' }
-): Promise<{ data: StaffServiceAppointment[] | null; error: string | null }> {
+  assignedTask?: { technicianId: string; group: 'active' | 'completed' },
+  schedule?: { start: string; end: string; offset: number }
+): Promise<{ data: StaffServiceAppointment[] | null; pagination?: AppointmentPagination; error: string | null }> {
   try {
+    const paginated = !schedule && !assignedTask;
     let query = supabase
       .from('service_appointments')
       .select(`
@@ -111,10 +118,15 @@ export async function getStaffServiceAppointments(
         service_mode, service_type, bike_make, bike_model, bike_serial_number,
         issue_description, address_line1, barangay, city, province, postal_code,
         preferred_start_at, scheduled_at, status, cancellation_reason, updated_at, assigned_technician_id,
-        estimate_minor, final_total_minor,
+        estimate_minor, final_total_minor, work_summary, parts_replaced, work_completed_at, work_completed_by,
+        payment_outcome, payment_method, payment_reference, paid_amount_minor, released_at, released_by,
         pending_cancellations:service_appointment_cancellation_requests()
-      `)
-      .limit(100);
+      `, paginated ? { count: 'exact' } : undefined);
+    if (schedule) {
+      query = query.gte("scheduled_at", schedule.start).lt("scheduled_at", schedule.end)
+        .in("status", ["confirmed", "in_service", "ready_for_pickup", "completed"])
+        .range(schedule.offset, schedule.offset + 99);
+    } else if (assignedTask) query = query.limit(100);
 
     if (assignedTask?.group === 'completed') {
       query = query
@@ -153,13 +165,11 @@ export async function getStaffServiceAppointments(
       query = query.gte('updated_at', midnight.toISOString()).lt('updated_at', tomorrow);
     }
     if (filters.view === 'upcoming') query = query.eq('status', 'confirmed');
+    else if (filters.status === 'cancelled_group') query = query.in('status', ['cancelled', 'no_show']);
     else if (filters.status) query = query.eq('status', filters.status);
     if (filters.branchId) query = query.eq('branch_id', filters.branchId);
-    const searchTerm = filters.search.replace(/[%,()_"\\]/g, ' ').trim();
-    if (searchTerm) {
-      const searchCondition = (
-        `appointment_number.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%,contact_number.ilike.%${searchTerm}%,bike_make.ilike.%${searchTerm}%,bike_model.ilike.%${searchTerm}%,bike_serial_number.ilike.%${searchTerm}%,branch_name.ilike.%${searchTerm}%`
-      );
+    const searchCondition = appointmentSearchCondition(filters.search);
+    if (searchCondition) {
       if (conditions.length) {
         query = query.or('and(or(' + conditions.join(',') + '),or(' + searchCondition + '))');
       } else {
@@ -176,9 +186,24 @@ export async function getStaffServiceAppointments(
         .lt('scheduled_at', end.toISOString());
     }
 
-    const { data: appointments, error } = await query;
+    const pageSize = filters.pageSize ?? 25;
+    let page = Math.max(1, filters.page ?? 1);
+    const readPage = (targetPage: number) => {
+      const from = (targetPage - 1) * pageSize;
+      return query.range(from, from + pageSize - 1);
+    };
+    let result = await (paginated ? readPage(page) : query);
+    if (paginated && page > 1 && (result.error?.code === 'PGRST103' || result.data?.length === 0)) {
+      // A live update may remove the final page. Use the current count to find the last valid page.
+      result = await readPage(1);
+      page = Math.max(1, Math.ceil((result.count ?? 0) / pageSize));
+      if (!result.error && page > 1) result = await readPage(page);
+    }
+    const { data: appointments, error, count } = result;
     if (error) throw error;
-    if (!appointments.length) return { data: [], error: null };
+    const totalCount = count ?? 0;
+    const pagination = paginated ? { page, pageSize, totalCount, totalPages: Math.ceil(totalCount / pageSize) } : undefined;
+    if (!appointments.length) return { data: [], ...(pagination && { pagination }), error: null };
 
     const ids = appointments.map((appointment) => appointment.id);
     const technicianIds = [
@@ -247,6 +272,7 @@ export async function getStaffServiceAppointments(
         cancellation_request:
           cancellationRequestByAppointment.get(appointment.id) ?? null,
       })),
+      ...(pagination && { pagination }),
       error: null,
     };
   } catch (error) {
@@ -256,4 +282,15 @@ export async function getStaffServiceAppointments(
       error: 'Service appointments could not be loaded. Please try again later.',
     };
   }
+}
+
+export function normalizeAppointmentSearch(search: string) {
+  return search.replace(/[%,()_"\\]/g, ' ').trim();
+}
+
+function appointmentSearchCondition(search: string) {
+  const term = normalizeAppointmentSearch(search);
+  if (!term) return '';
+  return ['appointment_number', 'customer_name', 'contact_number', 'bike_make', 'bike_model', 'bike_serial_number', 'branch_name']
+    .map((column) => column + '.ilike.%' + term + '%').join(',');
 }

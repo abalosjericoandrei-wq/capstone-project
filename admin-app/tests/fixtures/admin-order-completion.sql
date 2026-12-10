@@ -46,6 +46,6 @@ create table public.order_payment_transactions (
 );
 
 -- The migration under test validates payment before calling base completion.
-create function public.complete_commerce_order(order_id uuid) returns void
+create function public.complete_commerce_order(p_order_id uuid) returns void
 language sql
-as $$ update public.orders set status = 'completed' where id = order_id $$;
+as $$ update public.orders set status = 'completed' where id = p_order_id $$;
