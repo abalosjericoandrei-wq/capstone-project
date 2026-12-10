@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { Pencil, Plus, Search } from "lucide-react";
+import { CatalogThumbnail } from "@/components/admin/commerce/CatalogThumbnail";
 import { VariantEditor } from "@/components/admin/commerce/VariantEditor";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
+import type { AdminCatalogProduct, AdminCatalogVariant } from "@/data/commerce/admin-queries";
 import { formatPhp } from "@/lib/commerce";
 import type { Database } from "@/types/database";
 
-type Product = Database["public"]["Tables"]["products"]["Row"];
-type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
 
 export function ProductVariantsTab({
@@ -20,14 +20,14 @@ export function ProductVariantsTab({
   categories,
   canManageProducts,
 }: {
-  products: Product[];
-  variants: Variant[];
+  products: AdminCatalogProduct[];
+  variants: AdminCatalogVariant[];
   categories: Category[];
   canManageProducts: boolean;
 }) {
   const [selected, setSelected] = useState<{
-    product: Product;
-    variant?: Variant;
+    product: AdminCatalogProduct;
+    variant?: AdminCatalogVariant;
   } | null>(null);
   const closeModal = () => setSelected(null);
   const [search, setSearch] = useState("");
@@ -113,12 +113,15 @@ export function ProductVariantsTab({
                   className="rounded-xl border bg-card p-4 sm:p-5"
                 >
                   <header className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold">{product.name}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {productVariants.length}{" "}
-                        {productVariants.length === 1 ? "variant" : "variants"}
-                      </p>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <CatalogThumbnail src={product.imageUrl} size={40} />
+                      <div className="min-w-0 wrap-anywhere">
+                        <h3 className="font-semibold">{product.name}</h3>
+                        <p className="text-sm text-muted-foreground">
+                          {productVariants.length}{" "}
+                          {productVariants.length === 1 ? "variant" : "variants"}
+                        </p>
+                      </div>
                     </div>
                     {canManageProducts && (
                       <>
@@ -147,9 +150,10 @@ export function ProductVariantsTab({
                       {productVariants.map((variant) => (
                         <li
                           key={variant.id}
-                          className="flex flex-wrap items-start md:items-center justify-between gap-3 p-3"
+                          className="flex items-start gap-3 p-3 md:items-center"
                         >
-                          <div className="max-w-[calc(100%-5rem)] md:max-w-[calc(100%-10rem)]">
+                          <CatalogThumbnail src={variant.imageUrl ?? product.imageUrl} size={48} />
+                          <div className="min-w-0 flex-1 wrap-anywhere">
                             <p className="font-medium">
                               {variant.name} · {formatPhp(variant.price_minor)}
                             </p>
@@ -175,7 +179,7 @@ export function ProductVariantsTab({
                                 <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                                   {Object.entries(variant.specifications).map(
                                     ([name, value]) => (
-                                      <div key={name} className="flex gap-1">
+                                      <div key={name} className="flex min-w-0 flex-wrap gap-x-1">
                                         <dt className="font-medium">{name}:</dt>
                                         <dd className="text-muted-foreground">
                                           {value}
@@ -195,7 +199,7 @@ export function ProductVariantsTab({
                                 onClick={() =>
                                   setSelected({ product, variant })
                                 }
-                                className="hidden md:inline-flex"
+                                className="hidden shrink-0 md:inline-flex"
                               >
                                 <Pencil
                                   className="mr-2 size-4"
@@ -211,7 +215,7 @@ export function ProductVariantsTab({
                                 onClick={() =>
                                   setSelected({ product, variant })
                                 }
-                                className="md:hidden"
+                                className="shrink-0 md:hidden"
                               >
                                 <Pencil className="size-4" aria-hidden="true" />
                               </Button>

@@ -5,10 +5,9 @@ import dynamic from "next/dynamic";
 import { useState, type KeyboardEvent } from "react";
 import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
 import { Modal } from "@/components/ui/Modal";
+import type { AdminCatalogProduct, AdminCatalogVariant } from "@/data/commerce/admin-queries";
 import type { Database } from "@/types/database";
 
-type Product = Database["public"]["Tables"]["products"]["Row"];
-type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Branch = Database["public"]["Tables"]["branches"]["Row"];
 type Inventory = Database["public"]["Tables"]["branch_inventory"]["Row"];
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
@@ -71,8 +70,8 @@ export function ProductManager({
   assignedBranchId,
 }: {
   openStock?: boolean;
-  products: Product[];
-  variants: Variant[];
+  products: AdminCatalogProduct[];
+  variants: AdminCatalogVariant[];
   branches: Branch[];
   transferBranches: { id: string; name: string; active: boolean }[];
   inventory: Inventory[];

@@ -1,6 +1,11 @@
 import type { createClient } from '@/data/supabase/server';
+import { getProductImageUrl } from '@/lib/commerce';
+import type { Database } from '@/types/database';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+export type AdminCatalogProduct = Database['public']['Tables']['products']['Row'] & { imageUrl: string | null };
+export type AdminCatalogVariant = Database['public']['Tables']['product_variants']['Row'] & { imageUrl: string | null };
 
 async function getInventoryUnits(supabase: SupabaseClient) {
   const units: import('@/types/database').Database['public']['Tables']['ebike_units']['Row'][] = [];
@@ -80,8 +85,14 @@ export async function getCommerceManagementData(supabase: SupabaseClient, assign
 
     return {
       data: {
-        products: productsResult.data,
-        variants: variantsResult.data,
+        products: productsResult.data.map((product): AdminCatalogProduct => ({
+          ...product,
+          imageUrl: getProductImageUrl(product.image_path),
+        })),
+        variants: variantsResult.data.map((variant): AdminCatalogVariant => ({
+          ...variant,
+          imageUrl: getProductImageUrl(variant.image_path),
+        })),
         inventory: inventoryResult.data,
         branches: branchesResult.data,
         transferBranches: transferBranchesResult.data,
