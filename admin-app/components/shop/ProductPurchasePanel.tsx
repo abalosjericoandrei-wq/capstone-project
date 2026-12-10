@@ -145,14 +145,14 @@ export function ProductPurchasePanel({
           >
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <li>
-                <Link className="hover:underline" href="/shop">
+                <Link prefetch={false} className="hover:underline" href="/shop">
                   Catalog
                 </Link>
               </li>
               {product.categoryName && (
                 <li className="flex items-center gap-2">
                   <span aria-hidden="true">/</span>
-                  <Link
+                  <Link prefetch={false}
                     className="hover:underline"
                     href={{
                       pathname: "/shop",

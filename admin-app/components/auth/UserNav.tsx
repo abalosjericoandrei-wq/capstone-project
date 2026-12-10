@@ -87,13 +87,13 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
             {showHelp && displayUser.scope === "customer" && (
               <>
                 <DropdownMenuItem asChild>
-                  <SmartLink href="/orders" prefetch={true} className="flex items-center gap-2">
+                  <SmartLink href="/orders" prefetch={false} className="flex items-center gap-2">
                     <Package className="size-4" aria-hidden="true" />
                     My orders
                   </SmartLink>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <SmartLink href="/appointments" prefetch={true} className="flex items-center gap-2">
+                  <SmartLink href="/appointments" prefetch={false} className="flex items-center gap-2">
                     <CalendarDays className="size-4" aria-hidden="true" />
                     Service history
                   </SmartLink>
@@ -102,7 +102,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
             )}
             {showHelp && (
               <DropdownMenuItem asChild>
-                <SmartLink href="/help" className="flex items-center gap-2">
+                <SmartLink prefetch={false} href="/help" className="flex items-center gap-2">
                   <CircleHelp className="h-4 w-4" aria-hidden="true" />
                   Help
                 </SmartLink>
@@ -112,7 +112,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         {canUseAdmin && showHelp && (
           <DropdownMenuItem asChild>
-            <SmartLink href="/admin/help" className="flex items-center gap-2">
+            <SmartLink prefetch={false} href="/admin/help" className="flex items-center gap-2">
               <CircleHelp className="size-4" aria-hidden="true" />
               Help
             </SmartLink>
@@ -121,7 +121,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         {(canUseAdmin || canUseStorefront) && (
           <DropdownMenuItem asChild>
             <SmartLink
-              href={canUseAdmin ? "/admin/profile" : "/profile"} prefetch={true}
+              href={canUseAdmin ? "/admin/profile" : "/profile"} prefetch={false}
               className="flex items-center gap-2"
             >
               <User className="h-4 w-4" aria-hidden="true" />
@@ -131,7 +131,7 @@ export function UserNav({ user, showHelp = false }: UserNavProps) {
         )}
         {canUseAdmin && (
           <DropdownMenuItem asChild>
-            <SmartLink prefetch={true} href="/admin" className="flex items-center gap-2">
+            <SmartLink prefetch={false} href="/admin" className="flex items-center gap-2">
               <Shield className="h-4 w-4" aria-hidden="true" />
               Dashboard
             </SmartLink>

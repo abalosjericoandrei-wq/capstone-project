@@ -1,11 +1,10 @@
-import { getFeaturedStorefrontBikes, getStoreCatalog } from "@/data/commerce/catalog";
+import { getStorefrontProductSlugs, getStoreCatalog } from "@/data/commerce/catalog";
 import { getStorefrontPaymentOptions } from "@/data/commerce/storefront-home";
 import { ProductDetailQuery } from "@/components/shop/ProductDetailQuery";
 
 export const revalidate = 300;
 export async function generateStaticParams() {
-  const products = await getFeaturedStorefrontBikes();
-  return (products ?? []).map(({ slug }) => ({ slug }));
+  return getStorefrontProductSlugs();
 }
 
 export const metadata = {

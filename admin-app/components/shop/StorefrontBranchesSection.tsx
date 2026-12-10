@@ -129,13 +129,13 @@ export function StorefrontBranchesSection({
                   variant="outline"
                   className="min-h-11 w-full whitespace-normal px-2"
                 >
-                  <Link href="/shop">Explore Shop</Link>
+                  <Link prefetch={false} href="/shop">Explore Shop</Link>
                 </Button>
                 <Button
                   asChild
                   className="col-span-2 min-h-11 w-full whitespace-normal"
                 >
-                  <Link href={canBook ? serviceBookingPath : serviceSignInPath} prefetch={true}>
+                  <Link href={canBook ? serviceBookingPath : serviceSignInPath} prefetch={false}>
                     {canBook ? "Book a Service" : "Sign in to Book Service"}
                   </Link>
                 </Button>

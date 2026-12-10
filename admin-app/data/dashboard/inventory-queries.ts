@@ -7,7 +7,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export async function loadDashboardInventory(
   supabase: SupabaseClient,
   branchId: string | null,
-  branches: DashboardBranchOption[]
+  branches: Promise<DashboardBranchOption[]>
 ): Promise<DashboardSection<InventoryOverview>> {
   try {
     let outOfStockQuery = supabase
@@ -37,27 +37,20 @@ export async function loadDashboardInventory(
 
     const { data: variants, error: variantsError } = await supabase
       .from('product_variants')
-      .select('id, name, sku, product_id')
+      .select('id, name, sku, product:products!product_variants_product_id_fkey(name)')
       .in('id', variantIds)
       .limit(5);
     if (variantsError) throw variantsError;
 
-    const productIds = [...new Set(variants.map((variant) => variant.product_id))];
-    const { data: products, error: productsError } = productIds.length
-      ? await supabase.from('products').select('id, name').in('id', productIds).limit(5)
-      : { data: [], error: null };
-    if (productsError) throw productsError;
-
     const variantById = new Map(variants.map((variant) => [variant.id, variant]));
-    const productNameById = new Map(products.map((product) => [product.id, product.name]));
-    const branchNameById = new Map(branches.map((branch) => [branch.id, branch.name]));
+    const branchNameById = new Map((await branches).map((branch) => [branch.id, branch.name]));
     return {
       data: {
         outOfStockCount: outOfStockResult.count ?? 0,
         lowestStock: stockResult.data.flatMap((item) => {
           const variant = variantById.get(item.variant_id);
           if (!variant) return [];
-          const productName = productNameById.get(variant.product_id);
+          const productName = variant.product?.name;
           return [{
             id: `${item.branch_id}:${item.variant_id}`,
             name: productName ? `${productName} · ${variant.name}` : variant.name,

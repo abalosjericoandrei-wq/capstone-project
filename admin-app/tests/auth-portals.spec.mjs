@@ -33,6 +33,8 @@ test('portal GETs and their sign-in actions skip Proxy while protected pages sti
   for (const path of ['/admin', '/admin/products?tab=stocks', '/admin/login', '/admin/login/details', '/admin/login-notice', '/orders/1', '/checkout', '/verify-authenticator']) {
     assert.equal(matches(path), true, path);
   }
+  assert.equal(matches('/register'), false);
+  assert.equal(matches('/register', { 'next-action': 'action' }), true);
   assert.equal(matches('/shop'), false);
   assert.equal(matches('/shop', { 'next-action': 'action' }), true);
   assert.equal(matches('/_next/image'), false);

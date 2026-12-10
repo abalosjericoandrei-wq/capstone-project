@@ -104,7 +104,7 @@ export async function StorefrontHomePage({
                   size={null}
                   className="min-h-11 gap-1 rounded-lg text-xs sm:text-sm bg-primary-action px-4 font-semibold text-primary-foreground ring-1 ring-inset ring-white/40 hover:bg-primary-action-hover focus-visible:outline-white focus-visible:ring-[#f4ede4]"
                 >
-                  <SmartLink href="/shop">
+                  <SmartLink prefetch={false} href="/shop">
                     Explore the shop{" "}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </SmartLink>
@@ -115,7 +115,7 @@ export async function StorefrontHomePage({
                   size={null}
                   className="min-h-11 gap-1 rounded-lg text-xs sm:text-sm border-white/40 bg-transparent px-4 font-semibold text-white hover:bg-white/10 hover:text-white"
                 >
-                  <SmartLink href="/appointments/new" prefetch={true}>
+                  <SmartLink href="/appointments/new" prefetch={false}>
                     Book a Service{" "}
                     <ArrowRight className="size-4" aria-hidden="true" />
                   </SmartLink>
@@ -160,7 +160,7 @@ export async function StorefrontHomePage({
             >
               Featured E-Bikes
             </h2>
-            <SmartLink
+            <SmartLink prefetch={false}
               href="/shop"
               className="hidden sm:inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-foreground hover:underline"
             >
@@ -181,7 +181,7 @@ export async function StorefrontHomePage({
                 ))}
               </div>
 
-              <SmartLink
+              <SmartLink prefetch={false}
                 href="/shop"
                 className="inline-flex w-full mt-5 sm:hidden min-h-10 justify-center items-center gap-2 text-sm font-semibold text-foreground hover:underline"
               >

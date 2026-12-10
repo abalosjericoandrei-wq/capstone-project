@@ -143,11 +143,12 @@ export async function getStorefrontBusinessInfo(
   supabase: SupabaseClient
 ): Promise<{ data: StorefrontBusinessInfo | null; error: string | null }> {
   try {
-    const { data, error } = await supabase
-      .from('business_settings')
-      .select('business_name, phone, email, address, business_hours, logo_path, about_image_path')
-      .eq('id', 1)
-      .maybeSingle();
+    const [{ data, error }, heroImage] = await Promise.all([
+      supabase.from('business_settings')
+        .select('business_name, phone, email, address, business_hours, logo_path, about_image_path')
+        .eq('id', 1).maybeSingle(),
+      getHeroImage(supabase),
+    ]);
     if (error) throw error;
     if (!data) {
       return {
@@ -156,7 +157,6 @@ export async function getStorefrontBusinessInfo(
       };
     }
 
-    const heroImage = await getHeroImage(supabase);
     return {
       data: {
         heroImageUrl: heroImage.url,

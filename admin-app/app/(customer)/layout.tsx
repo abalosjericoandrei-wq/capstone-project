@@ -8,9 +8,10 @@ export default async function CustomerLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { profile, user } = await requireCustomer('/');
-
-  const { business, branches } = await getPublicStorefrontInfo();
+  const [{ profile, user }, { business, branches }] = await Promise.all([
+    requireCustomer('/'),
+    getPublicStorefrontInfo(),
+  ]);
   return (
     <StorefrontShell businessInfo={business.data} branches={branches.data ?? []} user={profile}>
       <CustomerSession userId={user.id}>{children}</CustomerSession>

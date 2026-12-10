@@ -94,7 +94,7 @@ async function loadOrders(
     const weekDays = manilaWeekDays();
     const [baseResults, weekResults] = await Promise.all([
       Promise.all([todayQuery, awaitingQuery, confirmedQuery, recentQuery]),
-      Promise.all(weekDays.map(({ start: dayStart, end: dayEnd }) => {
+      Promise.all(weekDays.slice(0, -1).map(({ start: dayStart, end: dayEnd }) => {
         const query = supabase
           .from('orders')
           .select('id', { count: 'exact', head: true })
@@ -120,7 +120,7 @@ async function loadOrders(
         recent: recentResult.data ?? [],
         weeklyActivity: weekDays.map(({ day }, index) => ({
           day,
-          count: weekResults[index].count ?? 0,
+          count: (weekResults[index] ?? todayResult).count ?? 0,
         })),
       },
       error: null,
@@ -232,7 +232,7 @@ export async function getStaffDashboardData(
   supabase: SupabaseClient,
   profile: UserProfile,
   selectedBranchId: string | null,
-  branches: DashboardBranchOption[]
+  branches: Promise<DashboardBranchOption[]>
 ): Promise<StaffDashboardData> {
   const isBranchScopedStaff = profile.scope === 'staff' && !profile.is_full_access;
   const branchId = isBranchScopedStaff ? profile.branch_id : selectedBranchId;

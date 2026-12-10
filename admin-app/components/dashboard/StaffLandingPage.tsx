@@ -2,8 +2,6 @@
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { useCallback, useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -18,7 +16,6 @@ import {
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { useAdminProfile } from "@/components/providers/AdminProvider";
 import {
-  adminDashboardOptions,
   useAdminDashboardQuery,
 } from "@/data/dashboard/admin-dashboard-client";
 import type { DashboardBranchContext } from "@/data/dashboard/branch-context";
@@ -31,25 +28,6 @@ export function StaffLandingPage() {
   const profile = useAdminProfile();
   const requestedBranchId = useSearchParams().get("branch");
   const query = useAdminDashboardQuery(profile, requestedBranchId);
-  const client = useQueryClient();
-  const branchOptions = query.data?.branchContext.branches;
-  const canWarmBranches = Boolean(query.data?.branchContext.canSelectBranch);
-  const adjacentBranches = useMemo(() => {
-    if (!canWarmBranches || !branchOptions) return [];
-    const branches = [null, ...branchOptions.map(({ id }) => id)];
-    const current = Math.max(
-      0,
-      branches.indexOf(requestedBranchId === "all" ? null : requestedBranchId),
-    );
-    return [branches[current + 1], branches[current - 1], branches[current + 2]]
-      .filter((branch) => branch !== undefined)
-      .slice(0, 2);
-  }, [branchOptions, canWarmBranches, requestedBranchId]);
-  const warmBranches = useCallback(() => {
-    for (const branch of adjacentBranches)
-      void client.prefetchQuery(adminDashboardOptions(profile, branch));
-  }, [adjacentBranches, client, profile]);
-
   const isBranchScopedStaff =
     profile.scope === "staff" && !profile.is_full_access;
   const branchContext: DashboardBranchContext = query.data?.branchContext ?? {
@@ -199,14 +177,13 @@ export function StaffLandingPage() {
             context={branchContext}
             value={
               (query.isPlaceholderData &&
-              branchOptions?.some(({ id }) => id === requestedBranchId)
+              branchContext.branches.some(({ id }) => id === requestedBranchId)
                 ? requestedBranchId
                 : query.isPlaceholderData
                   ? null
                   : branchContext.selectedBranchId) ?? "all"
             }
             updating={query.isPlaceholderData && query.isFetching}
-            onWarm={warmBranches}
           />
           {/* {isAdmin && (
             <SmartLink prefetch={true}

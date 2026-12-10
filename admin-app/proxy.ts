@@ -15,7 +15,6 @@ export const config = {
     '/profile/:path*',
     '/settings/:path*',
     '/checkout/:path*',
-    '/register',
     '/verify-email',
     '/forgot-password',
     '/reset-password',

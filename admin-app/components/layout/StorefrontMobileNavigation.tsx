@@ -41,7 +41,7 @@ export function StorefrontMobileNavigation({
                 : "text-muted-foreground",
             )}
           >
-            <SmartLink
+            <SmartLink prefetch={false}
               href={href}
               scroll={true}
               aria-current={

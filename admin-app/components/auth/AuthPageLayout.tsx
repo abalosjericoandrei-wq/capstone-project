@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getStorefrontBusinessInfo } from "@/data/commerce/system-settings";
 import { createPublicClient } from "@/data/supabase/public";
 
 export async function AuthPageLayout({ children }: { children: React.ReactNode }) {
-  const { data: businessInfo } = await getStorefrontBusinessInfo(createPublicClient());
-  const businessName = businessInfo?.businessName || "NJET";
+  const { data } = await createPublicClient().from("business_settings")
+    .select("business_name").eq("id", 1).maybeSingle();
+  const businessName = data?.business_name || "NJET";
   return (
     <div className="flex min-h-dvh flex-col bg-background p-4 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:p-0">
       <aside className="relative hidden min-h-dvh overflow-hidden lg:block">
@@ -20,7 +20,7 @@ export async function AuthPageLayout({ children }: { children: React.ReactNode }
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#264653] via-[#264653]/85 to-[#264653]/85" />
         <div className="relative z-10 flex min-h-dvh flex-col justify-between p-10 text-white xl:p-14">
-          <Link href="/" className="text-sm font-semibold tracking-[0.18em]">
+          <Link href="/" prefetch={false} className="text-sm font-semibold tracking-[0.18em]">
             <h1 className="text-2xl font-bold">{businessName}</h1>
           </Link>
           <div className="max-w-xl pb-8">

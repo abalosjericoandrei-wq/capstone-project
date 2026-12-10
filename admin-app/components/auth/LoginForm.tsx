@@ -132,7 +132,7 @@ export function LoginForm({ portal }: { portal: LoginPortal }) {
             <label htmlFor="password" className="text-sm font-medium">
               Password
             </label>
-            <Link
+            <Link prefetch={false}
               href="/forgot-password"
               className="text-sm font-medium text-foreground hover:underline"
             >
@@ -192,7 +192,7 @@ export function LoginForm({ portal }: { portal: LoginPortal }) {
 
       {portal === 'customer' && <p className="mt-6 text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}
-        <Link
+        <Link prefetch={false}
           href="/register"
           className="font-medium text-foreground hover:underline"
         >

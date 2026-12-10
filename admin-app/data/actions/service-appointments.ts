@@ -24,18 +24,6 @@ import {
 } from '@/lib/validations/service-appointments';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 
-export async function getCustomerServiceAppointmentBranchesAction(): Promise<
-  ActionResult<{ branches: { id: string; name: string }[] }>
-> {
-  const { supabase } = await requireCustomer('/appointments/new');
-  const { data, error } = await supabase.rpc('storefront_branch_options');
-  if (error) {
-    console.error('Could not load service appointment branches.', error);
-    return { success: false, error: 'Service locations could not be loaded.' };
-  }
-  return { success: true, data: { branches: data } };
-}
-
 export async function getCustomerServiceAppointmentsAction(customerId: string): Promise<
   ActionResult<NonNullable<Awaited<ReturnType<typeof getCustomerServiceAppointments>>['data']>>
 > {

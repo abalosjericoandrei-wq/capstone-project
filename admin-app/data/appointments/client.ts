@@ -4,7 +4,6 @@ import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { useCallback } from 'react';
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getCustomerServiceAppointmentBranchesAction,
   getCustomerServiceAppointmentsAction,
   getMyAssignedServiceAppointmentsAction,
   getStaffServiceAppointmentOptionsAction,
@@ -21,25 +20,6 @@ import {
 import type { AppointmentQueueFilters, ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
 
 export class ServiceAppointmentsQueryError extends Error {}
-
-export function useCustomerServiceAppointmentBranchesQuery(userId: string) {
-  return useQuery(customerAppointmentBranchesOptions(userId));
-}
-
-export function customerAppointmentBranchesOptions(userId: string) {
-  return queryOptions({
-    queryKey: [...customerServiceAppointmentsQueryKey, 'branches', userId],
-    queryFn: async () => {
-      const result = await getCustomerServiceAppointmentBranchesAction();
-      if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
-      return result.data.branches;
-    },
-    enabled: Boolean(userId),
-    retry: false,
-    staleTime: 60_000,
-    gcTime: Infinity,
-  });
-}
 
 export function useCustomerServiceAppointmentsQuery(userId: string) {
   return useQuery(customerAppointmentsOptions(userId));

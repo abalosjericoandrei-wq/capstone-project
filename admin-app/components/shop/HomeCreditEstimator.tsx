@@ -40,7 +40,7 @@ export function HomeCreditEstimator({ models }: { models: EstimateModel[] }) {
             Bring one eligible government-issued ID to apply at an NJET branch.
             Approval, eligible terms, interest, and fees depend on Home Credit.
           </p>
-          <Link
+          <Link prefetch={false}
             href="/shop"
             className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary-action px-4 text-sm font-semibold text-primary-foreground ring-1 ring-inset ring-white/40 hover:bg-primary-action-hover focus-visible:outline-white"
           >
