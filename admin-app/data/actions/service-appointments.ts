@@ -10,9 +10,12 @@ import { updateServiceAppointmentNote } from '@/data/appointments/update-note';
 import {
   getCustomerServiceAppointments,
   getStaffServiceAppointments,
-  getAppointmentStatusCounts,
+  type AppointmentPagination,
+  type StaffServiceAppointment,
 } from '@/data/appointments/queries';
+import { getAppointmentStatusCounts } from '@/data/appointments/status-counts';
 import {
+  appointmentQueueFiltersSchema,
   assignedServiceAppointmentStatusSchema,
   customerServiceAppointmentRequestSchema,
   serviceAppointmentFiltersSchema,
@@ -81,22 +84,22 @@ export async function requestServiceAppointmentAction(
 
 export async function getStaffServiceAppointmentsAction(
   payload: unknown
-): Promise<ActionResult<NonNullable<Awaited<ReturnType<typeof getStaffServiceAppointments>>['data']>>> {
+): Promise<ActionResult<{ appointments: StaffServiceAppointment[]; pagination: AppointmentPagination }>> {
   const { supabase, profile } = await requirePermission(
     PERMISSIONS.serviceAppointmentsRead,
     '/admin/appointments'
   );
-  const parsed = serviceAppointmentFiltersSchema.safeParse(payload);
+  const parsed = appointmentQueueFiltersSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Appointment filters are invalid.' };
   const result = await getStaffServiceAppointments(
     supabase,
     parsed.data,
     hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)
   );
-  if (!result.data) {
+  if (!result.data || !result.pagination) {
     return { success: false, error: result.error ?? 'Appointment data is unavailable.' };
   }
-  return { success: true, data: result.data };
+  return { success: true, data: { appointments: result.data, pagination: result.pagination } };
 }
 
 export async function getMyAssignedServiceAppointmentsAction(): Promise<

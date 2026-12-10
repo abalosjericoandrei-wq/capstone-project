@@ -183,6 +183,16 @@ export type ServiceAppointmentFilters = z.infer<
   typeof serviceAppointmentFiltersSchema
 >;
 
+export const APPOINTMENT_PAGE_SIZE = 25;
+export const appointmentQueueFiltersSchema = serviceAppointmentFiltersSchema.extend({
+  page: z.preprocess(
+    (value) => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value,
+    z.number().int().min(1).max(Math.floor(Number.MAX_SAFE_INTEGER / 50)).catch(1),
+  ),
+  pageSize: z.number().int().min(1).max(50).catch(APPOINTMENT_PAGE_SIZE),
+});
+export type AppointmentQueueFilters = z.infer<typeof appointmentQueueFiltersSchema>;
+
 export const serviceAppointmentIdSchema = z.string().uuid();
 
 export const assignedServiceAppointmentStatusSchema = z.object({

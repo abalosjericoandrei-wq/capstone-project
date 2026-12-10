@@ -7,6 +7,7 @@ import { OrdersFilters } from '@/components/admin/commerce/OrdersFilters';
 import { OrdersLoadingSkeleton } from '@/components/admin/commerce/OrdersLoadingSkeleton';
 import { OrdersPageHeader } from '@/components/admin/commerce/OrdersPageHeader';
 import { Button } from '@/components/ui/Button';
+import { AdminPagination } from '@/components/admin/AdminPagination';
 import {
   AdminOrdersQueryError,
   useCommerceOrdersQuery,
@@ -130,19 +131,12 @@ export function OrdersQuery({
         }}
       />
       {totalCount > 0 && (
-        <nav aria-label="Orders pagination" aria-busy={pagingDisabled}
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+        <AdminPagination label="Orders pagination" page={page} totalPages={totalPages}
+          disabled={pagingDisabled} onPage={navigateOrderPage}>
           <p className="text-sm text-muted-foreground">
             Showing {(page - 1) * pageSize + 1}{'\u2013'}{Math.min(page * pageSize, totalCount)} of {totalCount} {totalCount === 1 ? 'order' : 'orders'}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={pagingDisabled || page <= 1}
-              onClick={() => navigateOrderPage(page - 1)}>Previous</Button>
-            <span className="text-sm text-muted-foreground tabular-nums">Page {page} of {totalPages}</span>
-            <Button type="button" variant="outline" size="sm" disabled={pagingDisabled || page >= totalPages}
-              onClick={() => navigateOrderPage(page + 1)}>Next</Button>
-          </div>
-        </nav>
+        </AdminPagination>
       )}
     </div>
   );

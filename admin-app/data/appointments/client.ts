@@ -18,7 +18,7 @@ import {
   serviceAppointmentsQueryKey,
   staffServiceAppointmentsQueryKey,
 } from '@/data/appointments/query-keys';
-import type { ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
+import type { AppointmentQueueFilters, ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
 
 export class ServiceAppointmentsQueryError extends Error {}
 
@@ -62,7 +62,7 @@ export function customerAppointmentsOptions(userId: string) {
 
 export function useStaffServiceAppointmentsQuery(
   userId: string,
-  filters: ServiceAppointmentFilters,
+  filters: AppointmentQueueFilters,
   liveConnected: boolean,
 ) {
   const { branch_id, is_full_access } = useAdminProfile();

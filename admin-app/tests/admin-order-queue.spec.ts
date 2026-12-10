@@ -48,10 +48,14 @@ test('order queue resolves legacy views and switches tabs while retaining filter
   }
 
   await page.goto('/admin/orders?view=all&page=1');
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(all).toHaveAccessibleName(/^All \d+$/);
   const search = page.getByRole('searchbox', { name: 'Search orders' });
   await search.fill('+639361367411');
   await search.press('Enter');
-  await expect(page).toHaveURL((url) => url.searchParams.get('q') === '+639361367411' && !url.searchParams.has('page'));
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === '+639361367411' &&
+    url.searchParams.get('view') === 'all' && !url.searchParams.has('page'));
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
   await search.fill('NJET-000012');
   await expect(page).toHaveURL((url) => url.searchParams.get('q') === 'NJET-000012' &&
     url.searchParams.get('view') === 'all' && !url.searchParams.has('page'));

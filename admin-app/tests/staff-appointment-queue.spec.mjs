@@ -12,6 +12,7 @@ const hooks = registerHooks({
   },
 });
 const { getStaffServiceAppointments } = await import('../data/appointments/queries.ts');
+const { getAppointmentStatusCounts } = await import('../data/appointments/status-counts.ts');
 hooks.deregister();
 
 async function captureQueueQuery(view, { canManage = true, search = '', status = '', branchId = '', date = '', assignedTask, schedule } = {}) {
@@ -23,16 +24,21 @@ async function captureQueueQuery(view, { canManage = true, search = '', status =
       return Response.json([]);
     } },
   });
-  assert.deepEqual(await getStaffServiceAppointments(client, {
-    view, status, branchId, date, search,
-  }, canManage, assignedTask, schedule), { data: [], error: null });
+  const result = await getStaffServiceAppointments(client, { view, status, branchId, date, search },
+    canManage, assignedTask, schedule);
+  assert.deepEqual(result, {
+    data: [],
+    ...(!assignedTask && !schedule && { pagination: { page: 1, pageSize: 25, totalCount: 0, totalPages: 0 } }),
+    error: null,
+  });
   assert.equal(urls.length, 1);
   return urls[0].searchParams;
 }
 
-test('attention combines the queue and search predicates before applying the row limit', async () => {
+test('attention combines the queue and search predicates before applying the page range', async () => {
   const params = await captureQueueQuery('attention', { search: 'SVC-000004' });
-  assert.equal(params.get('limit'), '100');
+  assert.equal(params.get('limit'), '25');
+  assert.equal(params.get('offset'), '0');
   assert.equal(params.get('pending_cancellations.status'), 'eq.pending');
   assert.match(params.get('select'), /pending_cancellations:service_appointment_cancellation_requests\(\)/);
   assert.match(params.get('or'), /and\(or\(status\.eq\.requested,and\(status\.eq\.confirmed,scheduled_at\.lt\./);
@@ -100,4 +106,52 @@ test('weekly appointments use scheduled times, visible statuses, and branch pagi
   assert.equal(weekly.get('branch_id'), 'eq.' + branchId);
   assert.equal(weekly.get('offset'), '100');
   assert.equal(weekly.get('limit'), '100');
+});
+
+test('appointment pages retain filtered sort order and pill counts span every page', async () => {
+  const requests = [];
+  const countRequests = [];
+  const branchId = '00000000-0000-4000-8000-000000000001';
+  const client = createClient('https://example.test', 'test-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: async (url, init) => {
+      const request = new URL(url);
+      if (!request.pathname.endsWith('/service_appointments')) return Response.json([]);
+      if (init?.method === 'HEAD') {
+        countRequests.push(request.searchParams);
+        return new Response(null, { headers: { 'Content-Range': '*/42' } });
+      }
+      assert.match(new Headers(init?.headers).get('Prefer'), /count=exact/);
+      requests.push(request.searchParams);
+      const from = Number(request.searchParams.get('offset'));
+      if (from >= 42) return Response.json({ code: 'PGRST103', message: 'Invalid range' }, { status: 416 });
+      const end = Math.min(from + Number(request.searchParams.get('limit')), 42);
+      return Response.json(Array.from({ length: end - from }, (_, index) => ({ id: from + index + 1 })), {
+        headers: { 'Content-Range': from + '-' + (end - 1) + '/42' },
+      });
+    } },
+  });
+  const filters = { view: 'history', status: 'completed', branchId, date: '2026-12-01', search: 'Tiger 215' };
+  const page = await getStaffServiceAppointments(client, { ...filters, page: 2 }, false);
+  assert.deepEqual(page.pagination, { page: 2, pageSize: 25, totalCount: 42, totalPages: 2 });
+  assert.equal(page.data.length, 17);
+  assert.equal(page.data[0].id, 26);
+  const recovered = await getStaffServiceAppointments(client, { ...filters, page: 3 }, false);
+  assert.deepEqual(recovered.pagination, page.pagination);
+  assert.deepEqual(requests.map((query) => query.get('offset')), ['25', '50', '0', '25']);
+  for (const query of requests) {
+    assert.equal(query.get('order'), 'created_at.desc,id.asc');
+    assert.equal(query.get('status'), 'eq.completed');
+  }
+
+  const counts = await getAppointmentStatusCounts(client, filters);
+  assert.equal(counts.completed, 42);
+  assert.equal(countRequests.length, 6);
+  for (const query of [...requests, ...countRequests]) {
+    assert.equal(query.get('branch_id'), 'eq.' + branchId);
+    assert.match(query.get('or'), /bike_model\.ilike\.%Tiger 215%/);
+    assert.deepEqual(query.getAll('scheduled_at'), ['gte.2026-11-30T16:00:00.000Z', 'lt.2026-12-01T16:00:00.000Z']);
+  }
+  assert.ok(countRequests.every((query) => !query.has('offset') && !query.has('limit')));
+  assert.ok(countRequests.some((query) => query.get('status') === 'in.(cancelled,no_show)'));
 });

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { AdminPagination } from '@/components/admin/AdminPagination';
+import { navigateAppointmentPage, useAppointmentQueueUrl } from './useAppointmentQueueUrl';
 import { WeeklyServiceSchedule } from './WeeklyServiceSchedule';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useCallback, useEffect, useState } from "react";
@@ -24,18 +25,8 @@ import {
   StaffServiceAppointmentTabList,
   type StaffAppointmentsTab,
 } from "@/components/admin/appointments/StaffServiceAppointmentTabList";
-import {
-  type ServiceAppointmentFilters,
-  type StaffAppointmentView,
-} from "@/lib/validations/service-appointments";
 import type { RealtimeTable } from "@/types/realtime";
-const EMPTY_FILTERS: ServiceAppointmentFilters = {
-  view: "attention",
-  status: "",
-  branchId: "",
-  date: "",
-  search: "",
-};
+
 const APPOINTMENT_REALTIME_TABLES: RealtimeTable[] = [
   "service_appointments",
   "service_appointment_internal_notes",
@@ -48,23 +39,15 @@ const MANAGED_APPOINTMENT_REALTIME_TABLES: RealtimeTable[] = [
 
 export function StaffServiceAppointments({
   userId,
-  initialSearch = "",
-  initialBranchId = "",
-  initialView = "attention",
   canManage,
   canWork,
 }: {
   userId: string;
-  initialSearch?: string;
-  initialBranchId?: string;
-  initialView?: StaffAppointmentView;
   canManage: boolean;
   canWork: boolean;
 }) {
-  const tabParam = useSearchParams().get('tab');
+  const { tabParam, filters, searchValue, setSearchValue, changeFilters } = useAppointmentQueueUrl();
   const [visitedCreate, setVisitedCreate] = useState(tabParam === 'create');
-  const [filters, setFilters] = useState<ServiceAppointmentFilters>(() => ({ ...EMPTY_FILTERS, view: "history", status: initialView === "attention" && !initialSearch ? "requested" : "", search: initialSearch, branchId: initialBranchId }));
-  const [searchValue, setSearchValue] = useState(initialSearch);
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(
     null,
   );
@@ -80,7 +63,13 @@ export function StaffServiceAppointments({
   );
   const appointmentsQuery = useStaffServiceAppointmentsQuery(userId, filters, realtimeState === "connected");
   const counts = useAppointmentStatusCounts(userId, filters, realtimeState === "connected");
-  const shownCount = appointmentsQuery.data?.length;
+  const pagination = appointmentsQuery.data?.pagination;
+  const loadedPage = pagination?.page;
+  useEffect(() => {
+    if (!appointmentsQuery.isPlaceholderData && loadedPage !== undefined && loadedPage !== filters.page) {
+      navigateAppointmentPage(loadedPage, true);
+    }
+  }, [appointmentsQuery.isPlaceholderData, filters.page, loadedPage]);
   const branches = optionsQuery.data?.branches ?? [];
   const selectedTab: StaffAppointmentsTab = tabParam === 'schedule' || (tabParam === 'create' && canManage)
     ? tabParam : 'appointments';
@@ -88,19 +77,6 @@ export function StaffServiceAppointments({
     selectedTab === "appointments" &&
     !appointmentsQuery.data &&
     appointmentsQuery.isPending;
-  function updateFilter(field: 'status' | 'branchId' | 'date', value: string) {
-    setOpenAppointmentId(null);
-    setFilters((current) => ({ ...current, [field]: value, view: field === "date" && value ? "history" : current.view }));
-  }
-  useEffect(() => {
-    const search = searchValue.trim();
-    if (search === filters.search) return;
-    const timeout = window.setTimeout(() => {
-      setOpenAppointmentId(null);
-      setFilters((current) => ({ ...current, search }));
-    }, 300);
-    return () => window.clearTimeout(timeout);
-  }, [filters.search, searchValue]);
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -139,24 +115,31 @@ export function StaffServiceAppointments({
             counts={counts.data}
             onChange={(status) => {
               setOpenAppointmentId(null);
-              setFilters((current) => ({ ...current, status, view: 'history' }));
+              changeFilters({ status });
             }}
           />
           <StaffAppointmentFilters
             filters={filters}
             branches={branches}
             search={searchValue}
-            onSearchChange={setSearchValue}
-            onChange={updateFilter}
+            onSearchChange={(value) => {
+              setOpenAppointmentId(null);
+              setSearchValue(value);
+            }}
+            onChange={(field, value) => {
+              setOpenAppointmentId(null);
+              changeFilters({ [field]: value });
+            }}
             onClear={() => {
               setOpenAppointmentId(null);
-              setFilters((current) => ({ ...current, status: '', branchId: '', date: '' }));
+              changeFilters({ status: '', branchId: '', date: '' });
             }}
           />
 
-          {shownCount !== undefined && (
+          {pagination && !appointmentsQuery.isPlaceholderData && (
             <p role="status" className="text-xs text-muted-foreground">
-              Showing {shownCount} {shownCount === 1 ? "appointment" : "appointments"}
+              {pagination.totalCount === 0 ? "Showing 0 appointments"
+                : `Showing ${(pagination.page - 1) * pagination.pageSize + 1}\u2013${Math.min(pagination.page * pagination.pageSize, pagination.totalCount)} of ${pagination.totalCount} ${pagination.totalCount === 1 ? "appointment" : "appointments"}`}
             </p>
           )}
 
@@ -212,9 +195,9 @@ export function StaffServiceAppointments({
                 </p>
               )}
               {appointmentsQuery.isPlaceholderData && <p className="text-sm text-muted-foreground" role="status">Updating appointments…</p>}
-              {appointmentsQuery.data.length ? (
+              {appointmentsQuery.data.appointments.length ? (
                 <div className="space-y-4">
-                  {appointmentsQuery.data.map((appointment) => (
+                  {appointmentsQuery.data.appointments.map((appointment) => (
                     <StaffServiceAppointmentCard
                       key={appointment.id}
                       appointment={appointment}
@@ -228,16 +211,11 @@ export function StaffServiceAppointments({
                       }
                     />
                   ))}
-                  <p className="text-center text-xs text-muted-foreground">
-                    Showing up to 100 appointments per filter.
-                  </p>
                 </div>
               ) : !appointmentsQuery.isPlaceholderData && (
                 <div className="rounded-xl border bg-card p-8 text-center">
                   <h2 className="font-semibold">
-                    {filters.view === "attention" && !filters.search && !filters.branchId && !filters.status
-                      ? "No appointments need attention"
-                      : "No appointments match these filters"}
+                    No appointments match these filters
                   </h2>
                   <p className="mt-2 text-sm text-muted-foreground">
                     Try changing the filters or check again later.
@@ -245,6 +223,14 @@ export function StaffServiceAppointments({
                 </div>
               )}
             </>
+          )}
+          {pagination && pagination.totalCount > 0 && (
+            <AdminPagination label="Appointments pagination" page={pagination.page} totalPages={pagination.totalPages}
+              disabled={appointmentsQuery.isPlaceholderData || pagination.page !== filters.page}
+              onPage={(page) => {
+                setOpenAppointmentId(null);
+                navigateAppointmentPage(page);
+              }} />
           )}
         </div>
       </section>
