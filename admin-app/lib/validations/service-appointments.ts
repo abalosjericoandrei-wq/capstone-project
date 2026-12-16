@@ -199,9 +199,9 @@ export const assignedServiceAppointmentStatusSchema = z.object({
   workSummary: z.string().trim().min(3).max(2000).optional(),
   partsReplaced: z.string().trim().max(1000).optional(),
   appointmentId: z.string().uuid(),
-  status: z.enum(['in_service', 'ready_for_pickup', 'completed', 'no_show']),
+  status: z.enum(['in_service', 'ready_for_pickup', 'no_show']),
 }).strict().refine(({ status, workSummary }) =>
-  (status !== 'ready_for_pickup' && status !== 'completed') || Boolean(workSummary),
+  status !== 'ready_for_pickup' || Boolean(workSummary),
   { path: ['workSummary'], message: 'Enter a service work summary before finishing.' },
 );
 

@@ -4,7 +4,6 @@ import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
 
 import type { ActionResult } from '@/data/actions/auth';
 import { requireCustomer, requirePermission } from '@/data/auth/guards';
-import { queueAppointmentStatusEmail } from '@/data/email/appointment-status-email';
 import { updateStaffServiceAppointment } from '@/data/appointments/update-schedule';
 import { updateServiceAppointmentNote } from '@/data/appointments/update-note';
 import {
@@ -248,7 +247,7 @@ export async function updateAssignedServiceAppointmentStatusAction(
   );
   const parsed = assignedServiceAppointmentStatusSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Choose a valid appointment status.' };
-  const { data: changed, error } = await supabase.rpc('set_assigned_service_appointment_status', {
+  const { error } = await supabase.rpc('set_assigned_service_appointment_status', {
     p_appointment_id: parsed.data.appointmentId,
     p_status: parsed.data.status,
     p_work_summary: parsed.data.workSummary,
@@ -260,9 +259,6 @@ export async function updateAssignedServiceAppointmentStatusAction(
     }
     console.error('Could not update assigned service appointment.', error);
     return { success: false, error: toUserFriendlyError(error, 'Could not update your assigned appointment.') };
-  }
-  if (changed && parsed.data.status === 'completed') {
-    queueAppointmentStatusEmail({ id: parsed.data.appointmentId, event: 'completed' });
   }
   return { success: true, data: undefined };
 }

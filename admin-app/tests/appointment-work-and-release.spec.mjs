@@ -136,6 +136,35 @@ test('migration enforces pickup and release gates and permits pending warranty r
   await db.query("update service_appointments set status = 'completed', final_total_minor = 0, paid_amount_minor = 0, payment_outcome = 'warranty_covered' where id = $1", [reviewJob]);
   await assert.rejects(decide(), /in service or ready for pickup/);
 
+  // Install the original status trigger before replacing its function in the new migration.
+  await db.exec(`
+    alter table public.service_appointments
+      add column appointment_number text, add column customer_name text, add column contact_number text,
+      add column branch_name text, add column service_type text, add column bike_make text, add column bike_model text,
+      add column issue_description text, add column address_line1 text, add column barangay text, add column city text,
+      add column province text, add column postal_code text, add column preferred_start_at timestamptz,
+      add column created_by uuid, add column updated_by uuid;
+    create table public.roles (id uuid primary key, scope text, is_full_access boolean);
+    create table public.role_permissions (role_id uuid, permission_key text);
+    alter table public.users add column branch_id uuid, add column role_id uuid;
+  `);
+  await db.query("insert into roles values ($1, 'staff', true)", [branch]);
+  await db.query('update users set branch_id = $1, role_id = $1 where id = $2', [branch, tech]);
+  const schema = await readFile(new URL('../supabase/migrations/20240101000040_service_appointments.sql', import.meta.url), 'utf8');
+  const validatorStart = schema.indexOf('create or replace function public.validate_service_appointment()');
+  const validatorEnd = schema.indexOf('create trigger service_appointments_updated_at', validatorStart);
+  assert.ok(validatorStart >= 0 && validatorEnd > validatorStart);
+  await db.exec(schema.slice(validatorStart, validatorEnd));
+
+  const unifiedRelease = new URL('../supabase/migrations/20240101000202_unify_service_appointment_release.sql', import.meta.url);
+  const releaseState = async (id) => (await db.query(`
+    select status, payment_outcome, paid_amount_minor, released_at, released_by, work_completed_by
+    from service_appointments where id = $1
+  `, [id])).rows[0];
+  const historicalHome = await releaseState(unit);
+  await db.exec(await readFile(unifiedRelease, 'utf8'));
+  assert.deepEqual(await releaseState(unit), historicalHome);
+
   const matchedHome = '00000000-0000-4000-8000-000000000009';
   const unlinkedHome = '00000000-0000-4000-8000-000000000010';
   await db.query("insert into service_appointments (id, customer_id, branch_id, assigned_technician_id, service_mode, status, created_at, bike_serial_number) values ($1, $2, $3, $4, 'home_service', 'confirmed', '2026-12-04', 'MATCH'), ($5, null, $3, $4, 'home_service', 'confirmed', '2026-12-04', null)", [matchedHome, staff, branch, tech, unlinkedHome]);
@@ -143,6 +172,43 @@ test('migration enforces pickup and release gates and permits pending warranty r
   await actor(tech, 'service_appointments.work');
   assert.equal(await gate(matchedHome), true);
   assert.equal(await gate(unlinkedHome), false);
-  await assert.rejects(change(matchedHome, 'completed', 'Adjusted brakes'), /Record a warranty decision/);
-  await change(unlinkedHome, 'completed', 'Adjusted brakes');
+  await assert.rejects(change(matchedHome, 'completed', 'Adjusted brakes'), /permission/);
+  await assert.rejects(change(unlinkedHome, 'completed', 'Adjusted brakes'), /permission/);
+  await assert.rejects(db.query("update service_appointments set status = 'completed', work_summary = 'Adjusted brakes' where id = $1", [unlinkedHome]), /ready for pickup/);
+  await assert.rejects(change(matchedHome, 'ready_for_pickup', 'Adjusted brakes'), /Record a warranty decision/);
+  await db.query('select start_service_warranty_review($1)', [matchedHome]);
+  await db.query("select review_service_warranty($1, 'covered_repair', 'Repair covered by warranty.')", [matchedHome]);
+  for (const id of [matchedHome, unlinkedHome]) {
+    await change(id, 'ready_for_pickup', 'Adjusted brakes');
+    assert.equal((await releaseState(id)).status, 'ready_for_pickup');
+    assert.equal((await releaseState(id)).work_completed_by, tech);
+    assert.equal((await releaseState(id)).released_at, null);
+  }
+
+  const settlePaid = (amount) => db.query(`
+    update service_appointments
+    set status = 'completed', final_total_minor = 10000, payment_outcome = 'paid',
+      payment_method = 'cash', paid_amount_minor = $2
+    where id = $1
+  `, [unlinkedHome, amount]);
+  await assert.rejects(settlePaid(10000), /authorized branch staff/);
+  await actor(staff, 'service_appointments.manage', job);
+  await assert.rejects(settlePaid(10000), /authorized branch staff/);
+  await actor(staff, 'service_appointments.manage');
+  await assert.rejects(settlePaid(5000), /positive final total and payment method/);
+  assert.equal((await releaseState(unlinkedHome)).status, 'ready_for_pickup');
+  await settlePaid(10000);
+  await db.query(`
+    update service_appointments
+    set status = 'completed', final_total_minor = 0, payment_outcome = 'warranty_covered', paid_amount_minor = 0
+    where id = $1
+  `, [matchedHome]);
+  for (const [id, outcome, amount] of [[unlinkedHome, 'paid', 10000], [matchedHome, 'warranty_covered', 0]]) {
+    const released = await releaseState(id);
+    assert.equal(released.status, 'completed');
+    assert.equal(released.payment_outcome, outcome);
+    assert.equal(released.paid_amount_minor, amount);
+    assert.equal(released.released_by, staff);
+    assert.ok(released.released_at);
+  }
 });

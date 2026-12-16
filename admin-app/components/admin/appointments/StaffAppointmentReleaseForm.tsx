@@ -13,6 +13,7 @@ import { staffServiceAppointmentUpdateSchema } from '@/lib/validations/service-a
 import { useStaffWarrantyDetails } from './StaffWarrantyPanel';
 
 export function StaffAppointmentReleaseForm({ appointment, userId }: { appointment: StaffServiceAppointment; userId: string }) {
+  const isHomeService = appointment.service_mode === 'home_service';
   const warranty = useStaffWarrantyDetails(appointment.id, userId, Boolean(appointment.warranty_assessment));
   const defaultOutcome = warranty.data?.decision === 'covered_repair' ? 'warranty_covered' : 'paid';
   const [selectedOutcome, setOutcome] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function StaffAppointmentReleaseForm({ appointment, userId }: { appointme
       if (!result.success) { setError(result.error); return; }
       markSaved();
       await invalidate();
-      toast.success('Unit released.');
+      toast.success(isHomeService ? 'On-site handover confirmed.' : 'Unit released.');
     } catch {
       setError('Could not confirm release. Refresh the appointment before trying again.');
     } finally {
@@ -55,7 +56,7 @@ export function StaffAppointmentReleaseForm({ appointment, userId }: { appointme
 
   return (
     <form data-admin-edit onSubmit={submit} className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-      <h3 className="font-semibold sm:col-span-2">Settlement &amp; release</h3>
+      <h3 className="font-semibold sm:col-span-2">{isHomeService ? 'Settlement & on-site handover' : 'Settlement & release'}</h3>
       <Select label="Settlement Outcome" value={outcome} onValueChange={setOutcome}>
         <option value="paid">Paid</option>
         <option value="warranty_covered">Covered by Warranty</option>
@@ -75,7 +76,7 @@ export function StaffAppointmentReleaseForm({ appointment, userId }: { appointme
       ) : <Input label="Final Total (PHP)" readOnly value="0.00" />}
       {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2 sm:text-right">
-        <Button type="submit" loading={saving} disabled={Boolean(appointment.warranty_assessment && warranty.isPending)}>Record Payment &amp; Release Unit</Button>
+        <Button type="submit" loading={saving} disabled={Boolean(appointment.warranty_assessment && warranty.isPending)}>{isHomeService ? 'Record Settlement & Confirm Handover' : 'Record Payment & Release Unit'}</Button>
       </div>
     </form>
   );
