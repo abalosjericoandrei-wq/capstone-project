@@ -79,8 +79,8 @@ test('staff can open the warranty handover panel for a completed e-bike order', 
   if (!admin || !orderNumber) return;
   await logIn(page, admin, 'staff');
   await page.goto('/admin/orders?' + new URLSearchParams({ view: 'all', q: orderNumber }));
-  const order = page.locator('article').filter({ has: page.getByRole('heading', { name: orderNumber, exact: true }) });
-  await order.getByRole('button', { name: 'View details', exact: true }).click();
+  await page.getByRole('button', { name: `View details for ${orderNumber}`, exact: true }).click();
+  const order = page.getByRole('dialog', { name: orderNumber, exact: true });
   await order.getByRole('button', { name: 'Warranty handovers', exact: true }).click();
   await expect(order.getByRole('button', { name: 'Hide warranty handovers' })).toBeVisible();
   await expect(order.getByRole('combobox', { name: 'Purchased bike' })

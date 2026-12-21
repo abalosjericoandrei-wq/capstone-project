@@ -9,6 +9,7 @@ import type {
   OrdersOverview,
   StaffDashboardData,
 } from './types';
+import { loadTechnicianDashboard } from './technician-queries';
 import { loadDashboardInventory } from './inventory-queries';
 import { loadDashboardTeamMembers } from './team-queries';
 
@@ -234,6 +235,11 @@ export async function getStaffDashboardData(
   selectedBranchId: string | null,
   branches: Promise<DashboardBranchOption[]>
 ): Promise<StaffDashboardData> {
+  if (profile.role === 'technician') {
+    const allowed = hasPermission(profile,PERMISSIONS.serviceAppointmentsRead) && hasPermission(profile,PERMISSIONS.serviceAppointmentsWork);
+    return {orders:null,appointments:null,inventory:null,teamMembers:null,
+      technician:allowed ? await loadTechnicianDashboard(supabase,profile.id) : null};
+  }
   const isBranchScopedStaff = profile.scope === 'staff' && !profile.is_full_access;
   const branchId = isBranchScopedStaff ? profile.branch_id : selectedBranchId;
   const assignedTechnicianId = profile.role === 'technician' ? profile.id : null;

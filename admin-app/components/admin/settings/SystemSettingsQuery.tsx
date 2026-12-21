@@ -8,8 +8,8 @@ import {
   useAdminSystemSettingsQuery,
 } from '@/data/commerce/admin-system-settings-client';
 
-export function SystemSettingsQuery({ userId }: { userId: string }) {
-  const query = useAdminSystemSettingsQuery(userId);
+export function SystemSettingsQuery({ userId,category }: { userId: string; category: 'business'|'checkout'|'payments'|'policies' }) {
+  const query = useAdminSystemSettingsQuery(userId,category);
 
   if (!query.data && query.isPending) {
     return <SystemSettingsLoadingSkeleton />;
@@ -46,7 +46,7 @@ export function SystemSettingsQuery({ userId }: { userId: string }) {
           Could not refresh settings. The cached settings are still shown.
         </p>
       )}
-      <SystemSettingsManager settings={query.data} />
+      <SystemSettingsManager settings={query.data} category={category} />
     </div>
   );
 }

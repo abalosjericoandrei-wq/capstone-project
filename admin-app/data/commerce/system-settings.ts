@@ -55,7 +55,7 @@ async function getHeroImage(supabase: SupabaseClient) {
   return { path, url };
 }
 
-export async function getAdminSystemSettings(): Promise<{
+export async function getAdminSystemSettings(category: "business"|"checkout"|"payments"|"policies" = "business"): Promise<{
   data: AdminSystemSettings | null;
   error: string | null;
 }> {
@@ -72,14 +72,14 @@ export async function getAdminSystemSettings(): Promise<{
         .select('business_name, phone, email, address, business_hours, logo_path, about_image_path, phone_verification_required')
         .eq('id', 1)
         .maybeSingle(),
-      getHeroImage(supabase),
-      supabase
+      category==='business' ? getHeroImage(supabase) : Promise.resolve({path:null,url:null}),
+      category==='payments' ? supabase
         .from('payment_recipients')
         .select('id, provider, payment_method_name, recipient_name, account_details, instructions, payment_qr_path, active')
         .order('provider')
         .order('created_at')
-        .limit(100),
-      getCurrentLegalPolicies(supabase),
+        .limit(100) : Promise.resolve({data:[],error:null}),
+      category==='policies' ? getCurrentLegalPolicies(supabase) : Promise.resolve([]),
     ]);
     if (businessResult.error) throw businessResult.error;
     if (recipientResult.error) throw recipientResult.error;

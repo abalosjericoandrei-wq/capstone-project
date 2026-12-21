@@ -212,6 +212,7 @@ export type BusinessSettings = {
   business_name: string;
   phone: string;
   phone_verification_required: boolean;
+  messenger_integration_enabled: boolean;
   email: string;
   address: string;
   logo_path: string | null;

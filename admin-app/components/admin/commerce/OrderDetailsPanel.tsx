@@ -119,7 +119,7 @@ export function OrderDetailsPanel({
   return (
     <div
       id={`order-details-${order.id}`}
-      className="mt-5 space-y-5 border-t pt-5"
+      className="mt-4 space-y-4 border-t pt-4"
     >
       <OrderOverviewSections order={order} storeDue={storeDue} units={unitAssignment.units} />
 
@@ -227,7 +227,7 @@ export function OrderDetailsPanel({
           }
           receiptAction={
             <Button asChild className="w-full sm:ml-auto sm:w-auto">
-              <Link href={`/admin/orders/${order.id}/receipt`} prefetch={true}>
+              <Link href={`/admin/orders/${order.id}/receipt`} prefetch={false}>
                 Print Receipt
               </Link>
             </Button>

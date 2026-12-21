@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import Image from 'next/image';
 import { ImagePlus, LoaderCircle, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -10,16 +10,24 @@ import { sendSupportChatMessageAction } from '@/data/actions/support-chat';
 import { uploadAndSendMessengerPhoto } from '@/data/support-chat/messenger-photo-client';
 import { MESSENGER_IMAGE_ERROR, MESSENGER_IMAGE_TYPES, MESSENGER_MAX_IMAGE_BYTES } from '@/lib/support-chat/messenger-images';
 
-export function ChatComposer({ threadId, userId, canSendPhoto, onSent, onError }: {
+export function ChatComposer({ threadId, userId, canSendPhoto, enterToSend = false, onSent, onError }: {
   threadId: string;
   userId: string | null;
   canSendPhoto: boolean;
+  enterToSend?: boolean;
   onSent: (messageId: string) => Promise<void>;
   onError: (error: string | null) => void;
 }) {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = textInput.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight + 2, 128) + 'px';
+  }, [body]);
   const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -67,9 +75,10 @@ export function ChatComposer({ threadId, userId, canSendPhoto, onSent, onError }
       event.key !== 'Enter' ||
       event.shiftKey ||
       event.nativeEvent.isComposing ||
+      event.keyCode === 229 ||
       (!body.trim() && !photo) ||
       sending ||
-      !window.matchMedia('(min-width: 1024px)').matches
+      (!enterToSend && !window.matchMedia('(min-width: 1024px)').matches)
     ) {
       return;
     }
@@ -104,23 +113,24 @@ export function ChatComposer({ threadId, userId, canSendPhoto, onSent, onError }
           </>
         )}
         <label className="sr-only" htmlFor={`chat-message-${threadId}`}>Write a message</label>
-        <Textarea containerClassName="flex-1"
+        <Textarea ref={textInput} containerClassName="min-w-0 flex-1"
           id={`chat-message-${threadId}`}
           value={body}
           onChange={(event) => setBody(event.target.value)}
           onKeyDown={handleComposerKeyDown}
           maxLength={4000}
-          rows={2}
+          rows={1}
           placeholder="Write a message…"
-          className="max-h-40 min-h-11! resize-y rounded-xl! bg-background! py-2.5!"
+          className="max-h-32 min-h-11! resize-none rounded-xl! bg-background! py-2.5!"
         />
         <Button size={null}
           type="submit"
           disabled={sending || (!body.trim() && !photo)}
-          className="size-11 shrink-0 rounded-xl"
+          className="min-h-11 shrink-0 gap-2 rounded-xl px-3"
           aria-label={photo ? "Send photo" : "Send message"}
         >
           {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+          <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>
         </Button>
       </form>
     </>

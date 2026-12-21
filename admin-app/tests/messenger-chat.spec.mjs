@@ -226,4 +226,79 @@ test('Messenger migration deduplicates echoes, retains staff attribution, and pr
   await db.exec('reset role');
   const groupBroadcast = await db.query("select 1 from realtime.sent where topic = $1 and event = 'chat_changed' and private", ['support-chat:thread:' + staffThread.id]);
   assert.ok(groupBroadcast.rows.length > 0);
+  await db.exec(`
+    alter table public.users add column email text;
+    create table public.business_settings(id smallint primary key);
+    insert into public.business_settings values(1);
+    alter table public.business_settings enable row level security;
+    create function public.current_user_is_full_access() returns boolean language sql as $$
+      select coalesce(current_setting('test.admin',true)='on',false)
+    $$;
+    grant select,update on public.business_settings to authenticated;
+    create policy settings_read on public.business_settings for select to authenticated using(true);
+    create policy settings_write on public.business_settings for update to authenticated
+      using(public.current_user_is_full_access()) with check(public.current_user_is_full_access());
+    create table public.audit_logs(actor_id uuid,actor_email text,action text,table_name text,
+      record_id text,old_data jsonb,new_data jsonb,created_at timestamptz default now());
+`);
+  const audit=await readFile(new URL('20240101000002_create_audit_logs.sql',migrations),'utf8');
+  await db.exec(audit.match(/create or replace function public\.log_audit_event\(\)[\s\S]+?\$\$;/)[0]);
+  await db.exec('create trigger audit_business_settings_changes after update on business_settings for each row execute function log_audit_event()');
+  await db.query("update support_chat_messages set created_at=now()-interval '2 seconds' where id=$1",[staffMessage.id]);
+  await db.exec(await readFile(new URL('20240101000213_messenger_integration_setting.sql',migrations),'utf8'));
+  await db.exec("set test.admin='on'; set role service_role");
+  const pendingMessenger=(await store('toggle-unread','customer')).rows[0];
+  await db.exec('reset role');
+  const webThread = (await db.query(`
+    insert into support_chat_threads(customer_kind,customer_name,guest_email)
+    values ('guest','Web customer','website@example.test') returning id
+  `)).rows[0].id;
+  await db.query(`
+    insert into support_chat_messages(thread_id,sender_role,sender_name,body)
+    values ($1,'customer','Web customer','Website message')
+  `,[webThread]);
+  await db.exec("set role authenticated");
+  assert.equal((await db.query('select messenger_integration_is_enabled() enabled')).rows[0].enabled,true);
+  const markers=async()=>{
+    await db.exec('reset role');
+    const rows=(await db.query('select * from support_chat_thread_reads')).rows;
+    await db.exec('set role authenticated');
+    return rows;
+  };
+  const readMarkers=await markers();
+  const originalCount=(await db.query('select support_chat_unread_count() count')).rows[0].count;
+  assert.ok(originalCount>0);
+  const messengerUnread=(await db.query('select channel,is_unread from support_chat_list_threads()')).rows.filter(row=>row.channel==='messenger' && row.is_unread).length;
+  await db.exec('update business_settings set messenger_integration_enabled=false where id=1');
+  assert.equal((await db.query('select support_chat_unread_count() count')).rows[0].count,originalCount-messengerUnread);
+  await db.query('select support_chat_mark_thread_read($1,$2)',[thread.id,pendingMessenger.message_id]);
+  assert.deepEqual(await markers(),readMarkers);
+  assert.equal((await list()).rows.find(row=>row.id===thread.id).is_unread,false);
+  await db.exec('reset role');
+  const savedCount=(await db.query('select count(*)::int n from support_chat_messages')).rows[0].n;
+  await db.exec('set role authenticated');
+  await db.exec('set role service_role');
+  await assert.rejects(store('blocked-toggle','customer'),/integration is disabled/);
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query("select support_chat_set_status($1,'resolved')",[thread.id]),/integration is disabled/);
+  await sendStaff();
+  await db.query("select support_chat_send_message($1,'Website reply')",[webThread]);
+  assert.equal((await list()).rows.find(row=>row.id===webThread).is_unread,true);
+  await db.exec("set test.admin='off'");
+  await db.exec('update business_settings set messenger_integration_enabled=true where id=1');
+  assert.equal((await db.query('select messenger_integration_is_enabled() enabled')).rows[0].enabled,false);
+  await db.exec("set test.admin='on'");
+  await db.exec('update business_settings set messenger_integration_enabled=true where id=1');
+  assert.equal((await list()).rows.find(row=>row.id===thread.id).is_unread,true);
+  await db.exec('set role service_role');
+  await store('reenabled-toggle','customer');
+  await db.exec('reset role');
+  assert.equal((await db.query('select count(*)::int n from support_chat_messages')).rows[0].n,savedCount+3);
+  await db.exec('reset role');
+  const auditRows=(await db.query("select actor_id,old_data,new_data,created_at from audit_logs where table_name='business_settings'")).rows;
+  assert.equal(auditRows.length,2);
+  assert.ok(auditRows.every(row=>row.actor_id===staff && row.created_at));
+  assert.equal(auditRows[0].old_data.messenger_integration_enabled,true);
+  assert.equal(auditRows[0].new_data.messenger_integration_enabled,false);
+
 });

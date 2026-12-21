@@ -103,7 +103,7 @@ export function EntryForm({ options, kind, edit, close, saved }: {
           </Select>
           <Select label={service?'Technician':'Sales agent'} value={values.staff} onValueChange={v=>set('staff',v)}>
             <option value="">Unassigned</option>
-            {options.staff.filter(s=>service ? s.technician && s.branch===values.branch : !s.branch || s.branch===values.branch)
+            {options.staff.filter(s=>service ? s.technician && (s.onCall || s.branch===values.branch) : !s.branch || s.branch===values.branch)
               .map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
           <Select label="Status" value={values.status} onValueChange={v=>set('status',v)}>

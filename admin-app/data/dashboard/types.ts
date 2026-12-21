@@ -60,6 +60,7 @@ export type InventoryOverview = {
 };
 
 export type StaffDashboardData = {
+  technician?: import('./technician-queries').TechnicianDashboardData | null;
   orders: DashboardSection<OrdersOverview> | null;
   appointments: DashboardSection<AppointmentsOverview> | null;
   inventory: DashboardSection<InventoryOverview> | null;

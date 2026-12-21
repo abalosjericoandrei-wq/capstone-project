@@ -1,7 +1,7 @@
 'use client';
 
 import { MESSENGER_PHOTO_BODY } from "@/lib/support-chat/messenger-images";
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/Avatar';
 import { ChatMessageImages } from '@/components/support-chat/ChatMessageImages';
 import { MoreVertical } from 'lucide-react';
@@ -13,20 +13,24 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
 import { UnsendMessageDialog, type UnsendScope } from '@/components/support-chat/UnsendMessageDialog';
-import { shouldShowTimeDivider } from '@/lib/support-chat/message-time';
+import { useMessageScroll } from './useMessageScroll';
 import type { SupportChatMessage } from '@/types/support-chat';
 
 interface ChatMessageListProps {
   messages: SupportChatMessage[];
   showStaffAvatars?: boolean;
-  sentMessageId: string | null;
   mode: 'customer' | 'staff';
   userId: string | null;
   hasOlder: boolean;
   loadingOlder: boolean;
   onLoadOlder: () => void;
+  readOnly?: boolean;
   onDelete: (messageId: string, scope: UnsendScope) => void;
 }
+
+const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', dateStyle: 'short' });
+const dayLabel = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium' });
+const messageTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', timeStyle: 'short' });
 
 function relativeAge(value: string, now: number) {
   const minutes = Math.max(0, Math.floor((now - new Date(value).getTime()) / 60_000));
@@ -42,53 +46,26 @@ function relativeAge(value: string, now: number) {
 export function ChatMessageList({
   messages,
   showStaffAvatars = false,
-  sentMessageId,
   mode,
   userId,
   hasOlder,
   loadingOlder,
   onLoadOlder,
   onDelete,
+  readOnly = false,
 }: ChatMessageListProps) {
   const [now, setNow] = useState(() => Date.now());
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [shownTimestampId, setShownTimestampId] = useState<string | null>(null);
   const [unsendTarget, setUnsendTarget] = useState<{ id: string; canUnsendForEveryone: boolean; messenger: boolean } | null>(null);
   const [unsendScope, setUnsendScope] = useState<UnsendScope>('for_everyone');
-  const listRef = useRef<HTMLDivElement>(null);
-  const nearBottom = useRef(true);
-  const lastScrolledSend = useRef<string | null>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdTriggered = useRef(false);
-  const latestId = messages[messages.length - 1]?.id;
-  const visibleSentId = sentMessageId && messages.some(({ id }) => id === sentMessageId)
-    ? sentMessageId
-    : null;
-
+  const { list, history, onScroll, rememberAnchor, hasNewMessages, scrollToLatest } = useMessageScroll(messages[0]?.id, messages.at(-1)?.id, loadingOlder);
+  const staff = mode === 'staff';
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
-  }, []);
-
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    const sent = visibleSentId !== null && visibleSentId !== lastScrolledSend.current;
-    if (!list || (!sent && !nearBottom.current)) return;
-
-    lastScrolledSend.current = visibleSentId;
-    nearBottom.current = true;
-    list.scrollTop = list.scrollHeight;
-  }, [latestId, visibleSentId]);
-
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-
-    const observer = new ResizeObserver(() => {
-      if (nearBottom.current) list.scrollTop = list.scrollHeight;
-    });
-    observer.observe(list);
-    return () => observer.disconnect();
   }, []);
 
   useEffect(() => () => {
@@ -103,7 +80,7 @@ export function ChatMessageList({
 
   const beginHold = (messageId: string, pointerType: string) => {
     holdTriggered.current = false;
-    if (pointerType !== 'touch') return;
+    if (readOnly || pointerType !== 'touch') return;
     clearHoldTimer();
     holdTimer.current = setTimeout(() => {
       holdTriggered.current = true;
@@ -118,23 +95,19 @@ export function ChatMessageList({
   };
 
   const confirmUnsend = () => {
-    if (!unsendTarget) return;
+    if (readOnly || !unsendTarget) return;
     onDelete(unsendTarget.id, unsendScope);
     setUnsendTarget(null);
   };
 
   return (
-    <div
-      ref={listRef}
-      onScroll={({ currentTarget: list }) => {
-        nearBottom.current = list.scrollHeight - list.clientHeight - list.scrollTop <= 120;
-      }}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-5"
-    >
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={list} onScroll={onScroll} aria-label="Message history" tabIndex={0}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-3 py-3 [overflow-anchor:none] sm:px-5">
       {hasOlder && (
         <Button variant={null} size={null}
           type="button"
-          onClick={onLoadOlder}
+          onClick={() => { rememberAnchor(); onLoadOlder(); }}
           disabled={loadingOlder}
           className="mx-auto mb-4 min-h-10 rounded-full border px-4 text-sm font-medium text-muted-foreground hover:bg-accent disabled:opacity-60"
         >
@@ -143,34 +116,28 @@ export function ChatMessageList({
       )}
       {messages.length === 0 ? (
         <div className="m-auto max-w-xs py-12 text-center">
-          <p className="font-medium">Your conversation starts here.</p>
+          <p className="font-medium">{staff ? 'No messages yet' : 'Your conversation starts here.'}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Send a message and our team will get back to you.
+            {staff ? (readOnly ? 'Message history will appear here.' : 'Send a message to start the conversation.') : 'Send a message and our team will get back to you.'}
           </p>
         </div>
       ) : (
-        <ol className="mt-auto space-y-4" aria-live="polite">
+        <ol ref={history} className="mt-auto shrink-0 space-y-1" aria-live="polite">
           {messages.map((message, index) => {
             const mine =
               mode === 'customer'
                 ? message.sender_role === 'customer'
                 : message.sender_role === 'staff' &&
                   message.sender_user_id === userId;
-            const outbound = mine || (mode === "staff" && message.sender_role === "staff" && Boolean(message.external_message_id));
+            const outbound = staff && !showStaffAvatars ? message.sender_role === 'staff' : mine;
             const imageCount = mode === "staff" && !message.deleted_at ? (message.image_paths?.length ?? 0) : 0;
             const body = message.body?.trim() ?? '';
             const showBody = imageCount === 0 || (body && body !== MESSENGER_PHOTO_BODY && body !== '\u{1F4F7} Photo');
             const previous = messages[index - 1];
-            const showSenderLabel =
-              !previous ||
-              previous.sender_role !== message.sender_role ||
-              previous.sender_user_id !== message.sender_user_id;
-            const showTimeDivider = shouldShowTimeDivider(
-              message.created_at,
-              previous?.created_at ?? null,
-              index === 0 && !hasOlder,
-            );
-            const menu = !message.deleted_at && (
+            const showDate = !previous || dayKey.format(new Date(previous.created_at)) !== dayKey.format(new Date(message.created_at));
+            const showSenderLabel = showDate || previous?.sender_role !== message.sender_role ||
+              previous?.sender_user_id !== message.sender_user_id || previous?.sender_name !== message.sender_name;
+            const menu = !readOnly && !message.deleted_at && (
               <DropdownMenu
                 open={openMenuId === message.id}
                 onOpenChange={(open) => setOpenMenuId(open ? message.id : null)}
@@ -196,20 +163,18 @@ export function ChatMessageList({
             return (
               <li
                 key={message.id}
-                className="flex flex-col"
+                data-message-id={message.id}
+                className={`flex flex-col ${showSenderLabel ? "pt-3" : ""}`}
               >
-                {showTimeDivider && (
+                {showDate && (
                   <p className="mb-3 self-center rounded-full bg-muted px-3 py-1 text-[11px] text-muted-foreground">
                     <time dateTime={message.created_at} title={new Date(message.created_at).toLocaleString()}>
-                      {new Date(message.created_at).toLocaleString([], {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      })}
+                      {dayLabel.format(new Date(message.created_at))}
                     </time>
                   </p>
                 )}
                 <div className={`flex ${outbound ? 'justify-end' : 'justify-start'}`}>
-                  <article className="group min-w-0 max-w-[calc(88vw-2.5rem)] sm:max-w-[min(76vw,38rem)]">
+                  <article className="group min-w-0 max-w-[85%] sm:max-w-[78%]">
                     {showSenderLabel && (
                       <p className={`mb-1 flex items-center gap-1.5 px-1 text-xs font-medium ${outbound ? 'justify-end text-muted-foreground' : 'text-muted-foreground'}`}>
                         {showStaffAvatars && (
@@ -218,7 +183,7 @@ export function ChatMessageList({
                             <AvatarFallback className="text-[10px]">{message.sender_name.slice(0, 1).toUpperCase()}</AvatarFallback>
                           </Avatar>
                         )}
-                        {mine ? 'You' : message.sender_name}
+                        <span className="min-w-0 truncate">{staff ? message.sender_name : mine ? 'You' : message.sender_name}</span>
                       </p>
                     )}
                     <div className={`flex items-center gap-1 ${outbound ? 'justify-end' : 'justify-start'}`}>
@@ -241,17 +206,17 @@ export function ChatMessageList({
                           setShownTimestampId((current) => current === message.id ? null : message.id);
                         }}
                         onContextMenu={(event) => {
-                          if (!message.deleted_at && window.matchMedia('(max-width: 1023px)').matches) {
+                          if (!readOnly && !message.deleted_at && window.matchMedia('(max-width: 1023px)').matches) {
                             event.preventDefault();
                             setOpenMenuId(message.id);
                           }
                         }}
-                        className={`block w-fit min-w-0 max-w-full select-none whitespace-normal rounded-2xl px-4 py-3 text-left font-normal ${outbound ? 'rounded-br-sm bg-accent text-accent-foreground' : 'rounded-bl-sm border bg-card text-card-foreground'}`}
+                        className={`block w-fit min-w-0 max-w-full select-none whitespace-normal rounded-xl px-3 py-2 text-left font-normal ${outbound ? 'rounded-br-sm bg-accent text-accent-foreground' : 'rounded-bl-sm border bg-muted text-foreground'}`}
                       >
                         {message.deleted_at ? (
                           <span className="block text-sm italic opacity-75">Message deleted</span>
                         ) : (
-                          <span className="block whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-6">
+                          <span className="block whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-5">
                             {message.body}
                           </span>
                         )}
@@ -259,15 +224,11 @@ export function ChatMessageList({
                       </div>
                       {!outbound && menu}
                     </div>
-                    {shownTimestampId === message.id && (
+                    {(staff || shownTimestampId === message.id) && (
                       <div className={`mt-1 px-1 text-[11px] text-muted-foreground ${outbound ? 'text-right' : ''}`}>
                         <time dateTime={message.created_at} title={new Date(message.created_at).toLocaleString()}>
-                          {new Date(message.created_at).toLocaleTimeString([], {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                          })}
-                          {' · '}
-                          {relativeAge(message.created_at, now)}
+                          {messageTime.format(new Date(message.created_at))}
+                          {shownTimestampId === message.id && ` \u00B7 ${relativeAge(message.created_at, now)}`}
                         </time>
                       </div>
                     )}
@@ -278,8 +239,13 @@ export function ChatMessageList({
           })}
         </ol>
       )}
+      </div>
+      {hasNewMessages && <Button type="button" size="sm" variant="outline"
+        className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-card" onClick={scrollToLatest}>
+        New messages
+      </Button>}
       <UnsendMessageDialog
-        open={unsendTarget !== null}
+        open={!readOnly && unsendTarget !== null}
         canUnsendForEveryone={unsendTarget?.canUnsendForEveryone ?? false}
         messenger={unsendTarget?.messenger ?? false}
         scope={unsendScope}
