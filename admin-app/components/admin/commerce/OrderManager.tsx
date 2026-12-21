@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown } from "lucide-react";
 import type {
-  StaffOrder,
+  StaffOrderSummary,
 } from "@/data/commerce/admin-orders";
 import {
   OrderDetailsPanel,
@@ -18,7 +18,7 @@ import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrder
 import { OrderStatusBadge } from "@/components/commerce/OrderStatusBadge";
 import { Button } from "@/components/ui/Button";
 import { OrderNextStep } from "@/components/admin/commerce/OrderNextStep";
-import { getOrderNextStep } from "@/lib/order-queue";
+import { useCommerceOrderDetailsQuery } from "@/data/commerce/admin-orders-client";
 import { formatPhp } from "@/lib/commerce";
 import type { OrderFilters } from "@/lib/validations/order-filters";
 
@@ -34,7 +34,7 @@ export function OrderManager({
   isUpdating,
   onDataChanged,
 }: {
-  orders: StaffOrder[];
+  orders: StaffOrderSummary[];
   filters: OrderFilters;
   canManage: boolean;
   branchLocked: boolean;
@@ -48,6 +48,7 @@ export function OrderManager({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const details = useCommerceOrderDetailsQuery(expandedOrderId, canManage);
   const expandedCardRef = useRevealOrderAction<HTMLElement>(expandedOrderId, 'container');
 
   const updateOrder = async (
@@ -122,7 +123,7 @@ export function OrderManager({
             (order.fulfillment_status === "ready_for_pickup" || order.fulfillment_status === "out_for_delivery")
             ? order.fulfillment_status : null;
           const isExpanded = expandedOrderId === order.id;
-          const nextStep = isExpanded ? null : getOrderNextStep(order);
+          const nextStep = isExpanded ? null : order.nextStep;
           const detailsId = `order-details-${order.id}`;
           return (
             <article
@@ -178,10 +179,17 @@ export function OrderManager({
               {order.status === "cancelled" && order.cancellation_reason && (
                 <div className="mt-3"><CancellationReason reason={order.cancellation_reason} /></div>
               )}
-              {isExpanded && (
+              {isExpanded && details.isPending && <p role="status">Loading order details...</p>}
+              {isExpanded && details.isError && (
+                <div className="space-y-2" role="alert">
+                  <p className="text-sm text-destructive">{details.error.message}</p>
+                  <Button type="button" variant="outline" onClick={() => void details.refetch()}>Retry</Button>
+                </div>
+              )}
+              {isExpanded && details.data && (
                 <OrderDetailsPanel
                   key={order.id + ":" + order.branch_id + ":" + order.status}
-                  order={order}
+                  order={details.data}
                   storeDue={storeDue}
                   canManage={canManage}
                   busyAction={

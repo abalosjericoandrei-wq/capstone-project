@@ -19,7 +19,7 @@ export function formatOrderSalesCsv(data: OrderSalesReportExport) {
     timeStyle: 'medium',
   });
   const rows = [
-    ['Sale / order date and time (Asia/Manila)', 'Receipt / invoice', 'Customer', 'Branch', 'Sales agent', 'Model / serial details', 'Checkout method', 'Provider', 'Total PHP', 'Amount paid PHP', 'Balance due PHP', 'Status'],
+    ['Sale / order date and time (Asia/Manila)', 'Receipt / invoice', 'Customer', 'Branch', 'Sales agent', 'Model / serial details', 'Checkout method', 'Provider', 'Total PHP', 'Amount paid PHP', 'Balance due PHP', 'Status', 'Incomplete cost data'],
     ...data.rows.map((row) => [
       dateFormatter.format(new Date(row.completed_at ?? row.created_at)),
       row.invoice_no || row.order_number,
@@ -33,6 +33,7 @@ export function formatOrderSalesCsv(data: OrderSalesReportExport) {
       phpCsvValue(row.amount_paid_minor),
       phpCsvValue(row.balance_due_minor),
       row.status,
+      row.incomplete_cost ? 'Yes' : '',
     ]),
   ];
   const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');

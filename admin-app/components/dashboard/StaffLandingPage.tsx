@@ -136,7 +136,7 @@ export function StaffLandingPage() {
         <div className="flex w-max min-w-full gap-2">
           {quickActions.map((action) => (
             <SmartLink
-              prefetch={true}
+              prefetch={false}
               key={action.href}
               href={action.href}
               className="flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-3 py-3 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
@@ -186,7 +186,7 @@ export function StaffLandingPage() {
             updating={query.isPlaceholderData && query.isFetching}
           />
           {/* {isAdmin && (
-            <SmartLink prefetch={true}
+            <SmartLink prefetch={false}
               href="/"
               className="hidden min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
             >

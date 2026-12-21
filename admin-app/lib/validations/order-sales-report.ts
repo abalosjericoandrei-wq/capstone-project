@@ -7,12 +7,15 @@ const dateOnly = z.string()
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }, 'Enter a valid calendar date.');
 
+export const reportStatusSchema = z.enum(['awaiting_confirmation', 'awaiting_payment', 'confirmed', 'completed', 'cancelled', 'expired']);
+
 export const orderSalesReportFiltersSchema = z.object({
   startDate: dateOnly,
   endDate: dateOnly,
   compareMode: z.enum(['previous_period', 'last_year']),
   branchId: z.string().uuid().nullable(),
   agentId: z.string().uuid().nullable(),
+  status: reportStatusSchema.nullable().default(null),
   search: z.string().trim().max(120),
   page: z.number().int().min(1).max(10000),
   pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]),
@@ -137,7 +140,7 @@ export const orderSalesReportRowsSchema = z.object({
     sales_agent_name: z.string(),
     order_source: z.enum(['online', 'walk_in']),
     fulfillment: z.enum(['pickup', 'delivery']),
-    status: z.enum(['awaiting_payment', 'awaiting_confirmation', 'confirmed', 'cancelled', 'expired', 'completed']),
+    status: reportStatusSchema,
     payment_method: z.enum(['cash', 'online', 'home_credit']),
     payment_provider: z.enum(['gcash', 'bank_transfer', 'card']).nullable(),
     invoice_no: z.string().nullable(),
@@ -162,12 +165,13 @@ export const orderSalesReportExportSchema = z.object({
     branch_name: z.string(),
     sales_agent_name: z.string(),
     items: z.string(),
+    incomplete_cost: z.boolean(),
     payment_method: z.enum(['cash', 'online', 'home_credit']),
     payment_provider: z.enum(['gcash', 'bank_transfer', 'card']).nullable(),
     total_minor: z.number().int(),
     amount_paid_minor: z.number().int(),
     balance_due_minor: z.number().int(),
-    status: z.enum(['awaiting_payment', 'awaiting_confirmation', 'confirmed', 'cancelled', 'expired', 'completed']),
+    status: reportStatusSchema,
   }).strict()),
 }).strict();
 

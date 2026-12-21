@@ -3,7 +3,7 @@ import { StorefrontHomePage } from '@/components/shop/StorefrontHomePage';
 import { StorefrontPermissionNotice } from '@/components/shop/StorefrontPermissionNotice';
 
 export const metadata = { title: 'Home' };
-export const revalidate = 300;
+export const revalidate = 900;
 
 export default function HomePage() {
   return (

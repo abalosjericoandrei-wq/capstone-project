@@ -7,7 +7,7 @@ import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import { OrderSalesReport } from '@/components/admin/reports/OrderSalesReport';
 
-export function AdminReportsView() {
+export function AdminReportsView({ logoUrl }: { logoUrl: string | null }) {
   const requestedBranch = useSearchParams().get("branch");
   const branchId = requestedBranch && isValidUuid(requestedBranch) ? requestedBranch : null;
   const profile = useVerifiedAdminProfile();
@@ -15,12 +15,13 @@ export function AdminReportsView() {
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="print:hidden">
         <AdminPageHeader eyebrow="Sales & Inventory" title="Sales report" subtitle="Review completed order sales, verified collections, cost-backed profit, and outstanding balances." />
       </header>
       <OrderSalesReport
         key={branchId ?? "all"}
         initialBranchId={branchId}
+        logoUrl={logoUrl}
         userId={profile.id}
         canManage={hasPermission(profile, PERMISSIONS.ordersManage)}
       />

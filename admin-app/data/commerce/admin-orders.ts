@@ -1,7 +1,8 @@
-import { getOrderView, ORDER_PAGE_SIZE, ORDER_VIEW_STATUSES, type OrderCounts, type OrderPagination } from '@/lib/order-queue';
+import { getOrderNextStep, getOrderView, ORDER_PAGE_SIZE, ORDER_VIEW_STATUSES, type OrderCounts, type OrderPagination } from '@/lib/order-queue';
 import { addCalendarDays, getManilaToday } from '@/lib/reports/order-sales-dates';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
+import { loadOrderDetails } from './admin-order-details.ts';
 import type { OrderFilters } from '@/lib/validations/order-filters';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -41,6 +42,23 @@ export type StaffOrder = Pick<
   invoiceNo: string | null;
 };
 
+export type OrderListRow = Omit<StaffOrder, 'paymentRecipientName' | 'items' | 'homeCreditDetails' | 'documents' | 'invoiceNo'>;
+export type StaffOrderSummary = OrderListRow & { nextStep: string | null };
+
+const orderColumns = `
+        id, order_number, customer_id, customer_name, contact_number, phone_verification_status,
+        phone_verified_at, phone_verified_by, fulfillment, fulfillment_status, order_source,
+        delivery_rider_name, delivery_tracking_ref,
+        cash_tendered_minor, branch_id, branch_name,
+        delivery_gateway_name, delivery_distance_km, delivery_latitude, delivery_longitude, delivery_distance_estimated,
+        delivery_zone_name, address_line1, barangay, city, province, postal_code,
+        payment_method, payment_provider, payment_recipient_id, pickup_card_payment_name, payment_reference, status, cancellation_reason, total_minor,
+        discount_total_minor, applied_coupon_code,
+        delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
+        home_credit_downpayment_due_minor,
+        created_at, completed_at, cancelled_at, updated_at
+`;
+
 export type OrderBranchOption = Pick<
   Database['public']['Tables']['branches']['Row'],
   'id' | 'name'
@@ -49,10 +67,9 @@ export type OrderBranchOption = Pick<
 export async function getCommerceOrders(
   supabase: SupabaseClient,
   filters: OrderFilters,
-  canManage: boolean,
   branchScope: string | null = null
 ): Promise<{
-  data: StaffOrder[] | null;
+  data: StaffOrderSummary[] | null;
   branches: OrderBranchOption[];
   counts?: OrderCounts;
   pagination?: OrderPagination;
@@ -68,19 +85,7 @@ export async function getCommerceOrders(
     const start = startDate ? startDate + 'T00:00:00+08:00' : null;
     const end = endDate ? addCalendarDays(endDate, 1) + 'T00:00:00+08:00' : null;
     const makeQuery = () => {
-      let query = supabase.from('orders').select(`
-        id, order_number, customer_id, customer_name, contact_number, phone_verification_status,
-        phone_verified_at, phone_verified_by, fulfillment, fulfillment_status, order_source,
-        delivery_rider_name, delivery_tracking_ref,
-        cash_tendered_minor, branch_id, branch_name,
-        delivery_gateway_name, delivery_distance_km, delivery_latitude, delivery_longitude, delivery_distance_estimated,
-        delivery_zone_name, address_line1, barangay, city, province, postal_code,
-        payment_method, payment_provider, payment_recipient_id, pickup_card_payment_name, payment_reference, status, cancellation_reason, total_minor,
-        discount_total_minor, applied_coupon_code,
-        delivery_fee_minor, reservation_due_minor, balance_due_minor, online_due_minor,
-        home_credit_downpayment_due_minor,
-        created_at, completed_at, cancelled_at, updated_at
-      `, { count: 'exact' });
+      let query = supabase.from('orders').select(orderColumns, { count: 'exact' });
       if (searchTerm) {
         query = query.or(
           'order_number.ilike.%' + searchTerm + '%,customer_name.ilike.%' + searchTerm + '%,contact_number.ilike.%' + searchTerm + '%'
@@ -162,99 +167,26 @@ export async function getCommerceOrders(
     const orders = orderResult.data;
     if (!orders.length) return { data: [], branches, counts, pagination, error: null };
 
-    const orderIds = orders.map((order) => order.id);
-    const homeCreditDetailsQuery = canManage
-      ? supabase
-          .from('order_home_credit_details')
-          .select('order_id, home_credit_acc_no, downpayment_minor, terms_months, monthly_payment_minor')
-          .in('order_id', orderIds)
-          .limit(50)
-      : Promise.resolve({ data: [], error: null });
-    const [itemsResult, documentsResult, invoicesResult, homeCreditDetailsResult] =
-      await Promise.all([
-        supabase
-          .from('order_items')
-          .select('id, order_id, product_name, product_type, variant_name, sku, quantity, unit_price_minor, regular_unit_price_minor, discount_unit_minor, discount_name_snapshot, variant:product_variants!order_items_variant_id_fkey(image_path, product:products!product_variants_product_id_fkey(image_path, subcategory:product_subcategories!products_category_subcategory_fkey(name)))')
-          .in('order_id', orderIds)
-          .order('created_at')
-          .limit(1500),
-        supabase
-          .from('order_documents')
-          .select('id, order_id, kind, content_type, file_size, created_at, verification_status, rejection_reason, reuploaded_at, face_match_score, face_match_status')
-          .in('order_id', orderIds)
-          .order('created_at')
-          .limit(300),
-        supabase
-          .from('order_invoices')
-          .select('id, order_id, invoice_no, created_at, updated_at')
-          .in('order_id', orderIds)
-          .limit(50),
-        homeCreditDetailsQuery,
-      ]);
-    if (itemsResult.error) throw itemsResult.error;
-    if (documentsResult.error) throw documentsResult.error;
-    if (invoicesResult.error) throw invoicesResult.error;
-    if (homeCreditDetailsResult.error) throw homeCreditDetailsResult.error;
-    const confirmedIds = new Set(orders.filter(({ status }) => status === 'confirmed').map(({ id }) => id));
-    const uncategorizedOrderIds = [...new Set(itemsResult.data
-      .filter((item) => confirmedIds.has(item.order_id) && item.product_type === 'ebike' && !item.variant?.product?.subcategory)
-      .map(({ order_id }) => order_id))];
-    const releaseSubcategories = new Map<string, string>();
-    if (canManage && uncategorizedOrderIds.length) {
-      const { data, error } = await supabase.rpc('list_order_release_subcategories', { p_order_ids: uncategorizedOrderIds });
-      if (error) console.error('Could not load order release subcategories.', error);
-      for (const item of data ?? []) releaseSubcategories.set(item.order_item_id, item.subcategory);
-    }
-    const recipientIds = [...new Set(
-      orders.map((order) => order.payment_recipient_id).filter(
-        (id): id is string => Boolean(id)
-      )
-    )];
-    const recipientNameById = new Map<string, string>();
-    const homeCreditDetailsByOrderId = new Map(
-      homeCreditDetailsResult.data.map((details) => [details.order_id, details])
-    );
-    if (recipientIds.length) {
-      const { data: recipients, error: recipientError } = await supabase
-        .from('payment_recipients')
-        .select('id, recipient_name')
-        .in('id', recipientIds)
-        .limit(50);
-      if (recipientError) throw recipientError;
-      for (const recipient of recipients) {
-        recipientNameById.set(recipient.id, recipient.recipient_name);
-      }
-    }
+    const pendingIds = orders.filter(({ status }) =>
+      status === 'awaiting_confirmation' || status === 'awaiting_payment').map(({ id }) => id);
+    if (!pendingIds.length) return { data: orders.map((order) => ({ ...order, nextStep: null })), branches, counts, pagination, error: null };
+
+    const [items, documents] = await Promise.all([
+      supabase.from('order_items').select('order_id, product_type')
+        .in('order_id', pendingIds).eq('product_type', 'ebike').limit(1500),
+      supabase.from('order_documents').select('order_id, kind, verification_status, reuploaded_at')
+        .in('order_id', pendingIds).in('kind', ['identity', 'payment_proof']).limit(300),
+    ]);
+    if (items.error) throw items.error;
+    if (documents.error) throw documents.error;
     return {
       data: orders.map((order) => ({
         ...order,
-        paymentRecipientName: order.payment_recipient_id
-          ? recipientNameById.get(order.payment_recipient_id) ?? null
-          : null,
-        items: itemsResult.data
-          .filter((item) => item.order_id === order.id)
-          .map(({ variant, ...item }) => {
-            const subcategory = variant?.product?.subcategory?.name ?? releaseSubcategories.get(item.id) ?? null;
-            return {
-              ...item,
-              imagePath: variant?.image_path ?? variant?.product?.image_path ?? null,
-              product: variant?.product || subcategory ? { subcategory } : null,
-            };
-          }),
-        invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,
-        homeCreditDetails: (() => {
-          const details = homeCreditDetailsByOrderId.get(order.id);
-          return details
-            ? {
-                accountNo: details.home_credit_acc_no,
-                downpaymentMinor: details.downpayment_minor,
-                termsMonths: details.terms_months,
-                monthlyPaymentMinor: details.monthly_payment_minor,
-              }
-            : null;
-        })(),
-        documents: documentsResult.data
-          .filter((document) => document.order_id === order.id),
+        nextStep: getOrderNextStep({
+          ...order,
+          items: items.data.filter(({ order_id }) => order_id === order.id),
+          documents: documents.data.filter(({ order_id }) => order_id === order.id),
+        }),
       })),
       branches,
       counts,
@@ -269,4 +201,18 @@ export async function getCommerceOrders(
       error: 'Orders could not be loaded. Please try again later.',
     };
   }
+}
+
+export async function getCommerceOrderDetails(
+  supabase: SupabaseClient,
+  orderId: string,
+  canManage: boolean,
+  branchScope: string | null,
+): Promise<StaffOrder | null> {
+  let query = supabase.from('orders').select(orderColumns).eq('id', orderId);
+  if (branchScope) query = query.eq('branch_id', branchScope);
+  const { data: order, error } = await query.maybeSingle();
+  if (error) throw error;
+  if (!order) return null;
+  return loadOrderDetails(supabase, order, canManage);
 }

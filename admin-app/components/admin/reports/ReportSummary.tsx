@@ -70,6 +70,7 @@ export function ReportSummary({
   return (
     <section
       className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
+      data-report-summary
       aria-label="Sales key performance indicators"
     >
       {cards.map((card, index) => {
@@ -91,6 +92,7 @@ export function ReportSummary({
             <div className="mt-3 min-h-6">
               {trend && (
                 <span
+                  data-report-trend={trend.positive ? "positive" : "negative"}
                   className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
                     trend.positive
                       ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
@@ -101,7 +103,7 @@ export function ReportSummary({
                 </span>
               )}
               {card.note && (
-                <p className="text-xs leading-5 text-amber-800 dark:text-amber-300">
+                <p data-report-cost-warning className="text-xs leading-5 text-amber-800 dark:text-amber-300">
                   {card.note}
                 </p>
               )}

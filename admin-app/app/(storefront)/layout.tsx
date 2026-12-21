@@ -1,7 +1,7 @@
 import { getPublicStorefrontInfo } from '@/data/commerce/storefront-home';
 import { StorefrontShell } from '@/components/layout/StorefrontShell';
 
-export const revalidate = 300;
+export const revalidate = 900;
 
 export default async function StorefrontLayout({
   children,

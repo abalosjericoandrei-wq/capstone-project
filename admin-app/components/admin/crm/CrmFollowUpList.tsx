@@ -38,7 +38,7 @@ export function CrmFollowUpList({ entries, canManage, showCustomer = false, embe
                 {entry.assigned_to_me && <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">Assigned to you</span>}
                 {showCustomer && entry.can_view_customer === false && <span className="break-words text-sm font-medium">{entry.customer_name}</span>}
                 {showCustomer && entry.can_view_customer !== false && (
-                  <SmartLink prefetch={true} href={'/admin/crm/' + entry.customer_id} className="inline-flex min-h-11 items-center break-words text-sm font-medium text-primary underline underline-offset-4">
+                  <SmartLink prefetch={false} href={'/admin/crm/' + entry.customer_id} className="inline-flex min-h-11 items-center break-words text-sm font-medium text-primary underline underline-offset-4">
                     {entry.customer_name}
                   </SmartLink>
                 )}

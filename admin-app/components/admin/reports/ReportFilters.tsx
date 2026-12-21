@@ -10,8 +10,9 @@ import {
 import { Button } from "@/components/ui/Button";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Select } from "@/components/ui/Select";
-import type { OrderSalesDatePreset } from "@/lib/reports/order-sales-dates";
-import type { OrderSalesReportOptions } from "@/lib/validations/order-sales-report";
+import { getManilaToday, getOrderSalesPresetRange, type OrderSalesDatePreset } from "@/lib/reports/order-sales-dates";
+import { orderStatusLabel } from "@/lib/reports/order-sales-format";
+import { reportStatusSchema, type OrderSalesReportFilters, type OrderSalesReportOptions } from "@/lib/validations/order-sales-report";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "medium",
@@ -31,6 +32,8 @@ export function ReportFilters({
   compareMode,
   branchId,
   agentId,
+  status,
+  onStatus,
   options,
   exporting,
   onPreset,
@@ -41,12 +44,15 @@ export function ReportFilters({
   onAgent,
   onExport,
   onPrint,
+  printDisabled,
 }: {
   startDate: string;
   endDate: string;
   compareMode: "previous_period" | "last_year";
   branchId: string | null;
   agentId: string | null;
+  status: OrderSalesReportFilters["status"];
+  onStatus: (status: OrderSalesReportFilters["status"]) => void;
   options?: OrderSalesReportOptions;
   exporting: boolean;
   onPreset: (preset: OrderSalesDatePreset) => void;
@@ -57,8 +63,18 @@ export function ReportFilters({
   onAgent: (id: string | null) => void;
   onExport: () => void;
   onPrint: () => void;
+  printDisabled: boolean;
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [preferredPreset, setPreferredPreset] = useState<OrderSalesDatePreset | null>(null);
+  const today = getManilaToday();
+  function matchesRange(preset: OrderSalesDatePreset) {
+    const range = getOrderSalesPresetRange(preset, today);
+    return range.startDate === startDate && range.endDate === endDate;
+  }
+  const activePreset = preferredPreset && matchesRange(preferredPreset)
+    ? preferredPreset
+    : PRESETS.find(({ id }) => matchesRange(id))?.id;
   const dateRange =
     startDate === endDate
       ? DATE_FORMATTER.format(new Date(`${startDate}T00:00:00Z`))
@@ -108,6 +124,7 @@ export function ReportFilters({
               aria-label="Print or save as PDF"
               title="Print / PDF"
               onClick={onPrint}
+              disabled={printDisabled}
             >
               <Printer className="size-4" aria-hidden="true" />
             </Button>
@@ -119,33 +136,46 @@ export function ReportFilters({
           id="sales-report-filters"
           className="space-y-3 rounded-xl border border-border/80 bg-background p-3 shadow-sm sm:p-4"
         >
-          <div className="flex flex-wrap gap-2" aria-label="Quick date presets">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick date presets">
             {PRESETS.map((preset) => (
               <Button
                 key={preset.id}
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onPreset(preset.id)}
+                aria-pressed={activePreset === preset.id}
+                className={activePreset === preset.id
+                  ? "border-primary bg-primary-action text-primary-foreground hover:bg-primary-action-hover hover:text-primary-foreground"
+                  : undefined}
+                onClick={() => {
+                  setPreferredPreset(preset.id);
+                  onPreset(preset.id);
+                }}
               >
                 {preset.label}
               </Button>
             ))}
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
             <DatePicker
               label="Start date"
               name="reportStartDate"
               value={startDate}
               max={endDate}
-              onChange={onStartDate}
+              onChange={(date) => {
+                setPreferredPreset(null);
+                onStartDate(date);
+              }}
             />
             <DatePicker
               label="End date"
               name="reportEndDate"
               value={endDate}
               min={startDate}
-              onChange={onEndDate}
+              onChange={(date) => {
+                setPreferredPreset(null);
+                onEndDate(date);
+              }}
             />
             <Select
               label="Compare with"
@@ -181,6 +211,16 @@ export function ReportFilters({
                 <option key={agent.id} value={agent.id}>
                   {agent.name}
                 </option>
+              ))}
+            </Select>
+            <Select
+              label="Order status"
+              value={status ?? ""}
+              onValueChange={(value) => onStatus(value ? reportStatusSchema.parse(value) : null)}
+            >
+              <option value="">All statuses</option>
+              {reportStatusSchema.options.map((value) => (
+                <option key={value} value={value}>{orderStatusLabel(value)}</option>
               ))}
             </Select>
           </div>

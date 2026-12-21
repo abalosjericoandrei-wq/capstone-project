@@ -17,7 +17,6 @@ import {
   appointmentQueueFiltersSchema,
   assignedServiceAppointmentStatusSchema,
   customerServiceAppointmentRequestSchema,
-  serviceAppointmentFiltersSchema,
   serviceAppointmentIdSchema,
   staffServiceAppointmentCreateSchema,
 } from '@/lib/validations/service-appointments';
@@ -71,22 +70,24 @@ export async function requestServiceAppointmentAction(
 
 export async function getStaffServiceAppointmentsAction(
   payload: unknown
-): Promise<ActionResult<{ appointments: StaffServiceAppointment[]; pagination: AppointmentPagination }>> {
+): Promise<ActionResult<{ appointments: StaffServiceAppointment[]; pagination: AppointmentPagination; counts?: Record<string, number> }>> {
   const { supabase, profile } = await requirePermission(
     PERMISSIONS.serviceAppointmentsRead,
     '/admin/appointments'
   );
   const parsed = appointmentQueueFiltersSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: 'Appointment filters are invalid.' };
-  const result = await getStaffServiceAppointments(
-    supabase,
-    parsed.data,
-    hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)
-  );
+  const [result, counts] = await Promise.all([
+    getStaffServiceAppointments(supabase, parsed.data, hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)),
+    getAppointmentStatusCounts(supabase, parsed.data).catch((error: unknown) => {
+      console.error('Could not load appointment counts.', error);
+      return undefined;
+    }),
+  ]);
   if (!result.data || !result.pagination) {
     return { success: false, error: result.error ?? 'Appointment data is unavailable.' };
   }
-  return { success: true, data: { appointments: result.data, pagination: result.pagination } };
+  return { success: true, data: { appointments: result.data, pagination: result.pagination, counts } };
 }
 
 export async function getMyAssignedServiceAppointmentsAction(): Promise<
@@ -265,15 +266,4 @@ export async function updateAssignedServiceAppointmentStatusAction(
 
 export async function updateServiceAppointmentNoteAction(payload: unknown): Promise<ActionResult> {
   return updateServiceAppointmentNote(payload);
-}
-
-export async function getAppointmentStatusCountsAction(payload: unknown): Promise<ActionResult<Record<string, number>>> {
-  const { supabase } = await requirePermission(PERMISSIONS.serviceAppointmentsRead, '/admin/appointments');
-  const parsed = serviceAppointmentFiltersSchema.safeParse(payload);
-  if (!parsed.success) return { success: false, error: 'Appointment filters are invalid.' };
-  try {
-    return { success: true, data: await getAppointmentStatusCounts(supabase, parsed.data) };
-  } catch {
-    return { success: false, error: 'Appointment counts are unavailable.' };
-  }
 }

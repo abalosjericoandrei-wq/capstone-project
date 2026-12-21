@@ -50,7 +50,13 @@ test('image downloads validate redirect hosts, byte limits, and actual image for
   fetch.mock.mockImplementation(async () => new Response(new Uint8Array(MESSENGER_MAX_IMAGE_BYTES + 1)));
   assert.equal(await downloadMessengerImage(cdn), null);
   fetch.mock.mockImplementation(async () => new Response(png));
-  assert.equal((await sharp(await downloadMessengerImage(cdn)).metadata()).format, 'jpeg');
+  const calls = fetch.mock.callCount();
+  const [first, second] = await Promise.all([downloadMessengerImage(cdn), downloadMessengerImage(cdn)]);
+  assert.equal((await sharp(first).metadata()).format, 'jpeg');
+  assert.equal(first, second);
+  assert.equal(fetch.mock.callCount(), calls + 1);
+  await downloadMessengerImage(cdn);
+  assert.equal(fetch.mock.callCount(), calls + 2);
 });
 
 test('Messenger migration deduplicates echoes, retains staff attribution, and preserves unread rules', async (t) => {

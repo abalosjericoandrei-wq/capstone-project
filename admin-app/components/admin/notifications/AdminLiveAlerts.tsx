@@ -6,7 +6,7 @@ import { CalendarPlus, ShoppingBag } from 'lucide-react';
 import { useVerifiedAdminProfile } from '@/components/providers/AdminProvider';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { toast } from '@/components/ui/Toast';
-import { useInvalidateServiceAppointmentsQuery } from '@/data/appointments/client';
+import { serviceAppointmentsQueryKey } from '@/data/appointments/query-keys';
 import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
 import { createClient } from '@/data/supabase/client';
 import { postgresRealtimeTopic } from '@/data/supabase/postgres-realtime-topic';
@@ -15,7 +15,6 @@ import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 export function AdminLiveAlerts() {
   const profile = useVerifiedAdminProfile();
   const queryClient = useQueryClient();
-  const invalidateAppointments = useInvalidateServiceAppointmentsQuery();
   const seen = useRef(new Set<string>());
   const userId = profile?.id;
   const fullAccess = Boolean(profile?.is_full_access);
@@ -48,8 +47,8 @@ export function AdminLiveAlerts() {
         seenIds.add(id);
         visible.add(id);
         if (document.visibilityState === 'visible') {
-          if (order) void queryClient.invalidateQueries({ queryKey: [...adminOrdersQueryKey, userId] }, { cancelRefetch: false });
-          else void invalidateAppointments();
+          const queryKey = order ? [...adminOrdersQueryKey, userId] : serviceAppointmentsQueryKey;
+          void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
         }
 
         const href = (order ? '/admin/orders' : '/admin/appointments') +
@@ -67,7 +66,7 @@ export function AdminLiveAlerts() {
             </>
           ),
           action: (
-            <SmartLink href={href} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+            <SmartLink href={href} prefetch={false} className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
               onNavigate={() => toast.dismiss(id)}>
               View
             </SmartLink>
@@ -87,7 +86,7 @@ export function AdminLiveAlerts() {
       void supabase.removeChannel(channel);
       for (const id of visible) toast.dismiss(id);
     };
-  }, [userId, fullAccess, branchId, canReadOrders, canReadAppointments, queryClient, invalidateAppointments]);
+  }, [userId, fullAccess, branchId, canReadOrders, canReadAppointments, queryClient]);
 
   return null;
 }

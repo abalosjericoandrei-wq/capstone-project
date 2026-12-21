@@ -19,17 +19,11 @@ export function CustomerOrderLink({ orderId, receipt = false, onNavigate, ...pro
 
   const href = '/orders/' + orderId + (receipt ? '/receipt' : '');
 
-  function warmOrder() {
-    if (!userId) return;
-    if (receipt) void client.prefetchQuery(customerReceiptOptions(userId, orderId));
-    else if (!detailOptions.initialData()) void client.prefetchQuery(customerOrderDetailsOptions(userId, orderId));
-  }
-
   return (
     <SmartLink
       {...props}
       href={href}
-      prefetch={true}
+      prefetch={false}
       onNavigate={(event) => {
         let cancelled = false;
         onNavigate?.({ preventDefault: () => { cancelled = true; event.preventDefault(); } });
@@ -49,9 +43,6 @@ export function CustomerOrderLink({ orderId, receipt = false, onNavigate, ...pro
           if (window.location.href === from) router.push(href);
         });
       }}
-      onMouseEnter={warmOrder}
-      onTouchStart={warmOrder}
-      onFocus={warmOrder}
     />
   );
 }

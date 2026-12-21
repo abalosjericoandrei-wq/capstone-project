@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/Button";
 import { getOrderSalesReportExportAction } from "@/data/actions/order-sales-report";
 import {
   OrderSalesReportQueryError,
+  useInvalidateOrderSalesReportQuery,
   useOrderSalesReportOptionsQuery,
   useOrderSalesReportQuery,
 } from "@/data/commerce/order-sales-report-client";
 import dynamic from "next/dynamic";
 import { ReportFilters } from "@/components/admin/reports/ReportFilters";
+import { ReportPrintHeader } from "@/components/admin/reports/ReportPrintHeader";
 import { ReportLedger } from "@/components/admin/reports/ReportLedger";
 import { ReportSummary } from "@/components/admin/reports/ReportSummary";
 import {
@@ -37,21 +39,25 @@ export function OrderSalesReport({
   userId,
   canManage,
   initialBranchId = null,
+  logoUrl,
 }: {
   userId: string;
   canManage: boolean;
   initialBranchId?: string | null;
+  logoUrl: string | null;
 }) {
   const [range, setRange] = useState(() => getOrderSalesPresetRange("today"));
   const [compareMode, setCompareMode] =
     useState<OrderSalesReportFilters["compareMode"]>("previous_period");
   const [branchId, setBranchId] = useState<string | null>(initialBranchId);
   const [agentId, setAgentId] = useState<string | null>(null);
+  const [status, setStatus] = useState<OrderSalesReportFilters["status"]>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<25 | 50 | 100>(25);
   const [exporting, setExporting] = useState(false);
+  const [chartsReady, setChartsReady] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -67,13 +73,15 @@ export function OrderSalesReport({
       compareMode,
       branchId,
       agentId,
+      status,
       search,
       page,
       pageSize,
     }),
-    [range, compareMode, branchId, agentId, search, page, pageSize],
+    [range, compareMode, branchId, agentId, status, search, page, pageSize],
   );
 
+  const invalidateReport = useInvalidateOrderSalesReportQuery();
   const optionsQuery = useOrderSalesReportOptionsQuery(userId);
   const reportQuery = useOrderSalesReportQuery(userId, filters);
 
@@ -178,7 +186,13 @@ export function OrderSalesReport({
   }
 
   return (
-    <div className="space-y-5" aria-busy={reportQuery.isFetching}>
+    <div data-sales-report className="space-y-5" aria-busy={reportQuery.isFetching}>
+      <ReportPrintHeader
+        logoUrl={logoUrl}
+        filters={reportQuery.data.filters}
+        comparison={reportQuery.data.comparison}
+        options={optionsQuery.data}
+      />
       {reportQuery.isError && (
         <p
           className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
@@ -192,6 +206,11 @@ export function OrderSalesReport({
         compareMode={compareMode}
         branchId={branchId}
         agentId={agentId}
+        status={status}
+        onStatus={(value) => {
+          setStatus(value);
+          setPage(1);
+        }}
         options={optionsQuery.data}
         exporting={exporting}
         onPreset={setPreset}
@@ -218,15 +237,16 @@ export function OrderSalesReport({
         onExport={() => {
           void exportCsv();
         }}
+        printDisabled={reportQuery.isFetching || reportQuery.isPlaceholderData || searchInput.trim() !== search || !chartsReady}
         onPrint={() => window.print()}
       />
       {reportQuery.isFetching && (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="text-sm text-muted-foreground print:hidden" role="status">
           Updating report…
         </p>
       )}
       {optionsQuery.isError && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm print:hidden">
           <p className="text-destructive" role="alert">
             Branch and agent filters could not be loaded.
           </p>
@@ -242,7 +262,7 @@ export function OrderSalesReport({
           </Button>
         </div>
       )}
-      <p className="text-xs leading-5 text-muted-foreground">
+      <p className="text-xs leading-5 text-muted-foreground" data-report-methodology>
         Sales use completion date; other orders use the date they were placed.
         Collections, down payments, and refunds use their transaction dates.
         Gross profit is shown only when every completed item has a recorded
@@ -250,9 +270,11 @@ export function OrderSalesReport({
         until settlement is recorded.
       </p>
       <ReportSummary summary={reportQuery.data.summary} />
-      <ReportCharts summary={reportQuery.data.summary} />
+      <ReportCharts summary={reportQuery.data.summary} onReady={setChartsReady} />
       <ReportLedger
         ledger={reportQuery.data.ledger}
+        printPage={reportQuery.data.filters.page}
+        printPageSize={reportQuery.data.filters.pageSize}
         page={page}
         pageSize={pageSize}
         search={searchInput}
@@ -263,9 +285,7 @@ export function OrderSalesReport({
           setPage(1);
         }}
         onSearch={setSearchInput}
-        onPaymentRecorded={async () => {
-          await reportQuery.refetch();
-        }}
+        onLedgerChanged={invalidateReport}
       />
     </div>
   );
