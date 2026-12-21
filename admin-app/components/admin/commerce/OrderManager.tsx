@@ -136,7 +136,7 @@ export function OrderManager({
               <header className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 id={`order-heading-${order.id}`} className="text-lg font-semibold">{order.order_number}</h2>
+                    <h2 id={`order-heading-${order.id}`} className="text-lg font-semibold">{order.order_number} {order.order_number.startsWith("HIST-") && <span className="text-xs font-medium text-muted-foreground">Historical</span>}</h2>
                     <p className="break-words text-sm">{order.customer_name}</p>
                   </div>
                   <p className="mt-1 break-words text-sm text-muted-foreground">

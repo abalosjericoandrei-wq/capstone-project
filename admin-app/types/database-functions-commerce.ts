@@ -15,6 +15,10 @@ type OrderHandoverRpcArgs = {
 };
 
 export type DatabaseCommerceFunctions = {
+  legacy_contacts: { Args: { q: string; page_number: number }; Returns: Json };
+  legacy_options: { Args: Record<PropertyKey, never>; Returns: Json };
+  legacy_ledger: { Args: { f: Json }; Returns: Json };
+  save_legacy_entry: { Args: { d: Json }; Returns: string };
   admin_product_variants: {
     Args: Record<PropertyKey, never>;
     Returns: ProductVariant[];

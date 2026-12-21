@@ -50,7 +50,7 @@ export function ReportLedger({
 
   const orderInfo = (order: ReportOrder) => (
     <div className="min-w-0 [overflow-wrap:anywhere]">
-      <p className="font-medium">{order.order_number}</p>
+      <p className="font-medium">{order.order_number} {order.order_number.startsWith("HIST-") && <span className="text-xs font-medium text-muted-foreground">Historical</span>}</p>
       <p className="text-xs text-muted-foreground">
         {formatReportDateTime(order.completed_at ?? order.created_at)}
       </p>

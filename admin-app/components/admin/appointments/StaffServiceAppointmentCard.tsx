@@ -115,7 +115,7 @@ export function StaffServiceAppointmentCard({
   const cardSummary = (
     <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
       <div className="min-w-0">
-        <h2 className="break-words font-semibold">{appointment.appointment_number} {' / '} {appointment.customer_name}</h2>
+        <h2 className="break-words font-semibold">{appointment.appointment_number} {appointment.appointment_number.startsWith("HIST-") && <span className="text-xs font-medium text-muted-foreground">Historical</span>} {' / '} {appointment.customer_name}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {summarySlot ? (
             <>
