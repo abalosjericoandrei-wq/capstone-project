@@ -30,8 +30,9 @@ interface StorefrontShellProps {
 const sectionLinks = [
   { name: "Home", href: "/" },
   { name: "Catalog", href: "/catalog" },
-  { name: "Installments", href: "/#installments" },
+  // { name: "Installments", href: "/#installments" },
   { name: "Parts & Service", href: "/#services" },
+  { name: "About", href: "/#about-njet" },
   { name: "Branches", href: "/#branches" },
 ];
 
@@ -60,7 +61,7 @@ export function StorefrontShell({
   useEffect(() => {
     if (pathname !== "/") return;
     const id = window.location.hash.slice(1);
-    if (!["installments", "services", "branches"].includes(id)) return;
+    if (!["installments", "services", "about-njet", "branches"].includes(id)) return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(id)?.scrollIntoView();
     });
@@ -123,7 +124,8 @@ export function StorefrontShell({
           )}
         </div>
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
-          <SmartLink prefetch={false}
+          <SmartLink
+            prefetch={false}
             href="/"
             className="flex min-w-0 items-center gap-2 text-base font-semibold leading-none tracking-tight sm:text-lg"
           >
@@ -149,7 +151,8 @@ export function StorefrontShell({
             {sectionLinks.map(({ name, href }) => {
               const active = href === activeLink;
               return (
-                <SmartLink prefetch={false}
+                <SmartLink
+                  prefetch={false}
                   key={href}
                   href={href}
                   scroll={true}
@@ -235,14 +238,16 @@ export function StorefrontShell({
               <UserNav user={displayUser} showHelp />
             ) : (
               <div className="flex shrink-0 items-center gap-1">
-                <SmartLink prefetch={false}
+                <SmartLink
+                  prefetch={false}
                   href="/login"
                   showPending
                   className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium hover:bg-accent"
                 >
                   Sign in
                 </SmartLink>
-                <SmartLink prefetch={false}
+                <SmartLink
+                  prefetch={false}
                   href="/register"
                   className="inline-flex min-h-10 items-center rounded-md bg-primary-action px-3 text-sm font-medium text-primary-foreground hover:bg-primary-action-hover"
                 >

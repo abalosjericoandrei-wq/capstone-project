@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-const sections = ["installments", "services", "branches"] as const;
+const sections = ["services", "about-njet", "branches"] as const;
 const subscribeToNothing = () => () => {};
 
 function subscribe(onChange: () => void) {
