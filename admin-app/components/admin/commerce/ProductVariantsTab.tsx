@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { ProductTable, ProductStatus, productPageSize as pageSize } from "./ProductTable";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Search } from "lucide-react";
 import { CatalogThumbnail } from "@/components/admin/commerce/CatalogThumbnail";
 import { VariantEditor } from "@/components/admin/commerce/VariantEditor";
@@ -26,16 +28,37 @@ export function ProductVariantsTab({
   canManageProducts: boolean;
 }) {
   const [selected, setSelected] = useState<{
-    product: AdminCatalogProduct;
+    product?: AdminCatalogProduct;
     variant?: AdminCatalogVariant;
   } | null>(null);
-  const closeModal = () => setSelected(null);
+  const trigger = useRef<HTMLElement>(null);
+  const [page, setPage] = useState(1);
+  const open = selected !== null && canManageProducts;
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = previous; };
+  }, [open]);
+
+  function closeModal() {
+    setSelected(null);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const categoryById = new Map(
     categories.map((category) => [category.id, category]),
   );
   const normalizedSearch = search.trim().toLowerCase();
+  const byProduct = new Map<string, AdminCatalogVariant[]>();
+  for (const variant of variants) {
+    const group = byProduct.get(variant.product_id);
+    if (group) group.push(variant);
+    else byProduct.set(variant.product_id, [variant]);
+  }
   const filteredProducts = products.flatMap((product) => {
     if (categoryFilter !== "all" && product.category_id !== categoryFilter)
       return [];
@@ -43,9 +66,7 @@ export function ProductVariantsTab({
     const productMatches = [product.name, product.slug, categoryName].some(
       (value) => value.toLowerCase().includes(normalizedSearch),
     );
-    const productVariants = variants.filter(
-      (variant) => variant.product_id === product.id,
-    );
+    const productVariants = byProduct.get(product.id) ?? [];
     const filteredVariants =
       !normalizedSearch || productMatches
         ? productVariants
@@ -60,199 +81,88 @@ export function ProductVariantsTab({
       return [];
     return [{ product, variants: filteredVariants }];
   });
-  const filteredVariantCount = filteredProducts.reduce(
-    (count, entry) => count + entry.variants.length,
-    0,
+  const rows = filteredProducts.flatMap(({ product, variants }) =>
+    variants.map((variant) => ({ product, variant })),
   );
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const current = Math.min(page, pages);
+  const from = (current - 1) * pageSize;
+  const product = selected?.product;
 
   return (
     <div className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold">Product variants</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage variant names, pricing, images, and specifications separately
-          from the catalog.
-        </p>
-      </header>
-      {!products.length ? (
-        <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
-          Create a product before adding variants.
-        </p>
-      ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.4fr)]">
-            <Input
-              label="Search variants"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Product, variant, SKU, or specification"
-              leadingIcon={<Search className="size-4" aria-hidden="true" />}
-            />
-            <Select
-              label="Category"
-              value={categoryFilter}
-              onValueChange={(value) => setCategoryFilter(value)}
-            >
-              <option value="all">All categories</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Showing {filteredVariantCount} variants in {filteredProducts.length}{" "}
-            products
-          </p>
-          {filteredProducts.length ? (
-            filteredProducts.map(({ product, variants: productVariants }) => {
-              return (
-                <section
-                  key={product.id}
-                  className="rounded-xl border bg-card p-4 sm:p-5"
-                >
-                  <header className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <CatalogThumbnail src={product.imageUrl} size={40} />
-                      <div className="min-w-0 wrap-anywhere">
-                        <h3 className="font-semibold">{product.name}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {productVariants.length}{" "}
-                          {productVariants.length === 1 ? "variant" : "variants"}
-                        </p>
-                      </div>
-                    </div>
-                    {canManageProducts && (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setSelected({ product })}
-                          className="hidden md:inline-flex"
-                        >
-                          <Plus className="mr-2 size-4" aria-hidden="true" />
-                          Add variant
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setSelected({ product })}
-                          className="md:hidden"
-                        >
-                          <Plus className="size-4" aria-hidden="true" />
-                        </Button>
-                      </>
-                    )}
-                  </header>
-                  {productVariants.length > 0 && (
-                    <ul className="mt-4 divide-y rounded-lg border">
-                      {productVariants.map((variant) => (
-                        <li
-                          key={variant.id}
-                          className="flex items-start gap-3 p-3 md:items-center"
-                        >
-                          <CatalogThumbnail src={variant.imageUrl ?? product.imageUrl} size={48} />
-                          <div className="min-w-0 flex-1 wrap-anywhere">
-                            <p className="font-medium">
-                              {variant.name} · {formatPhp(variant.price_minor)}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {variant.sku} · Reservation{" "}
-                              {formatPhp(variant.reservation_minor)} · Home
-                              Credit downpayment{" "}
-                              {formatPhp(variant.home_credit_downpayment_minor)}{" "}
-                              ·
-                              {variant.active ? (
-                                <span className="text-primary/90  px-2 py-1 text-xs rounded">
-                                  Active
-                                </span>
-                              ) : (
-                                <span className="text-muted  px-2 py-1 text-xs rounded">
-                                  Inactive
-                                </span>
-                              )}
-                            </p>
-                            {variant.specifications &&
-                              Object.keys(variant.specifications).length >
-                                0 && (
-                                <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                  {Object.entries(variant.specifications).map(
-                                    ([name, value]) => (
-                                      <div key={name} className="flex min-w-0 flex-wrap gap-x-1">
-                                        <dt className="font-medium">{name}:</dt>
-                                        <dd className="text-muted-foreground">
-                                          {value}
-                                        </dd>
-                                      </div>
-                                    ),
-                                  )}
-                                </dl>
-                              )}
-                          </div>
-                          {canManageProducts && (
-                            <>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  setSelected({ product, variant })
-                                }
-                                className="hidden shrink-0 md:inline-flex"
-                              >
-                                <Pencil
-                                  className="mr-2 size-4"
-                                  aria-hidden="true"
-                                />
-                                Edit variant
-                              </Button>
-
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  setSelected({ product, variant })
-                                }
-                                className="shrink-0 md:hidden"
-                              >
-                                <Pencil className="size-4" aria-hidden="true" />
-                              </Button>
-                            </>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              );
-            })
-          ) : (
-            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-              No variants match this search and category.
-            </p>
-          )}
-        </div>
-      )}
-      <Modal
-        open={selected !== null}
-        title={selected?.variant ? "Edit variant" : "Add variant"}
-        size="wide"
-        onClose={closeModal}
-      >
-        {selected && (
-          <VariantEditor
-            key={selected.variant?.id ?? `${selected.product.id}-new`}
-            productId={selected.product.id}
-            isEbike={selected.product.product_type === "ebike"}
-            productImagePath={selected.product.image_path}
-            variant={selected.variant}
-            onCancel={closeModal}
-            onSaved={closeModal}
-          />
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Product variants</h2>
+        {canManageProducts && (
+          <Button type="button" disabled={!products.length} aria-haspopup="dialog"
+            onClick={(event) => { trigger.current = event.currentTarget; setSelected({}); }}>
+            <Plus className="mr-2 size-4" aria-hidden="true" />Add variant
+          </Button>
         )}
-      </Modal>
+      </header>
+      <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[1fr_minmax(12rem,30%)] sm:p-4">
+        <Input label="Search variants" type="search" value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+          placeholder="Product, variant, SKU, or specification"
+          leadingIcon={<Search className="size-4" aria-hidden="true" />} />
+        <Select label="Category" value={categoryFilter}
+          onValueChange={(value) => { setCategoryFilter(value); setPage(1); }}>
+          <option value="all">All categories</option>
+          {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </Select>
+      </div>
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {rows.length} {rows.length === 1 ? "variant" : "variants"} · {filteredProducts.length} matching {filteredProducts.length === 1 ? "product" : "products"}
+      </p>
+      <ProductTable
+        showPrice
+        canManage={canManageProducts}
+        page={current}
+        total={rows.length}
+        onPageChange={setPage}
+        empty={!products.length ? "Create a product before adding variants."
+          : !variants.length ? "No variants yet." : "No variants match this search and category."}
+        rows={rows.slice(from, from + pageSize).map(({ product, variant }) => {
+          function edit(triggerElement: HTMLElement) {
+            trigger.current = triggerElement;
+            setSelected({ product, variant });
+          }
+          return {
+            id: variant.id,
+            product,
+            variant,
+            price: formatPhp(variant.price_minor),
+            status: <ProductStatus positive={variant.active}>{variant.active ? "Active" : "Inactive"}</ProductStatus>,
+            onView: canManageProducts ? edit : undefined,
+            action: {
+              label: "Edit variant",
+              icon: <Pencil className="mr-2 size-4" aria-hidden="true" />,
+              run: edit,
+            },
+          };
+        })}
+      />
+      {open && (
+        <Modal open placement="right" title={selected.variant ? "Edit variant" : "Add variant"} onClose={closeModal}>
+          {!product ? (
+            <SearchableSelect label="Product" value="" browseOnFocus placeholder="Search products"
+              options={products.map(({ id, name, slug }) => ({ value: id, label: name + " · " + slug }))}
+              onChange={(id) => setSelected({ product: products.find((item) => item.id === id) })} />
+          ) : (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <CatalogThumbnail src={product.imageUrl} size={48} />
+                <p className="min-w-0 flex-1 font-semibold wrap-anywhere">{product.name}</p>
+                {!selected.variant && <Button type="button" variant="outline" size="sm" data-admin-cancel
+                  onClick={() => setSelected({})}>Change product</Button>}
+              </div>
+              <VariantEditor key={selected.variant?.id ?? product.id} productId={product.id}
+                isEbike={product.product_type === "ebike"} productImagePath={product.image_path}
+                variant={selected.variant} onCancel={closeModal} onSaved={closeModal} />
+            </>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

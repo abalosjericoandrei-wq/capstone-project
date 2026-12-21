@@ -42,7 +42,7 @@ export function WalkInSaleActions({
   }, [error]);
 
   return (
-    <footer className="mt-4 space-y-3 border-t border-stone-200/80 pt-4">
+    <footer className="mt-4 space-y-3 border-t pt-4">
       {error && (
         <div
           ref={errorRef}
@@ -62,22 +62,22 @@ export function WalkInSaleActions({
             </ul>
           )}
           {error.outcomeUncertain && (
-            <Link prefetch={true} href="/admin/orders" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+            <Link prefetch={false} href="/admin/orders" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
               View orders
             </Link>
           )}
         </div>
       )}
       {blockingReason && <p className="text-sm text-muted-foreground text-right" role="status">{blockingReason}</p>}
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+      <div className="flex flex-wrap gap-2">
         {busy ? (
           <Button type="button" variant="outline" disabled className="min-h-11">Cancel</Button>
         ) : (
           <Button variant="outline" asChild className="min-h-11">
-            <Link prefetch={true} href="/admin/orders">Cancel</Link>
+            <Link prefetch={false} href="/admin/orders">Cancel</Link>
           </Button>
         )}
-        <Button type="submit" className="min-h-11" loading={busy} disabled={Boolean(blockingReason)}>
+        <Button type="submit" className="min-h-11 flex-1" loading={busy} disabled={Boolean(blockingReason)}>
           Complete sale
         </Button>
       </div>

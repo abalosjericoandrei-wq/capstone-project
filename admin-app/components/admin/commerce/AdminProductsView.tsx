@@ -12,8 +12,8 @@ export function AdminProductsView() {
     return <p role="alert" className="text-sm text-muted-foreground">You do not have permission to view Products &amp; stock.</p>;
   }
   return (
-    <div className="space-y-6">
-      <header>
+    <div className="relative space-y-4">
+      <header className="lg:pr-56">
         <AdminPageHeader eyebrow="Sales & Inventory" title="Products & stock" subtitle="Manage product categories and subcategories, images, variants, serial-tracked e-bikes, batch stock, transfers, and movement logs." />
       </header>
       <ProductsContent />

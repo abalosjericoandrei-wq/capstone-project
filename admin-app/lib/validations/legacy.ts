@@ -93,7 +93,7 @@ export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revisio
 const option = z.object({id:z.string().uuid(),name:z.string()});
 export const optionsSchema = z.object({
   cutoff:z.string().nullable(),branches:z.array(option),variants:z.array(option),
-  staff:z.array(option.extend({branch:z.string().nullable(),technician:z.boolean()})),
+  staff:z.array(option.extend({branch:z.string().nullable(),technician:z.boolean(),onCall:z.boolean().default(false)})),
   customers:z.array(z.object({id:z.string().nullable(),offline:z.string().nullable(),name:z.string(),phone:z.string(),address:z.string()})),
 });
 export type Options = z.infer<typeof optionsSchema>;

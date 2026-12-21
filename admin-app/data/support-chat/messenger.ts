@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { isMessengerEnabled } from '@/data/support-chat/messenger-setting';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createServiceClient } from '@/data/supabase/service';
@@ -64,14 +65,20 @@ export async function deleteMessengerImages(paths: string[]) {
 
 async function storeMessage(supabase: ServiceClient, args: StoreMessage) {
   const { data, error } = await supabase.rpc('support_chat_store_messenger_message', args).single();
-  if (error || !data) throw error ?? new Error('Messenger message could not be recorded.');
+  if (error || !data) {
+    if (!await isMessengerEnabled()) {
+      await removeImages(supabase,args.p_image_paths);
+      return null;
+    }
+    throw error ?? new Error('Messenger message could not be recorded.');
+  }
   await removeImages(supabase, args.p_image_paths.filter((path) => !data.image_paths.includes(path)));
   return data.message_id;
 }
 
 async function archiveImages(supabase: ServiceClient, mid: string, urls: string[]) {
   if (!urls.length) return [];
-  const prefix = 'received/' + createHash('sha256').update(mid).digest('hex');
+  const prefix = 'received/' + createHash('sha256').update(mid).digest('hex') + '-' + randomUUID();
   const paths: string[] = [];
   const bucket = supabase.storage.from(MESSENGER_IMAGE_BUCKET);
   for (let start = 0; start < urls.length; start += 4) {
@@ -89,6 +96,7 @@ async function archiveImages(supabase: ServiceClient, mid: string, urls: string[
 }
 
 export async function receiveMessengerMessage(message: MessengerEvent) {
+  if (!await isMessengerEnabled()) return;
   const supabase = createServiceClient();
   const { data: seen, error: lookupError } = await supabase
     .from('support_chat_messages').select('image_paths').eq('external_message_id', message.mid).maybeSingle();
@@ -134,6 +142,10 @@ async function deliverMessengerReply(
     await removeImages(supabase, imagePaths);
     return { success: false, error: 'Messenger sending is not configured.' } as const;
   }
+  if (!await isMessengerEnabled()) {
+    await removeImages(supabase,imagePaths);
+    return { success:false,error:'Facebook Messenger integration is disabled.' } as const;
+  }
   let mid: string;
   try {
     const response = await fetch(graphUrl('me/messages', token), {
@@ -175,6 +187,7 @@ async function deliverMessengerReply(
       p_avatar: null, p_sender_role: 'staff', p_image_paths: imagePaths,
       p_staff_id: staff.id, p_staff_name: staff.full_name?.trim().slice(0, 120) || 'Staff',
     });
+    if (!messageId) throw new Error('Messenger integration paused after delivery.');
     return { success: true, data: { messageId } } as const;
   } catch {
     return { success: false, error: 'Messenger accepted the reply, but it could not be saved in the inbox. Do not resend it.' } as const;
@@ -196,6 +209,7 @@ export async function sendMessengerPhoto(thread: MessengerThread, staff: Staff, 
   const supabase = createServiceClient();
   const bucket = supabase.storage.from(MESSENGER_IMAGE_BUCKET);
   try {
+    if (!await isMessengerEnabled()) return {success:false,error:'Facebook Messenger integration is disabled.'} as const;
     const token = process.env.META_PAGE_ACCESS_TOKEN;
     if (!token || !thread.messenger_psid) {
       return { success: false, error: 'Messenger sending is not configured.' } as const;

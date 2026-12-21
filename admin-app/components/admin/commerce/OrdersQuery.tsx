@@ -7,7 +7,7 @@ import { OrdersFilters } from '@/components/admin/commerce/OrdersFilters';
 import { OrdersLoadingSkeleton } from '@/components/admin/commerce/OrdersLoadingSkeleton';
 import { OrdersPageHeader } from '@/components/admin/commerce/OrdersPageHeader';
 import { Button } from '@/components/ui/Button';
-import { AdminPagination } from '@/components/admin/AdminPagination';
+import { TablePagination } from '@/components/ui/TablePagination';
 import {
   AdminOrdersQueryError,
   useCommerceOrdersQuery,
@@ -64,9 +64,9 @@ export function OrdersQuery({
       <Link prefetch={false} href="/admin/orders/new">Create walk-in sale</Link>
     </Button>
   );
-  const header = <OrdersPageHeader connected={realtimeState === 'connected'} />;
+  const header = <OrdersPageHeader connected={realtimeState === 'connected'} action={createWalkIn} />;
   const orderFilters = <OrdersFilters branches={query.data?.branches ?? []}
-    counts={query.data?.counts} filters={filters} branchLocked={branchLocked} headerAction={createWalkIn} />;
+    counts={query.data?.counts} filters={filters} branchLocked={branchLocked} />;
 
   if (!query.data && query.isPending) {
     return (
@@ -85,7 +85,7 @@ export function OrdersQuery({
     return (
       <div className="space-y-3">
         {header}
-        {createWalkIn && <div className="flex justify-end">{createWalkIn}</div>}
+        {orderFilters}
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
           {message}
         </p>
@@ -96,7 +96,7 @@ export function OrdersQuery({
     );
   }
 
-  const { page, pageSize, totalCount, totalPages } = query.data.pagination;
+  const { page, pageSize, totalCount } = query.data.pagination;
   const updating = query.isPlaceholderData && query.isFetching;
   const pagingDisabled = query.isPlaceholderData || page !== filters.page;
 
@@ -104,32 +104,32 @@ export function OrdersQuery({
     <div className="space-y-4">
       {header}
       {orderFilters}
-      {query.isError && (
-        <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
-          {query.error instanceof AdminOrdersQueryError
-            ? query.error.message
-            : 'Orders could not be refreshed. Please try again.'}
-        </p>
-      )}
-      <OrderManager
-        orders={query.data.orders}
-        filters={filters}
-        canManage={canManage}
-        branchLocked={branchLocked}
-        isUpdating={updating}
-        onDataChanged={() => {
-          void query.invalidate();
-          void invalidateProducts();
-        }}
-      />
-      {totalCount > 0 && (
-        <AdminPagination label="Orders pagination" page={page} totalPages={totalPages}
-          disabled={pagingDisabled} onPage={navigateOrderPage}>
-          <p className="text-sm text-muted-foreground">
-            Showing {(page - 1) * pageSize + 1}{'\u2013'}{Math.min(page * pageSize, totalCount)} of {totalCount} {totalCount === 1 ? 'order' : 'orders'}
+      <section aria-label="Order results" className="min-w-0 space-y-4">
+        {query.isError && (
+          <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+            {query.error instanceof AdminOrdersQueryError
+              ? query.error.message
+              : 'Orders could not be refreshed. Please try again.'}
           </p>
-        </AdminPagination>
-      )}
+        )}
+        <OrderManager
+          orders={query.data.orders}
+          filters={filters}
+          canManage={canManage}
+          branchLocked={branchLocked}
+          isUpdating={updating}
+          onDataChanged={() => {
+            void query.invalidate();
+            void invalidateProducts();
+          }}
+        />
+        {totalCount > 0 && (
+          <nav aria-label="Orders pagination" aria-busy={pagingDisabled}>
+            <TablePagination page={page} pageSize={pageSize} total={totalCount} itemName="order"
+              disabled={pagingDisabled} onPageChange={navigateOrderPage} />
+          </nav>
+        )}
+      </section>
     </div>
   );
 }

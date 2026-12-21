@@ -3,9 +3,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
+import { TableMessage } from "../AdminTable";
+import { Modal } from "@/components/ui/Modal";
+import { OrderResults, getOrderDisplayStatus } from "./OrderResults";
 import type {
   StaffOrderSummary,
 } from "@/data/commerce/admin-orders";
@@ -14,10 +16,8 @@ import {
   type OrderMutationAction,
   type OrderMutationOptions,
 } from "@/components/admin/commerce/OrderDetailsPanel";
-import { useRevealOrderAction } from '@/components/admin/commerce/useRevealOrderAction';
 import { OrderStatusBadge } from "@/components/commerce/OrderStatusBadge";
 import { Button } from "@/components/ui/Button";
-import { OrderNextStep } from "@/components/admin/commerce/OrderNextStep";
 import { useCommerceOrderDetailsQuery } from "@/data/commerce/admin-orders-client";
 import { formatPhp } from "@/lib/commerce";
 import type { OrderFilters } from "@/lib/validations/order-filters";
@@ -47,9 +47,11 @@ export function OrderManager({
     mutation: OrderMutationAction;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
-  const details = useCommerceOrderDetailsQuery(expandedOrderId, canManage);
-  const expandedCardRef = useRevealOrderAction<HTMLElement>(expandedOrderId, 'container');
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [selection, setSelection] = useState<StaffOrderSummary | null>(null);
+  const selectedOrder = orders.find(order => order.id === selection?.id) ?? selection;
+  const details = useCommerceOrderDetailsQuery(selection?.id ?? null, canManage);
 
   const updateOrder = async (
     orderId: string,
@@ -89,123 +91,69 @@ export function OrderManager({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-4" aria-busy={isUpdating}>
-        {isUpdating && (
-          <p className="text-sm text-muted-foreground" role="status">
-            Updating orders…
-          </p>
-        )}
-        {error && (
-          <p
-            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-        {!orders.length && !isUpdating && (
-          <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-            {filters.q || filters.status || (!branchLocked && filters.branch)
-              ? "No orders match the selected filters."
-              : "No orders in this status."}
-          </p>
-        )}
-        {orders.map((order) => {
-          const storeDue =
-            order.payment_method === "home_credit"
-              ? 0
-              : order.balance_due_minor +
-                (order.payment_method === "online"
-                  ? 0
-                  : order.reservation_due_minor);
-          const fulfillmentStage = order.status === "confirmed" &&
-            (order.fulfillment_status === "ready_for_pickup" || order.fulfillment_status === "out_for_delivery")
-            ? order.fulfillment_status : null;
-          const isExpanded = expandedOrderId === order.id;
-          const nextStep = isExpanded ? null : order.nextStep;
-          const detailsId = `order-details-${order.id}`;
-          return (
-            <article
-              key={order.id}
-              ref={isExpanded ? expandedCardRef : undefined}
-              tabIndex={isExpanded ? -1 : undefined}
-              aria-labelledby={`order-heading-${order.id}`}
-              className="scroll-mt-[calc(4rem+1.5rem)] rounded-xl border bg-card p-4 focus:outline-none sm:p-5"
-            >
-              <header className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <h2 id={`order-heading-${order.id}`} className="text-lg font-semibold">{order.order_number} {order.order_number.startsWith("HIST-") && <span className="text-xs font-medium text-muted-foreground">Historical</span>}</h2>
-                    <p className="break-words text-sm">{order.customer_name}</p>
-                  </div>
-                  <p className="mt-1 break-words text-sm text-muted-foreground">
-                    {order.order_source === "walk_in" ? "Walk-in" : "Online"} &middot; {order.fulfillment === "pickup" ? "Pickup" : "Delivery"}
-                    {order.branch_name ? " / " + order.branch_name : ""}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold">{formatPhp(order.total_minor)}</p>
-                </div>
-                <div className="min-w-0 space-y-1 sm:text-right">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <OrderStatusBadge status={fulfillmentStage ?? order.status} />
-                  </div>
-                  {fulfillmentStage === "out_for_delivery" && (order.delivery_rider_name || order.delivery_tracking_ref) && (
-                    <p className="break-words text-xs text-muted-foreground">
-                      {[order.delivery_rider_name && "Rider " + order.delivery_rider_name,
-                        order.delivery_tracking_ref && "Tracking " + order.delivery_tracking_ref].filter(Boolean).join(" / ")}
-                    </p>
-                  )}
-                  <Button
-                    variant="link"
-                    size="sm"
-                    type="button"
-                    aria-expanded={isExpanded}
-                    aria-controls={isExpanded ? detailsId : undefined}
-                    onClick={() =>
-                      setExpandedOrderId(isExpanded ? null : order.id)
-                    }
-                    className="min-h-11 w-full justify-between px-0 text-sm font-medium sm:w-auto sm:gap-2"
-                  >
-                    {isExpanded ? "Hide details" : "View details"}
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
-                    />
-                  </Button>
-                </div>
-              </header>
-              {nextStep && <OrderNextStep label={nextStep} />}
-
-              {order.status === "cancelled" && order.cancellation_reason && (
-                <div className="mt-3"><CancellationReason reason={order.cancellation_reason} /></div>
-              )}
-              {isExpanded && details.isPending && <p role="status">Loading order details...</p>}
-              {isExpanded && details.isError && (
-                <div className="space-y-2" role="alert">
-                  <p className="text-sm text-destructive">{details.error.message}</p>
-                  <Button type="button" variant="outline" onClick={() => void details.refetch()}>Retry</Button>
-                </div>
-              )}
-              {isExpanded && details.data && (
-                <OrderDetailsPanel
-                  key={order.id + ":" + order.branch_id + ":" + order.status}
-                  order={details.data}
-                  storeDue={storeDue}
-                  canManage={canManage}
-                  busyAction={
-                    pendingAction?.orderId === order.id
-                      ? pendingAction.mutation
-                      : null
-                  }
-                  isAnyOrderBusy={pendingAction !== null}
-                  onUpdateOrder={(action, mutation, options) => updateOrder(order.id, action, mutation, options)}
-                  onDataChanged={onDataChanged}
-                />
-              )}
-            </article>
-          );
-        })}
-      </div>
+    <div ref={resultsRef} tabIndex={-1} aria-busy={isUpdating} className="focus:outline-none">
+      {isUpdating && <p className="px-3 py-2 text-sm text-muted-foreground" role="status">Updating orders...</p>}
+      {!orders.length && !isUpdating && (
+        <TableMessage>
+          {filters.q || filters.status || filters.startDate || filters.endDate || (!branchLocked && filters.branch)
+            ? "No orders match the selected filters." : "No orders in this status."}
+        </TableMessage>
+      )}
+      {orders.length > 0 && <OrderResults orders={orders} onView={(order, trigger) => {
+        triggerRef.current = trigger;
+        setError(null);
+        setSelection(order);
+      }} />}
+      {selectedOrder && (
+        <Modal open placement="right" title={selectedOrder.order_number}
+          onClose={() => {
+            if (pendingAction !== null) return;
+            setSelection(null);
+            window.requestAnimationFrame(() => {
+              const trigger = triggerRef.current;
+              (trigger?.isConnected && trigger.getClientRects().length ? trigger : resultsRef.current)?.focus({ preventScroll: true });
+            });
+          }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div>
+              <p className="font-medium">{selectedOrder.customer_name}</p>
+              <p className="text-muted-foreground">{selectedOrder.branch_name} &middot; {formatPhp(selectedOrder.total_minor)}</p>
+            </div>
+            <OrderStatusBadge status={getOrderDisplayStatus(selectedOrder)} compact />
+          </div>
+          {selectedOrder.order_number.startsWith("HIST-") && <p className="mt-2 text-xs text-muted-foreground">Historical order</p>}
+          {(selectedOrder.delivery_rider_name || selectedOrder.delivery_tracking_ref) && (
+            <p className="mt-2 break-words text-xs text-muted-foreground">
+              {[selectedOrder.delivery_rider_name && "Rider " + selectedOrder.delivery_rider_name,
+                selectedOrder.delivery_tracking_ref && "Tracking " + selectedOrder.delivery_tracking_ref].filter(Boolean).join(" / ")}
+            </p>
+          )}
+          {selectedOrder.status === "cancelled" && selectedOrder.cancellation_reason && (
+            <div className="mt-3"><CancellationReason reason={selectedOrder.cancellation_reason} /></div>
+          )}
+          {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
+          {details.isPending && <p className="mt-3 text-sm text-muted-foreground" role="status">Loading order details...</p>}
+          {details.isError && (
+            <div className="mt-3 space-y-2" role="alert">
+              <p className="text-sm text-destructive">{details.error.message}</p>
+              <Button type="button" variant="outline" onClick={() => void details.refetch()}>Retry</Button>
+            </div>
+          )}
+          {details.data && !details.isError && (
+            <OrderDetailsPanel
+              key={details.data.id + ":" + details.data.branch_id + ":" + details.data.status}
+              order={details.data}
+              storeDue={details.data.payment_method === "home_credit" ? 0 : details.data.balance_due_minor +
+                (details.data.payment_method === "online" ? 0 : details.data.reservation_due_minor)}
+              canManage={canManage}
+              busyAction={pendingAction?.orderId === selectedOrder.id ? pendingAction.mutation : null}
+              isAnyOrderBusy={pendingAction !== null}
+              onUpdateOrder={(action, mutation, options) => updateOrder(selectedOrder.id, action, mutation, options)}
+              onDataChanged={onDataChanged}
+            />
+          )}
+        </Modal>
+      )}
     </div>
   );
 }

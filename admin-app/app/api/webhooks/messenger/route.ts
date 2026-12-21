@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { parseMessengerEvent } from '@/lib/support-chat/messenger-event';
+import { isMessengerEnabled } from '@/data/support-chat/messenger-setting';
 import { receiveMessengerMessage } from '@/data/support-chat/messenger';
 
 const envelopeSchema = z.object({
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
   if (!envelope.success) return new Response(null, { status: 400 });
 
   try {
+    if (!await isMessengerEnabled()) return new Response(null, { status: 200 });
     const pageId = process.env.META_PAGE_ID;
     for (const entry of envelope.data.entry) {
       if (pageId && entry.id !== pageId) continue;
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
     }
     return new Response(null, { status: 200 });
   } catch {
+    try { if (!await isMessengerEnabled()) return new Response(null, { status: 200 }); } catch {}
     return new Response(null, { status: 500 });
   }
 }

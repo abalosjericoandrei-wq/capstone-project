@@ -10,17 +10,17 @@ export const adminSystemSettingsQueryKey = [
 
 export class AdminSystemSettingsQueryError extends Error {}
 
-export function useAdminSystemSettingsQuery(userId: string) {
+export function useAdminSystemSettingsQuery(userId: string, category: "business"|"checkout"|"payments"|"policies") {
   return useQuery({
-    queryKey: [...adminSystemSettingsQueryKey, userId],
+    queryKey: [...adminSystemSettingsQueryKey, userId,category],
     queryFn: async () => {
-      const result = await getAdminSystemSettingsAction();
+      const result = await getAdminSystemSettingsAction(category);
       if (!result.success) throw new AdminSystemSettingsQueryError(result.error);
       return result.data;
     },
     retry: false,
-    refetchOnMount: 'always',
-    staleTime: 30_000,
+    refetchOnMount: true,
+    staleTime: 5 * 60_000,
     gcTime: Infinity,
   });
 }

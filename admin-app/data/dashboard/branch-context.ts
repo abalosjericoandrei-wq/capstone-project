@@ -22,6 +22,9 @@ export async function getDashboardBranchContext(
   profile: UserProfile,
   requestedBranchId?: string
 ): Promise<DashboardBranchContext> {
+  if (profile.role === 'technician') {
+    return {branches:[],selectedBranchId:null,selectedBranchName:'All branches',canSelectBranch:false,error:null};
+  }
   const isBranchScopedStaff = profile.scope === 'staff' && !profile.is_full_access;
   if (isBranchScopedStaff) {
     return {

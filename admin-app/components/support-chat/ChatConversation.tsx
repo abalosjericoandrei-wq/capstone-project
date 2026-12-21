@@ -5,6 +5,7 @@ import {
   useEffect,
   useState,
   useRef,
+  type ReactNode,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Check, LoaderCircle } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
   deleteSupportChatMessageAction,
   setSupportChatStatusAction,
 } from '@/data/actions/support-chat';
+import { useMessengerEnabled } from '@/data/support-chat/messenger-settings-client';
 import { ChatComposer } from '@/components/support-chat/ChatComposer';
 import { ChatMessageList } from '@/components/support-chat/ChatMessageList';
 import { useStaffChatRead } from '@/components/support-chat/useStaffChatRead';
@@ -35,6 +37,7 @@ interface ChatConversationProps {
   status?: 'open' | 'resolved';
   onStatusChange?: (status: 'open' | 'resolved') => void;
   fillHeight?: boolean;
+  conversationHeading?: ReactNode;
   onMessageRemoval?: (removed: SupportChatMessage, placeholder: SupportChatMessage) => (() => void) | undefined;
 }
 
@@ -47,8 +50,11 @@ export function ChatConversation({
   status = 'open',
   onStatusChange,
   fillHeight = false,
+  conversationHeading,
   onMessageRemoval,
 }: ChatConversationProps) {
+  const messenger = useMessengerEnabled(userId,mode==='staff' && channel==='messenger');
+  const messengerReadOnly = mode==='staff' && channel==='messenger' && (messenger.data!==true || messenger.isError);
   const client = useQueryClient();
   const cacheKey = ['staff-chat-messages', userId, threadId] as const;
   const { data: cachedMessages } = useQuery<SupportChatMessage[]>({ queryKey: cacheKey, enabled: false, staleTime: Infinity,
@@ -66,12 +72,11 @@ export function ChatConversation({
   }, [client, mode, threadId, userId]);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasOlder, setHasOlder] = useState(false);
-  const [sentMessageId, setSentMessageId] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [realtimeState, setRealtimeState] = useState<'connecting' | 'connected' | 'offline'>('connecting');
 
-  const conversationRef = useStaffChatRead(threadId, mode === 'staff' && channel !== 'staff_group' ? messages.at(-1)?.id : undefined);
+  const conversationRef = useStaffChatRead(threadId, mode === 'staff' && channel !== 'staff_group' && !messengerReadOnly ? messages.at(-1)?.id : undefined);
 
   const loadPage = useCallback((before?: SupportChatMessage, signal?: AbortSignal) =>
     loadChatMessagePage(mode, threadId, userId, before, signal), [mode, threadId, userId]);
@@ -220,14 +225,15 @@ export function ChatConversation({
   };
 
   return (
-    <section ref={conversationRef} className={`flex h-[min(70dvh,46rem)] flex-col overflow-hidden rounded-2xl border bg-background shadow-sm ${fillHeight ? 'max-lg:h-full max-lg:min-h-0 max-lg:flex-1' : ''}`}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
-        <div>
+    <section ref={conversationRef} className={`flex min-h-0 flex-col overflow-hidden bg-background ${fillHeight ? 'flex-1' : 'h-[min(70dvh,46rem)] rounded-2xl border shadow-sm'}`}>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2 sm:px-4">
+        {conversationHeading ?? <div>
           <p className="font-semibold">{mode === 'staff' ? 'Conversation' : 'Messages'}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {realtimeState === 'connected' ? 'Live updates on' : 'Reconnecting…'}
           </p>
-        </div>
+        </div>}
+        {mode === 'staff' && realtimeState === 'offline' && <p role="status" className="text-xs text-muted-foreground">Reconnecting...</p>}
         {mode === 'customer' && messengerUrl && (
           <a
             href={messengerUrl}
@@ -238,11 +244,12 @@ export function ChatConversation({
             Prefer Messenger?
           </a>
         )}
+        {mode === 'staff' && messengerReadOnly && messenger.data === false && <span className="rounded-md bg-muted px-2 py-1 text-xs">Messenger paused</span>}
         {mode === 'staff' && onStatusChange && (
           <Button variant={null} size={null}
             type="button"
             onClick={toggleStatus}
-            disabled={updatingStatus}
+            disabled={updatingStatus || messengerReadOnly}
             className="min-h-9 gap-2 rounded-full border px-3 hover:bg-accent disabled:opacity-60"
           >
             {updatingStatus ? (
@@ -273,21 +280,21 @@ export function ChatConversation({
         <ChatMessageList
           messages={messages}
           showStaffAvatars={channel === 'staff_group'}
-          sentMessageId={sentMessageId}
           mode={mode}
           userId={userId}
           hasOlder={hasOlder}
           loadingOlder={loadingOlder}
           onLoadOlder={() => void loadOlder()}
+          readOnly={messengerReadOnly}
           onDelete={(id, scope) => void deleteMessage(id, scope)}
         />
       )}
 
-      <ChatComposer threadId={threadId} userId={userId} canSendPhoto={mode === "staff" && channel === "messenger" && Boolean(userId)}
-        onError={setError} onSent={async (messageId) => {
-          setSentMessageId(messageId);
-          await loadLatest();
-        }} />
+      {messengerReadOnly ? <p role="status" className="border-t p-4 text-sm text-muted-foreground">
+        {messenger.isError ? 'Messenger integration status is unavailable. Sending is paused.' :
+          messenger.data===false ? 'Facebook Messenger integration is disabled. This conversation is read-only.' : 'Checking Messenger integration...'}
+      </p> : <ChatComposer enterToSend={mode === 'staff'} threadId={threadId} userId={userId} canSendPhoto={mode === "staff" && channel === "messenger" && Boolean(userId)}
+        onError={setError} onSent={async () => { await loadLatest(); }} />}
     </section>
   );
 }

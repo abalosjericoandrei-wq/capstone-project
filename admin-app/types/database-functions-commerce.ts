@@ -15,6 +15,7 @@ type OrderHandoverRpcArgs = {
 };
 
 export type DatabaseCommerceFunctions = {
+  messenger_integration_is_enabled: { Args: Record<PropertyKey, never>; Returns: boolean };
   legacy_contacts: { Args: { q: string; page_number: number }; Returns: Json };
   legacy_options: { Args: Record<PropertyKey, never>; Returns: Json };
   legacy_ledger: { Args: { f: Json }; Returns: Json };

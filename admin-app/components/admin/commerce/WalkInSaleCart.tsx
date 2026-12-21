@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import { WalkInThumbnail } from './WalkInThumbnail';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import type {
   WalkInCartLine,
@@ -11,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { ProductPrice } from '@/components/shop/ProductPrice';
 
 export function WalkInSaleCart({
+  couponInput,
   products,
   cart,
   totalMinor,
@@ -20,6 +23,7 @@ export function WalkInSaleCart({
   onRemove,
   onAssignUnit,
 }: {
+  couponInput: ReactNode;
   products: WalkInCatalogItem[];
   cart: WalkInCartLine[];
   totalMinor: number;
@@ -36,9 +40,9 @@ export function WalkInSaleCart({
   const assignedIds = new Set(cart.flatMap((line) => line.unitIds ?? []));
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+    <section className="space-y-3">
       <header className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Processing cart</h2>
+        <h2 className="font-semibold">Current sale</h2>
         <span className="text-sm text-muted-foreground">
           {cart.reduce((sum, item) => sum + item.quantity, 0)} items
         </span>
@@ -49,14 +53,15 @@ export function WalkInSaleCart({
             const product = productByVariant.get(line.variantId);
             return (
               <li key={line.variantId} className="space-y-2 py-3 first:pt-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex items-start gap-2">
+                  {product && <WalkInThumbnail product={product} small />}
+                  <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">
                       {product?.product_name ?? 'Product unavailable'}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {product
-                        ? `${product.variant_name} · ${product.sku}`
+                        ? `${product.variant_name} · ${product.sku} · ${formatPhp(product.price_minor)} each`
                         : 'Remove this item before completing the sale.'}
                     </p>
                   </div>
@@ -72,7 +77,7 @@ export function WalkInSaleCart({
                   </Button>
                 </div>
                 {product && (
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1">
                       <Button
                         type="button"
@@ -110,7 +115,7 @@ export function WalkInSaleCart({
                   </div>
                 )}
                 {product?.product_type === 'ebike' && (
-                  <div className="grid gap-3 rounded-lg border bg-background/60 p-3">
+                  <div className="grid gap-2">
                     {Array.from({ length: line.quantity }, (_, slot) => {
                       const selected = line.unitIds?.[slot] ?? '';
                       const excludedIds = new Set(Array.from(assignedIds).filter((id): id is string => id !== null && id !== selected));
@@ -133,23 +138,24 @@ export function WalkInSaleCart({
           })}
         </ul>
       ) : (
-        <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Add products from the catalog to start a sale.
         </p>
       )}
-      {discountTotal > 0 && (
-        <div className="space-y-2 border-t pt-3 text-sm">
-          <p className="flex justify-between">
-            <span>Items before discount</span>
-            <span className="tabular-nums">{formatPhp(totalMinor + discountTotal)}</span>
-          </p>
+      <div className="space-y-2 border-t pt-3 text-sm">
+        <p className="flex justify-between">
+          <span>Subtotal</span>
+          <span className="tabular-nums">{formatPhp(totalMinor + discountTotal)}</span>
+        </p>
+        {couponInput}
+        {discountTotal > 0 && (
           <p className="flex justify-between text-primary">
             <span>Discount</span>
             <span className="tabular-nums">-{formatPhp(discountTotal)}</span>
           </p>
-        </div>
-      )}
-      <div className="flex justify-between border-t pt-3 font-semibold">
+        )}
+      </div>
+      <div className="flex justify-between border-t pt-3 text-lg font-semibold">
         <span>Total</span>
         <span className="tabular-nums">{formatPhp(totalMinor)}</span>
       </div>

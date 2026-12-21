@@ -32,6 +32,7 @@ export type StaffServiceAppointment = Pick<
   | 'scheduled_at'
   | 'status'
   | 'cancellation_reason'
+  | 'created_at'
   | 'updated_at'
   | 'assigned_technician_id'
   | 'estimate_minor'
@@ -117,7 +118,7 @@ export async function getStaffServiceAppointments(
         id, appointment_number, customer_name, contact_number, branch_id, branch_name,
         service_mode, service_type, bike_make, bike_model, bike_serial_number,
         issue_description, address_line1, barangay, city, province, postal_code,
-        preferred_start_at, scheduled_at, status, cancellation_reason, updated_at, assigned_technician_id,
+        preferred_start_at, scheduled_at, status, cancellation_reason, created_at, updated_at, assigned_technician_id,
         estimate_minor, final_total_minor, work_summary, parts_replaced, work_completed_at, work_completed_by,
         payment_outcome, payment_method, payment_reference, paid_amount_minor, released_at, released_by,
         pending_cancellations:service_appointment_cancellation_requests()

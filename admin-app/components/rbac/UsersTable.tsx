@@ -88,10 +88,11 @@ export function UsersTable({
                       key={`${user.id}-${user.branch_id ?? ""}`}
                       user={user}
                       branches={branches}
+                      isTechnician={roles.some(role => role.id === user.role_id && role.slug === "technician")}
                     />
                   ) : (
                     <span className="text-sm text-muted-foreground">
-                      {user.branch_name ?? "—"}
+                      {roles.some(role => role.id === user.role_id && role.slug === "technician") ? "All branches" : user.branch_name ?? "Unassigned"}
                     </span>
                   )}
                 </td>
@@ -157,11 +158,12 @@ export function UsersTable({
                     key={`${user.id}-${user.branch_id ?? ""}`}
                     user={user}
                     branches={branches}
+                      isTechnician={roles.some(role => role.id === user.role_id && role.slug === "technician")}
                     compact
                   />
                 ) : (
                   <span className="text-sm text-muted-foreground">
-                    {user.branch_name ?? "—"}
+                    {roles.some(role => role.id === user.role_id && role.slug === "technician") ? "All branches" : user.branch_name ?? "Unassigned"}
                   </span>
                 )}
               </div>

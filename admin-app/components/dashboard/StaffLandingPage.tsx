@@ -1,5 +1,6 @@
 "use client";
 
+import { TechnicianDashboard } from "./TechnicianDashboard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useSearchParams } from "next/navigation";
@@ -25,6 +26,11 @@ import { DashboardRealtimeRefresh } from "./DashboardRealtimeRefresh";
 import { StaffDashboardDataQuery } from "./StaffDashboardDataQuery";
 
 export function StaffLandingPage() {
+  const profile = useAdminProfile();
+  return profile.role === 'technician' ? <TechnicianDashboard /> : <BranchStaffLandingPage />;
+}
+
+function BranchStaffLandingPage() {
   const profile = useAdminProfile();
   const requestedBranchId = useSearchParams().get("branch");
   const query = useAdminDashboardQuery(profile, requestedBranchId);

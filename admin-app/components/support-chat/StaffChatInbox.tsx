@@ -2,7 +2,7 @@
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { LiveUpdatesStatus } from '@/components/realtime/LiveUpdatesStatus';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { createVisibleRefresh } from '@/data/visible-refresh';
@@ -10,6 +10,7 @@ import { subscribeStaffChatInbox } from '@/data/support-chat/staff-inbox-realtim
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { isCompleteInbox, staffInboxOptions, type InboxCursor, type InboxStatus } from '@/data/support-chat/staff-inbox-client';
 import { updateStaffChatPreview } from '@/data/support-chat/staff-inbox-preview';
+import { ConversationAvatar } from './ConversationAvatar';
 import { MessengerBadge } from '@/components/support-chat/MessengerBadge';
 import { ChatConversation } from '@/components/support-chat/ChatConversation';
 import { StaffInboxRow } from '@/components/support-chat/StaffInboxRow';
@@ -92,6 +93,7 @@ export function StaffChatInbox({ userId, initialThread }: {
   const selectedThread = selectedId === groupThread?.id ? groupThread
     : threads.find((thread) => thread.id === selectedId) ?? (linkedThread?.id === selectedId ? linkedThread : null);
   const selectThread = (thread: SupportChatThread) => {
+    setLinkedThread(thread);
     setSelectedId(thread.id);
     setShowMobileConversation(true);
   };
@@ -136,17 +138,18 @@ export function StaffChatInbox({ userId, initialThread }: {
   };
 
   return (
-    <div ref={viewportRef} className="mx-auto max-w-7xl max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:bottom-[var(--chat-viewport-bottom,0px)] max-lg:max-h-[calc(100dvh-4rem)] max-lg:z-30 max-lg:flex max-lg:flex-col max-lg:overflow-hidden max-lg:bg-background max-lg:p-4">
-      <header className={`${mobileConversationOpen ? 'max-lg:hidden' : ''} mb-6 flex shrink-0 flex-col gap-3 border-b pb-5 sm:mb-8 sm:flex-row sm:items-end sm:justify-between`}>
+    <div ref={viewportRef} className="mx-auto flex min-h-0 max-w-[100rem] flex-col lg:h-[calc(100dvh-8rem)] max-lg:fixed max-lg:inset-x-0 max-lg:top-16 max-lg:bottom-[var(--chat-viewport-bottom,0px)] max-lg:max-h-[calc(100dvh-4rem)] max-lg:z-30 max-lg:flex max-lg:flex-col max-lg:overflow-hidden max-lg:bg-background max-lg:p-3">
+      <header className={`${mobileConversationOpen ? 'max-md:hidden' : ''} mb-3 flex shrink-0 flex-wrap items-end justify-between gap-2`}>
         <div>
-          <AdminPageHeader eyebrow="Customers & Support" title="Customer chats" subtitle="Every permitted staff member can read the full conversation history." />
+          <AdminPageHeader eyebrow="Customers & Support" title="Customer chats" subtitle="Manage customer conversations and staff messages." />
         </div>
         <LiveUpdatesStatus connected={realtime === 'connected'} />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.5fr)] max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col">
-        <section className={`${mobileConversationOpen ? 'hidden lg:flex' : 'flex'} min-h-[26rem] flex-col overflow-hidden rounded-2xl border bg-card max-lg:min-h-0 max-lg:flex-1 lg:max-h-[min(74dvh,52rem)]`}>
-          <div className="border-b p-3 sm:p-4">
+      <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border bg-card md:grid-cols-[minmax(14rem,1fr)_minmax(0,2fr)] max-md:flex max-md:flex-col">
+        <section className={`${mobileConversationOpen ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:border-r`}>
+          <div className="shrink-0 border-b p-3">
+            <h2 className="mb-2 font-semibold">Inbox</h2>
             <form onSubmit={searchSubmit} className="flex gap-2">
               <label className="sr-only" htmlFor="chat-search">Search chats</label>
               <Input containerClassName="flex-1"
@@ -182,7 +185,7 @@ export function StaffChatInbox({ userId, initialThread }: {
             </div>
           </div>
 
-          <div className="border-b p-2">
+          <div className="shrink-0 border-b bg-muted/30 p-2">
             {groupThread ? (
               <StaffInboxRow thread={groupThread} active={selectedId === groupThread.id} onSelect={() => selectThread(groupThread)} />
             ) : staffGroup.isError ? (
@@ -235,23 +238,9 @@ export function StaffChatInbox({ userId, initialThread }: {
           )}
         </section>
 
-        <div className={`min-w-0 ${mobileConversationOpen ? 'max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col' : 'hidden lg:block'}`}>
+        <div className={`min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${mobileConversationOpen ? 'flex' : 'hidden lg:flex'}`}>
           {selectedThread ? (
             <>
-              <Button variant={null} size={null}
-                type="button"
-                onClick={() => setShowMobileConversation(false)}
-                className="mb-3 min-h-10 justify-start gap-2 rounded-lg px-2 hover:bg-accent lg:hidden"
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Back to inbox
-              </Button>
-              <div className="mb-3 shrink-0 rounded-xl border bg-card px-4 py-3">
-                <h2 className="flex flex-wrap items-center gap-2 font-semibold">{selectedThread.customer_name}{selectedThread.channel === "messenger" && <MessengerBadge />}</h2>
-                {selectedThread.channel === 'web' && <p className="mt-1 break-all text-sm text-muted-foreground">
-                  {selectedThread.guest_email ?? selectedThread.guest_phone ?? (selectedThread.customer_kind === 'account' ? 'Account customer' : 'Guest')}
-                </p>}
-              </div>
               <ChatConversation
                 key={selectedThread.id}
                 threadId={selectedThread.id}
@@ -261,12 +250,34 @@ export function StaffChatInbox({ userId, initialThread }: {
                 status={selectedThread.status}
                 onStatusChange={selectedThread.channel === 'staff_group' ? undefined : updateStatus}
                 onMessageRemoval={(removed, previous) => updateStaffChatPreview(client, scope, selectedThread.id, removed, previous)}
+                conversationHeading={<div className="flex min-w-0 flex-1 items-center gap-2">
+                  <Button type="button" variant="ghost" size="icon" aria-label="Back to inbox"
+                    onClick={() => setShowMobileConversation(false)} className="shrink-0 md:hidden">
+                    <ArrowLeft className="size-4" aria-hidden="true" />
+                  </Button>
+                  <ConversationAvatar name={selectedThread.customer_name} internal={selectedThread.channel === 'staff_group'} />
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold">{selectedThread.customer_name}</h2>
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      {selectedThread.channel === 'messenger' ? <MessengerBadge /> :
+                        selectedThread.channel === 'staff_group' ? 'Internal staff chat' :
+                        selectedThread.customer_kind === 'account' ? 'Account customer' : 'Website guest'}
+                      {selectedThread.channel !== 'staff_group' && <span className="capitalize">{selectedThread.status}</span>}
+                    </div>
+                    {selectedThread.channel === 'web' && (selectedThread.guest_email || selectedThread.guest_phone) &&
+                      <p className="truncate text-xs text-muted-foreground" title={selectedThread.guest_email ?? selectedThread.guest_phone ?? ''}>
+                        {selectedThread.guest_email ?? selectedThread.guest_phone}
+                      </p>}
+                  </div>
+                </div>}
                 fillHeight
               />
             </>
           ) : (
-            <div className="flex min-h-64 items-center justify-center rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">
-              Select a conversation to read and reply.
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-background p-6 text-center">
+              <MessageSquare aria-hidden="true" className="size-6 text-primary" />
+              <h2 className="font-semibold">Select a conversation</h2>
+              <p className="text-sm text-muted-foreground">Choose a chat from the inbox to read and reply.</p>
             </div>
           )}
         </div>

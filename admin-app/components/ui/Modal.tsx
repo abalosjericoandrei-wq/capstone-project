@@ -15,7 +15,7 @@ interface ModalProps {
   bodyClassName?: string;
   bodyRef?: Ref<HTMLDivElement>;
   size?: "default" | "wide";
-  placement?: "center" | "bottom";
+  placement?: "center" | "bottom" | "right";
 }
 
 export function Modal({
@@ -34,9 +34,10 @@ export function Modal({
   const titleId = useId();
   const requestClose = () => requestAdminDialogClose(dialogRef.current, onClose);
   const bottomSheet = placement === "bottom";
+  const sidePanel = placement === "right";
   const width = size === "wide" ? "max-w-3xl" : "max-w-xl";
   const hasFooter = footer != null;
-  const viewportHeight = hasFooter
+  const viewportHeight = sidePanel ? "h-dvh max-h-dvh" : hasFooter
     ? "max-h-[85vh] supports-[height:100dvh]:max-h-[85dvh]"
     : "max-h-[90dvh]";
 
@@ -61,9 +62,9 @@ export function Modal({
       onClick={(event) => {
         if (event.target === event.currentTarget) requestClose();
       }}
-      className={`fixed z-50 ${className ?? ""} ${viewportHeight} overflow-visible border-0 bg-transparent p-0 text-card-foreground shadow-none backdrop:bg-black/50 ${bottomSheet ? "inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-2xl" : `inset-0 m-auto w-[calc(100%-2rem)] rounded-xl ${width}`}`}
+      className={`fixed z-50 ${className ?? ""} ${viewportHeight} overflow-visible border-0 bg-transparent p-0 text-card-foreground shadow-none backdrop:bg-black/50 ${bottomSheet ? "inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-t-2xl" : sidePanel ? "inset-y-0 left-auto right-0 m-0 w-full max-w-4xl" : `inset-0 m-auto w-[calc(100%-2rem)] rounded-xl ${width}`}`}
     >
-      <div className={`${viewportHeight} ${hasFooter ? "flex flex-col overflow-hidden" : "overflow-y-auto"} border bg-card text-card-foreground shadow-xl ${bottomSheet ? "rounded-t-2xl" : "rounded-xl"}`}>
+      <div className={`${viewportHeight} ${hasFooter ? "flex flex-col overflow-hidden" : "overflow-y-auto"} border bg-card text-card-foreground shadow-xl ${bottomSheet ? "rounded-t-2xl" : sidePanel ? "sm:rounded-l-xl" : "rounded-xl"}`}>
         <header className={`${hasFooter ? "shrink-0" : "sticky top-0 z-10"} flex items-center justify-between gap-4 border-b bg-card px-4 py-3 sm:px-5 sm:py-4`}>
           <h2 id={titleId} className="text-lg font-semibold">
             {title}

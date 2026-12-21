@@ -158,7 +158,7 @@ export function StaffServiceAppointmentForm({
             {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </Select>
         <div className="space-y-2">
-          <Select name="assignedTechnicianId" value={technicianId} onValueChange={setTechnicianId} label="Technician" helperText="Choose an eligible technician assigned to this branch." required disabled={!techniciansQuery.data?.technicians.length}>
+          <Select name="assignedTechnicianId" value={technicianId} onValueChange={setTechnicianId} label="Technician" helperText="Choose an eligible technician for this appointment." required disabled={!techniciansQuery.data?.technicians.length}>
             <option value="">Select a technician</option>
             {techniciansQuery.data?.technicians.map((technician) => <option key={technician.id} value={technician.id}>{technician.name}</option>)}
           </Select>

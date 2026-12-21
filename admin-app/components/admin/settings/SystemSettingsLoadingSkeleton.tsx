@@ -3,21 +3,6 @@ export function SystemSettingsLoadingSkeleton() {
     <div className="space-y-6" aria-busy="true">
       <p className="sr-only" role="status">Loading settings</p>
 
-      <div
-        className="flex gap-2 overflow-hidden border-b"
-        aria-hidden="true"
-      >
-        {[36, 32, 40, 28, 30].map((width, index) => (
-          <div
-            key={index}
-            className={`h-11 shrink-0 animate-pulse ${
-              index === 0 ? 'border-b-2 border-primary/30' : ''
-            }`}
-            style={{ width: `${width * 4}px` }}
-          />
-        ))}
-      </div>
-
       <section
         className="max-w-3xl space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6"
         aria-hidden="true"

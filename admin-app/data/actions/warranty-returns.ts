@@ -19,7 +19,7 @@ const updateSchema = z.object({
 });
 
 export async function listWarrantyReturnsAction(cursor: Cursor | null): Promise<ActionResult<{
-  rows: WarrantyReturn[]; next: Cursor | null;
+  rows: (WarrantyReturn & { variantId: string | null })[]; next: Cursor | null;
 }>> {
   const { supabase } = await requirePermission(PERMISSIONS.productsManage, '/admin/products');
   const parsed = cursorSchema.nullable().safeParse(cursor);
@@ -31,9 +31,16 @@ export async function listWarrantyReturnsAction(cursor: Cursor | null): Promise<
   if (error) return { success: false, error: toUserFriendlyError(error, 'Could not load warranty returns.') };
   const rows = data.slice(0, 25);
   const last = rows.at(-1);
+  // Resolve only the authorized page of returns, using the staff session and unit RLS.
+  const serials = rows.map(row => row.original_serial);
+  const { data: units, error: unitError } = serials.length
+    ? await supabase.from('ebike_units').select('serial_number, variant_id').in('serial_number', serials)
+    : { data: [], error: null };
+  if (unitError) console.error('Could not load returned unit variants.', unitError.code);
+  const variantIds = new Map(units?.map(unit => [unit.serial_number, unit.variant_id]));
   return {
     success: true,
-    data: { rows, next: data.length > rows.length && last
+    data: { rows: rows.map(row => ({ ...row, variantId: variantIds.get(row.original_serial) ?? null })), next: data.length > rows.length && last
       ? { receivedAt: last.received_at, appointmentId: last.appointment_id }
       : null },
   };

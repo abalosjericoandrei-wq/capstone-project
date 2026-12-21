@@ -133,8 +133,8 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
 
   return (
     <div className="space-y-3">
-      <section aria-label="Warranty status" className="space-y-2 rounded-lg border border-primary/30 bg-accent p-4">
-        <h3 className="font-semibold">Warranty Status</h3>
+      <section aria-label="Warranty status" className="space-y-2 border-t pt-3 text-sm">
+        <h3 className="text-base font-semibold">Warranty Status</h3>
         {preview.isError ? (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert">Could not check the linked E-bike purchase.</p>
@@ -142,12 +142,12 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
           </div>
         ) : preview.isPending ? <p role="status">Checking purchase history...</p> : (
           <>
-            <p className="font-medium">{!preview.data ? 'No Linked E-Bike Purchase Found'
+            <p className="font-medium">{!preview.data || (!preview.data.serial && preview.data.timing !== 'multiple_matches') ? 'No Linked E-Bike Purchase Found'
               : preview.data.timing === 'within_window' ? 'Verified E-Bike Unit (Within Warranty Window)'
               : preview.data.timing === 'after_window' ? 'Verified E-Bike Unit (Warranty Expired / After Window)'
               : preview.data.timing === 'multiple_matches' ? 'Needs Review (Multiple E-Bike Purchases)'
               : 'Needs Review (Missing or Inconsistent Handover Date)'}</p>
-            {preview.data?.serial && <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            {preview.data?.serial && <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div><dt className="text-muted-foreground">Model / serial</dt><dd>{preview.data.model} / {preview.data.serial}</dd></div>
               <div><dt className="text-muted-foreground">Original order</dt><dd>{preview.data.order_number}</dd></div>
               <div><dt className="text-muted-foreground">Handover date</dt><dd>{preview.data.handover_on ? formatWarrantyDate(preview.data.handover_on) : 'Not recorded'}</dd></div>
@@ -155,10 +155,8 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
             </dl>}
           </>
         )}
-        {details && <span className="inline-flex rounded-full bg-card px-2.5 py-1 text-xs font-medium">
-          {warrantyDecisions[details.decision]}
-        </span>}
       </section>
+      {details && <WarrantySummary details={details} compact purchaseShown={Boolean(preview.data?.serial && preview.data.serial === details.original_serial && preview.data.order_number === details.order_number && preview.data.handover_on === details.handover_on && preview.data.deadline === details.deadline && preview.data.timing === details.timing)} />}
       {(editable || canLink) && !preview.isPending && (
         <div className="flex flex-wrap items-center gap-2">
           {editable && (
@@ -175,7 +173,6 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
         <p role="alert">Warranty assessment could not be loaded.</p>
         <Button type="button" variant="outline" onClick={() => void query.refetch()}>Retry assessment</Button>
       </div>}
-      {details && <WarrantySummary details={details} />}
       {canManage && details?.decision === 'replacement_approved' && (
         <StaffWarrantyExchange appointmentId={appointmentId} userId={userId} originalSerial={details.original_serial} existingHandover={Boolean(details.replacement_handover_on)}
           onChanged={() => void query.refetch()} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
+import { getDirtyAdminForms, prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import defaultHero from '@/components/shop/njet-storefront-hero.jpg';
@@ -23,6 +23,7 @@ export function BusinessInfoEditor({
 }) {
   const router = useRouter();
   const invalidateSettings = useInvalidateAdminSystemSettingsQuery();
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +85,7 @@ export function BusinessInfoEditor({
       if (!result.success) throw new Error(result.error);
 
       markSaved();
+      setDirty(getDirtyAdminForms(form).length > 0);
       uploadedPaths.length = 0;
       const logoInput = form.elements.namedItem('logo');
       if (logoInput instanceof HTMLInputElement) logoInput.value = '';
@@ -129,7 +131,8 @@ export function BusinessInfoEditor({
           These details appear in the storefront header and contact footer.
         </p>
       </header>
-      <form data-admin-edit className="space-y-4" onSubmit={submit}>
+      <form data-admin-edit className="space-y-4" onSubmit={submit}
+        onChange={(event) => setDirty(getDirtyAdminForms(event.currentTarget).length > 0)}>
         <Input
           name="businessName"
           label="Business name"
@@ -169,7 +172,7 @@ export function BusinessInfoEditor({
           defaultValue={businessInfo.businessHours}
           maxLength={200}
           disabled={busy}
-          helperText="Display-only storefront text. Configure appointment hours under Appointments → Branch Schedule."
+          helperText="Display-only storefront text. Configure appointment hours under Settings → Operations."
         />
         <div className="space-y-3">
           {businessInfo.logoUrl && (
@@ -258,7 +261,7 @@ export function BusinessInfoEditor({
           )}
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        <Button type="submit" loading={busy} disabled={busy}>
+        <Button type="submit" loading={busy} disabled={busy || !dirty}>
           Save business information
         </Button>
       </form>

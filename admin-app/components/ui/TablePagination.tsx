@@ -5,6 +5,8 @@ type TablePaginationProps = {
   page: number;
   pageSize: number;
   total: number;
+  disabled?: boolean;
+  itemName?: string;
 } & (
   | { previousHref: string; nextHref: string; onPageChange?: never }
   | { onPageChange: (page: number) => void; previousHref?: never; nextHref?: never }
@@ -16,6 +18,8 @@ export function TablePagination({
   page,
   pageSize,
   total,
+  disabled: busy = false,
+  itemName,
   previousHref,
   nextHref,
   onPageChange,
@@ -25,7 +29,7 @@ export function TablePagination({
   const last = Math.min(page * pageSize, total);
 
   function control(label: string, target: number, href?: string) {
-    const disabled = target < 1 || target > totalPages;
+    const disabled = busy || target < 1 || target > totalPages;
     if (onPageChange) {
       return (
         <Button type="button" variant={null} size={null} disabled={disabled} className={controlClass}
@@ -43,12 +47,12 @@ export function TablePagination({
   return (
     <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
       <p className="text-sm text-muted-foreground">
-        Showing {first}–{last} of {total}
+        Showing {first}–{last} of {total}{itemName && " " + itemName + (total === 1 ? "" : "s")}
       </p>
 
       <div className="flex w-full items-center gap-2 sm:w-auto">
         {control('Previous', page - 1, previousHref)}
-        <span className="px-2 text-sm text-muted-foreground">{page} / {totalPages}</span>
+        <span className="px-2 text-sm text-muted-foreground">{itemName ? `Page ${page} of ${totalPages}` : `${page} / ${totalPages}`}</span>
         {control('Next', page + 1, nextHref)}
       </div>
     </div>

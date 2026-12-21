@@ -20,7 +20,7 @@ function isOrderStatus(status: string): status is BadgeStatus {
   return Object.prototype.hasOwnProperty.call(ORDER_STATUS_COLORS, status);
 }
 
-export function OrderStatusBadge({ status, label }: { status: string; label?: string }) {
+export function OrderStatusBadge({ status, label, compact = false }: { status: string; label?: string; compact?: boolean }) {
   const statusLabel = label ?? (status === 'ready_for_pickup' ? 'Ready for Pickup'
     : status === 'out_for_delivery' ? 'Out for Delivery' : undefined);
   const colorClass = isOrderStatus(status)
@@ -28,7 +28,7 @@ export function OrderStatusBadge({ status, label }: { status: string; label?: st
     : 'bg-secondary text-secondary-foreground';
 
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusLabel ? '' : 'capitalize'} ${colorClass}`}>
+    <span className={`${compact ? "inline-block rounded-md px-2 py-1" : "rounded-full px-3 py-1"} text-xs font-medium ${statusLabel ? '' : 'capitalize'} ${colorClass}`}>
       {statusLabel ?? status.replaceAll('_', ' ')}
     </span>
   );

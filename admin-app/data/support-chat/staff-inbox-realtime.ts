@@ -2,7 +2,7 @@
 
 import { createClient } from '@/data/supabase/client';
 
-type InboxEvent = 'changed' | 'connected' | 'offline';
+type InboxEvent = 'changed' | 'messenger_setting_changed' | 'connected' | 'offline';
 type Listener = (event: InboxEvent) => void;
 
 const listeners = new Set<Listener>();
@@ -23,6 +23,9 @@ function connect() {
     .channel('support-chat:staff-inbox', { config: { private: true } })
     .on('broadcast', { event: 'chat_changed' }, () => {
       if (active) publish('changed');
+    })
+    .on('broadcast', { event: 'messenger_setting_changed' }, () => {
+      if (active) publish('messenger_setting_changed');
     });
 
   disconnect = async () => {

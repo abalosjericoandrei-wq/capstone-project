@@ -25,7 +25,7 @@ test('disposable release warranty lifecycle and access boundaries', async ({ bro
   await expect(wrongBranch.getByText('404', { exact: true })).toBeVisible();
   await wrongBranch.goto(appointments);
   await expect(wrongBranch.getByText(/No appointments (need attention|match these filters)/)).toBeVisible();
-  await expect(wrongBranch.locator('summary').filter({ hasText: 'SVC-CI-RELEASE' })).toHaveCount(0);
+  await expect(wrongBranch.locator('tbody > tr').filter({ hasText: 'SVC-CI-RELEASE' })).toHaveCount(0);
   await wrongBranch.close();
 
   const admin = await signedIn(browser, baseURL, 'ADMIN');
@@ -37,7 +37,7 @@ test('disposable release warranty lifecycle and access boundaries', async ({ bro
   expect((await staff.goto(crm))?.ok()).toBe(true);
   await expect(staff.getByRole('heading', { name: 'Release Customer' })).toBeVisible();
   await staff.goto(appointments);
-  await staff.locator('summary').filter({ hasText: 'SVC-CI-RELEASE' }).click();
+  await staff.locator('tbody > tr').filter({ hasText: 'SVC-CI-RELEASE' }).getByRole('button', { name: /^View details/ }).click();
   await staff.getByRole('textbox', { name: /Confirm original serial/i }).fill('CI-ORIGINAL');
   await staff.getByRole('textbox', { name: 'Returned condition' }).fill('Damaged during normal operation');
   await staff.getByRole('button', { name: 'Receive original unit' }).click();
@@ -64,7 +64,10 @@ test('disposable release warranty lifecycle and access boundaries', async ({ bro
 
   await staff.goto('/admin/products');
   await staff.getByRole('tab', { name: 'Non-sellable stock' }).click();
-  const returned = staff.locator('article').filter({ hasText: 'CI-ORIGINAL' });
+  await staff.getByRole('searchbox', { name: 'Search returns' }).fill('CI-ORIGINAL');
+  await staff.getByRole('button', { name: 'View details for CI-ORIGINAL' }).click();
+  const returned = staff.getByRole('dialog', { name: 'Warranty return' });
+  await expect(returned.getByRole('link', { name: 'SVC-CI-RELEASE' })).toHaveAttribute('href', /appointments.*SVC-CI-RELEASE/);
   await returned.getByRole('button', { name: 'Update return' }).click();
   await returned.getByRole('combobox', { name: 'Return reason' }).click();
   await staff.getByRole('option', { name: 'Damaged', exact: true }).click();
