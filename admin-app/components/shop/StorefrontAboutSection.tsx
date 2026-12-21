@@ -17,8 +17,9 @@ export function StorefrontAboutSection({
 }) {
   return (
     <section
-      className="grid gap-6 border-y py-12 sm:gap-8 md:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center"
-      aria-labelledby="about-njet"
+      className="grid scroll-mt-32 gap-6 border-y py-12 sm:gap-8 md:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center"
+      aria-labelledby="about-njet-title"
+      id="about-njet"
     >
       <div className="space-y-5">
         <div>
@@ -26,7 +27,7 @@ export function StorefrontAboutSection({
             About us
           </p>
           <h2
-            id="about-njet"
+            id="about-njet-title"
             className="max-w-2xl text-xl font-semibold tracking-tight sm:text-2xl md:text-3xl"
           >
             Growing with every journey.
@@ -42,14 +43,16 @@ export function StorefrontAboutSection({
           maintenance services to help keep you moving.
         </p>
         <div className="flex max-[375px]:w-full  flex-wrap gap-3 pt-1">
-          <SmartLink prefetch={false}
+          <SmartLink
+            prefetch={false}
             href="/shop"
             className="inline-flex max-[375px]:w-full max-[375px]:justify-center min-h-11 items-center gap-2 rounded-md bg-primary-action px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-action-hover"
           >
             Explore the shop
             <ArrowRight className="size-4" aria-hidden="true" />
           </SmartLink>
-          <SmartLink prefetch={false}
+          <SmartLink
+            prefetch={false}
             href="#branches"
             className="inline-flex max-[375px]:w-full max-[375px]:justify-center min-h-11 items-center gap-2 rounded-md border px-5 text-sm font-medium hover:bg-accent"
           >
@@ -131,7 +134,8 @@ export function StorefrontAboutSection({
                     <span className="font-semibold">
                       {review.reviewer_name ?? "Anonymous customer"}
                     </span>
-                    <SmartLink prefetch={false}
+                    <SmartLink
+                      prefetch={false}
                       href={`/shop/view-product/${review.slug}`}
                       className="text-foreground hover:underline"
                     >

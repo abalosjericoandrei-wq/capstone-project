@@ -160,7 +160,8 @@ export async function StorefrontHomePage({
             >
               Featured E-Bikes
             </h2>
-            <SmartLink prefetch={false}
+            <SmartLink
+              prefetch={false}
               href="/shop"
               className="hidden sm:inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-foreground hover:underline"
             >
@@ -181,7 +182,8 @@ export async function StorefrontHomePage({
                 ))}
               </div>
 
-              <SmartLink prefetch={false}
+              <SmartLink
+                prefetch={false}
                 href="/shop"
                 className="inline-flex w-full mt-5 sm:hidden min-h-10 justify-center items-center gap-2 text-sm font-semibold text-foreground hover:underline"
               >
@@ -198,7 +200,7 @@ export async function StorefrontHomePage({
           )}
         </section>
 
-        <HomeCreditEstimator models={models} />
+        {/* <HomeCreditEstimator models={models} /> */}
 
         <section aria-labelledby="buying-guide">
           <h2
@@ -223,11 +225,13 @@ export async function StorefrontHomePage({
         </section>
 
         <StorefrontServiceSection />
+
         <StorefrontAboutSection
           imageUrl={business.data?.aboutImageUrl ?? null}
           reviews={reviews}
           releases={releases}
         />
+
         <Suspense
           fallback={
             <div

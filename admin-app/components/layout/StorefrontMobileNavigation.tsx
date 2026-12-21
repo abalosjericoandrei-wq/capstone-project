@@ -2,15 +2,23 @@
 
 import { SmartLink } from "@/components/ui/SmartLink";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, MapPin, ShoppingBag, Wrench } from "lucide-react";
+import {
+  CalendarDays,
+  House,
+  MapPin,
+  ShoppingBag,
+  Wrench,
+  Info,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
 const tabs = [
   { label: "Home", href: "/", icon: House },
   { label: "Catalog", href: "/catalog", icon: ShoppingBag },
-  { label: "Installments", href: "/#installments", icon: CalendarDays },
+  // { label: "Installments", href: "/#installments", icon: CalendarDays },
   { label: "Service", href: "/#services", icon: Wrench },
+  { label: "About", href: "/#about-njet", icon: Info },
   { label: "Branches", href: "/#branches", icon: MapPin },
 ] as const;
 
@@ -24,7 +32,7 @@ export function StorefrontMobileNavigation({
   return (
     <nav
       aria-label="Mobile storefront navigation"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-${tabs.length} border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden`}
     >
       {tabs.map(({ label, href, icon: Icon }) => {
         const active = href === activeLink;
@@ -41,7 +49,8 @@ export function StorefrontMobileNavigation({
                 : "text-muted-foreground",
             )}
           >
-            <SmartLink prefetch={false}
+            <SmartLink
+              prefetch={false}
               href={href}
               scroll={true}
               aria-current={
