@@ -21,16 +21,8 @@ const ORDER_REALTIME_TABLES: RealtimeTable[] = [
   'orders',
   'order_items',
   'order_documents',
-  'order_invoices',
-  'payment_recipients',
   'branches',
 ];
-const MANAGER_REALTIME_TABLES: RealtimeTable[] = [
-  ...ORDER_REALTIME_TABLES,
-  'order_home_credit_details',
-  'ebike_units',
-];
-
 function navigateOrderPage(page: number, replace = false) {
   const url = new URL(window.location.href);
   if (page > 1) url.searchParams.set('page', String(page));
@@ -63,13 +55,13 @@ export function OrdersQuery({
   const invalidateOrders = useCallback(() => invalidateQuery(), [invalidateQuery]);
   const realtimeState = useRealtimeChanges(
     `admin-orders-${userId}`,
-    canManage ? MANAGER_REALTIME_TABLES : ORDER_REALTIME_TABLES,
+    ORDER_REALTIME_TABLES,
     invalidateOrders
   );
 
   const createWalkIn = canManage && (
     <Button type="button" className="h-10 shrink-0" asChild>
-      <Link prefetch={true} href="/admin/orders/new">Create walk-in sale</Link>
+      <Link prefetch={false} href="/admin/orders/new">Create walk-in sale</Link>
     </Button>
   );
   const header = <OrdersPageHeader connected={realtimeState === 'connected'} />;

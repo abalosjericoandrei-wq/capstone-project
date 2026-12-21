@@ -2,7 +2,7 @@ import { getStorefrontProductSlugs, getStoreCatalog } from "@/data/commerce/cata
 import { getStorefrontPaymentOptions } from "@/data/commerce/storefront-home";
 import { ProductDetailQuery } from "@/components/shop/ProductDetailQuery";
 
-export const revalidate = 300;
+export const revalidate = 900;
 export async function generateStaticParams() {
   return getStorefrontProductSlugs();
 }

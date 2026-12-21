@@ -33,9 +33,11 @@ const EMPTY_ADDRESS: PhilippineAddressValues = {
 };
 
 export function StaffServiceAppointmentForm({
+  active,
   userId,
   branches,
 }: {
+  active: boolean;
   userId: string;
   branches: { id: string; name: string }[];
 }) {
@@ -53,7 +55,7 @@ export function StaffServiceAppointmentForm({
   const selectedBranchId = branchId || branches[0]?.id || '';
   const techniciansQuery = useServiceTechnicianOptionsQuery(userId, selectedBranchId);
 
-  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, selectedBranchId, appointmentDate, { technicianId: technicianId || undefined });
+  const slotsQuery = useStaffServiceAppointmentSlotsQuery(userId, selectedBranchId, active ? appointmentDate : '', { technicianId: technicianId || undefined });
   const slots = slotsQuery.data;
   const availableTimes = slots?.times ?? [];
   const hasValidTime = !slotsQuery.isError && availableTimes.includes(appointmentTime);

@@ -7,6 +7,7 @@ import { useVerifiedAdminProfile } from "@/components/providers/AdminProvider";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
 import { UsersRound } from "lucide-react";
 import { CrmCustomerDirectory } from "@/components/admin/crm/CrmCustomerDirectory";
+import { HistoricalContacts } from "@/components/admin/crm/HistoricalContacts";
 import { CrmHeader } from "@/components/admin/crm/CrmHeader";
 import { CrmPagination } from "@/components/admin/crm/CrmPagination";
 import { CrmFilters } from "@/components/admin/crm/CrmFilters";
@@ -110,6 +111,7 @@ function Content({ profile }: { profile: UserProfile }) {
           />
         )}
       </section>
+      {profile.is_full_access && <HistoricalContacts key={search} search={search} userId={profile.id} />}
     </div>
   );
 }

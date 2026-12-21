@@ -18,7 +18,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { getCommerceOrders } = await import('../data/commerce/admin-orders.ts');
+const { getCommerceOrderDetails, getCommerceOrders } = await import('../data/commerce/admin-orders.ts');
 const { orderFiltersSchema } = await import('../lib/validations/order-filters.ts');
 hooks.deregister();
 
@@ -43,7 +43,7 @@ test('pending queue sorts FIFO before the row limit and counts every tab in bran
 
   const result = await getCommerceOrders(client, {
     q: 'NJET-000012', branch: 'branch-b', status: '', startDate: '2026-12-01', endDate: '2026-12-02',
-  }, true, 'branch-a');
+  }, 'branch-a');
   assert.deepEqual(result.data, []);
   const orderRequest = urls.find(({ request }) => request?.pathname.endsWith('/orders'));
   const orders = orderRequest.request.searchParams;
@@ -125,7 +125,7 @@ test('Today uses Manila dates, Upcoming uses confirmed, and legacy History shows
     { view: 'history' },
     { view: 'history', q: 'NJET', startDate: '2026-12-01', endDate: '2026-12-02' },
   ]) {
-    const result = await getCommerceOrders(client, orderFiltersSchema.parse(filters), true);
+    const result = await getCommerceOrders(client, orderFiltersSchema.parse(filters));
     assert.deepEqual(result.data, []);
   }
   const [today, upcoming, fulfillment, history, range] = requests;
@@ -183,7 +183,11 @@ test('both release queues load the product subcategory and leave legacy products
     global: { fetch: async (url, init) => {
       if (init?.method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/1' } });
       const request = new URL(url);
-      if (request.pathname.endsWith('/orders')) return Response.json([{ id: 'order', status: 'confirmed' }]);
+      if (request.pathname.endsWith('/orders')) {
+        const row = { id: 'order', status: 'confirmed' };
+        if (request.searchParams.has('id')) assert.equal(request.searchParams.get('branch_id'), 'eq.branch');
+        return Response.json([row]);
+      }
       if (request.pathname.endsWith('/rpc/list_order_release_subcategories')) {
         assert.deepEqual(JSON.parse(init.body), { p_order_ids: ['order'] });
         return Response.json([{ order_item_id: 'third', subcategory: '4 Wheels' }]);
@@ -198,11 +202,13 @@ test('both release queues load the product subcategory and leave legacy products
   });
 
   for (const view of ['confirmed', 'for_pickup_delivery']) {
-    const { data, error } = await getCommerceOrders(client, { view, q: '', branch: '', status: '' }, true);
+    const { data, error } = await getCommerceOrders(client, { view, q: '', branch: '', status: '' });
     assert.equal(error, null);
-    assert.deepEqual(data[0].items.map((item) =>
-      resolveWheelCountFromSubcategory(item.product?.subcategory)), ['3', '', '4']);
+    assert.equal(data[0].nextStep, null);
   }
+  const detail = await getCommerceOrderDetails(client, 'order', true, 'branch');
+  assert.deepEqual(detail.items.map((item) =>
+    resolveWheelCountFromSubcategory(item.product?.subcategory)), ['3', '', '4']);
 });
 
 test('subcategory fallback exposes only confirmed orders in the manager branch', async (t) => {
@@ -265,7 +271,7 @@ test('reads successive filtered pages and recovers when a bookmark is out of ran
     } },
   });
   const input = { view: 'completed', branch, startDate: '2026-12-01' };
-  const load = (page, q) => getCommerceOrders(client, orderFiltersSchema.parse({ ...input, page, q }), false);
+  const load = (page, q) => getCommerceOrders(client, orderFiltersSchema.parse({ ...input, page, q }));
 
   const first = await load('1', 'NJET-000012');
   const second = await load('2', '+639361367411');

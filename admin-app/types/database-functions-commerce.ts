@@ -1,6 +1,7 @@
 import type { Json } from './database';
 import type { RoleScope } from './rbac';
 import type {
+  OrderStatus,
   PaymentMethod,
   PaymentProvider,
   ProductType,
@@ -14,6 +15,10 @@ type OrderHandoverRpcArgs = {
 };
 
 export type DatabaseCommerceFunctions = {
+  legacy_contacts: { Args: { q: string; page_number: number }; Returns: Json };
+  legacy_options: { Args: Record<PropertyKey, never>; Returns: Json };
+  legacy_ledger: { Args: { f: Json }; Returns: Json };
+  save_legacy_entry: { Args: { d: Json }; Returns: string };
   admin_product_variants: {
     Args: Record<PropertyKey, never>;
     Returns: ProductVariant[];
@@ -39,6 +44,7 @@ export type DatabaseCommerceFunctions = {
   };
   admin_order_sales_report: {
     Args: {
+      p_status?: OrderStatus | null;
       p_start_at: string;
       p_end_at: string;
       p_compare_start_at: string;
@@ -49,12 +55,21 @@ export type DatabaseCommerceFunctions = {
     };
     Returns: Json;
   };
+  get_completed_order_item_costs: {
+    Args: { p_order_id: string };
+    Returns: Json;
+  };
+  record_missing_order_item_costs: {
+    Args: { p_order_id: string; p_items: Json; p_confirm_zero: boolean };
+    Returns: undefined;
+  };
   admin_order_sales_report_options: {
     Args: Record<PropertyKey, never>;
     Returns: Json;
   };
   admin_order_sales_report_rows: {
     Args: {
+      p_status?: OrderStatus | null;
       p_start_at: string;
       p_end_at: string;
       p_branch_id: string | null;
@@ -67,6 +82,7 @@ export type DatabaseCommerceFunctions = {
   };
   admin_order_sales_report_export: {
     Args: {
+      p_status?: OrderStatus | null;
       p_start_at: string;
       p_end_at: string;
       p_branch_id: string | null;

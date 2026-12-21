@@ -54,7 +54,17 @@ async function readImageBytes(response: Response): Promise<Buffer | null> {
   }
 }
 
-export async function downloadMessengerImage(input: string): Promise<Buffer | null> {
+const pendingImages = new Map<string, Promise<Buffer | null>>();
+
+export function downloadMessengerImage(input: string): Promise<Buffer | null> {
+  const pending = pendingImages.get(input);
+  if (pending) return pending;
+  const download = fetchMessengerImage(input).finally(() => pendingImages.delete(input));
+  pendingImages.set(input, download);
+  return download;
+}
+
+async function fetchMessengerImage(input: string): Promise<Buffer | null> {
   let url = messengerImageUrl(input);
   const signal = AbortSignal.timeout(6000);
   for (let hop = 0; url && hop < 3; hop += 1) {

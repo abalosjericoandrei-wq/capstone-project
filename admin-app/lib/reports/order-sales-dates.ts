@@ -39,3 +39,29 @@ export function getOrderSalesPresetRange(
     endDate: today,
   };
 }
+
+function shiftYear(date: string, years: number) {
+  const [year, month, day] = date.split('-').map(Number);
+  const targetYear = year + years;
+  const lastDay = new Date(Date.UTC(targetYear, month, 0)).getUTCDate();
+  return `${targetYear}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+export function getOrderSalesComparisonDates(
+  startDate: string,
+  endDate: string,
+  compareMode: 'previous_period' | 'last_year'
+) {
+  if (compareMode === 'last_year') {
+    return {
+      startDate: shiftYear(startDate, -1),
+      endDate: shiftYear(endDate, -1),
+    };
+  }
+  const length = Math.round(
+    (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`))
+      / 86_400_000
+  ) + 1;
+  const previousEnd = addCalendarDays(startDate, -1);
+  return { startDate: addCalendarDays(previousEnd, -(length - 1)), endDate: previousEnd };
+}

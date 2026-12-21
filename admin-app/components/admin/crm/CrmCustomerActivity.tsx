@@ -126,7 +126,7 @@ export function CrmCustomerActivity({
                     ) : (
                       <>
                         <SmartLink
-                          prefetch={true}
+                          prefetch={false}
                           href={activityHref(item.entry)}
                           className="inline-flex min-h-11 items-center text-sm font-medium underline"
                         >
@@ -189,7 +189,7 @@ export function CrmCustomerActivity({
                   </p>
                 )}
                 <SmartLink
-                  prefetch={true}
+                  prefetch={false}
                   className="inline-flex min-h-11 items-center underline"
                   href={activityHref(entry)}
                 >

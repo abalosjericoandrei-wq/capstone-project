@@ -37,6 +37,9 @@ test('portal GETs and their sign-in actions skip Proxy while protected pages sti
   assert.equal(matches('/register', { 'next-action': 'action' }), true);
   assert.equal(matches('/shop'), false);
   assert.equal(matches('/shop', { 'next-action': 'action' }), true);
+  for (const path of ['/api/admin/order-document', '/api/admin/crm/follow-ups', '/api/support-chat/messenger-image']) {
+    assert.equal(matches(path), false, path);
+  }
   assert.equal(matches('/_next/image'), false);
 });
 

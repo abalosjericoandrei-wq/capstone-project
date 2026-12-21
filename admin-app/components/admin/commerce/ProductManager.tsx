@@ -4,20 +4,14 @@ import dynamic from "next/dynamic";
 
 import { useState, type KeyboardEvent } from "react";
 import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
+import { RealtimeStatus } from "@/components/realtime/RealtimeStatus";
+import type { RealtimeConnectionState } from "@/types/realtime";
 import { Modal } from "@/components/ui/Modal";
 import type { AdminCatalogProduct, AdminCatalogVariant } from "@/data/commerce/admin-queries";
 import type { Database } from "@/types/database";
 
-type Branch = Database["public"]["Tables"]["branches"]["Row"];
-type Inventory = Database["public"]["Tables"]["branch_inventory"]["Row"];
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
 type Subcategory = Database["public"]["Tables"]["product_subcategories"]["Row"];
-type Unit = Database["public"]["Tables"]["ebike_units"]["Row"];
-type Movement = Database["public"]["Tables"]["inventory_movements"]["Row"];
-type Transfer = Database["public"]["Tables"]["branch_transfers"]["Row"];
-type TransferItem =
-  Database["public"]["Tables"]["branch_transfer_items"]["Row"];
-
 const PRODUCT_TABS = [
   { id: "catalog", label: "Product Catalog" },
   { id: "variants", label: "Variants" },
@@ -32,8 +26,8 @@ type ProductTab = (typeof PRODUCT_TABS)[number]["id"];
 const ProductEditor = dynamic(() =>
   import("./ProductEditor").then((module) => module.ProductEditor),
 );
-const ProductStockTab = dynamic(() =>
-  import("./ProductStockTab").then((module) => module.ProductStockTab),
+const ProductStockPanel = dynamic(() =>
+  import("./ProductStockPanel").then((module) => module.ProductStockPanel),
 );
 const ProductVariantsTab = dynamic(() =>
   import("./ProductVariantsTab").then((module) => module.ProductVariantsTab),
@@ -50,19 +44,11 @@ const ProductReviewsTab = dynamic(() =>
 
 export function ProductManager({
   openStock = false,
+  realtimeState,
   products,
   variants,
-  branches,
-  transferBranches,
-  inventory,
   categories,
   subcategories,
-  ebikeUnits,
-  inventoryMovements,
-  transfers,
-  pendingTransferReceiptCount,
-  transferItems,
-  transferUnits,
   userId,
   canManageProducts,
   canModerateProductReviews,
@@ -70,23 +56,11 @@ export function ProductManager({
   assignedBranchId,
 }: {
   openStock?: boolean;
+  realtimeState: RealtimeConnectionState;
   products: AdminCatalogProduct[];
   variants: AdminCatalogVariant[];
-  branches: Branch[];
-  transferBranches: { id: string; name: string; active: boolean }[];
-  inventory: Inventory[];
   categories: Category[];
   subcategories: Subcategory[];
-  ebikeUnits: Unit[];
-  inventoryMovements: Movement[];
-  transfers: Transfer[];
-  pendingTransferReceiptCount: number;
-  transferItems: TransferItem[];
-  transferUnits: {
-    transferItemId: string;
-    serial_number: string | null;
-    motor_number: string | null;
-  }[];
   userId: string;
   canManageProducts: boolean;
   canModerateProductReviews: boolean;
@@ -136,6 +110,7 @@ export function ProductManager({
 
   return (
     <div className="space-y-6">
+      {selectedTab !== "stock" && <div className="flex justify-end"><RealtimeStatus state={realtimeState} /></div>}
       <div
         role="tablist"
         aria-label="Product management"
@@ -205,18 +180,10 @@ export function ProductManager({
         hidden={selectedTab !== "stock"}
       >
         {selectedTab === "stock" && (
-          <ProductStockTab
+          <ProductStockPanel
+            userId={userId}
             products={products}
             variants={variants}
-            branches={branches}
-            transferBranches={transferBranches}
-            inventory={inventory}
-            ebikeUnits={ebikeUnits}
-            inventoryMovements={inventoryMovements}
-            transfers={transfers}
-            pendingTransferReceiptCount={pendingTransferReceiptCount}
-            transferItems={transferItems}
-            transferUnits={transferUnits}
             canManageProducts={canManageProducts}
             isBranchScopedStaff={isBranchScopedStaff}
             assignedBranchId={assignedBranchId}

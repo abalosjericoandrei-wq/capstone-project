@@ -22,9 +22,6 @@ export const config = {
     '/auth/callback',
     '/auth/confirm',
     '/chat',
-    '/api/admin/order-document',
-    '/api/admin/crm/follow-ups',
-    '/api/support-chat/messenger-image',
     {
       source: '/((?!login/?$|secret/login/?$|api/|_next/|.*\\.[^/]+$).*)',
       has: [{ type: 'header', key: 'next-action' }],

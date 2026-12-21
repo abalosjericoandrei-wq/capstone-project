@@ -1,11 +1,12 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getCustomerServiceAppointmentAvailabilityAction,
   getCustomerServiceAppointmentSlotsAction,
   getStaffServiceAppointmentSlotsAction,
 } from '@/data/actions/service-availability';
+import { useServiceAvailabilityRealtime } from '@/components/realtime/useServiceAvailabilityRealtime';
 import { ServiceAppointmentsQueryError } from '@/data/appointments/client';
 import { customerServiceAvailabilityQueryKey } from '@/data/appointments/query-keys';
 
@@ -44,24 +45,23 @@ export function useStaffServiceAppointmentSlotsQuery(
   date: string,
   options?: { technicianId?: string; excludeAppointmentId?: string },
 ) {
+  const queryClient = useQueryClient();
+  const queryKey = [...customerServiceAvailabilityQueryKey, 'staff-slots', userId, branchId, date, options];
+  const enabled = Boolean(userId && branchId && date);
+  const realtime = useServiceAvailabilityRealtime(enabled ? branchId : '', () =>
+    queryClient.invalidateQueries({ queryKey, exact: true }, { cancelRefetch: false }),
+  );
   return useQuery({
-    queryKey: [
-      ...customerServiceAvailabilityQueryKey,
-      'staff-slots',
-      userId,
-      branchId,
-      date,
-      options,
-    ],
+    queryKey,
     queryFn: async () => {
       const result = await getStaffServiceAppointmentSlotsAction({ branchId, date, ...options });
       if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
       return result.data;
     },
-    enabled: Boolean(userId && branchId && date),
+    enabled,
     retry: false,
     staleTime: 15_000,
-    refetchInterval: availabilityRefreshMs,
+    refetchInterval: realtime === 'connected' ? false : availabilityRefreshMs,
     refetchIntervalInBackground: false,
   });
 }

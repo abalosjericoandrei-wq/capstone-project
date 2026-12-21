@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/Button';
 import { useInvalidateServiceAppointmentsQuery } from '@/data/appointments/client';
 import { updateAssignedServiceAppointmentStatusAction } from '@/data/actions/service-appointments';
 import type { StaffServiceAppointment } from '@/data/appointments/queries';
-import type { ServiceAppointmentStatus } from '@/types/commerce-tables';
+import type { Database } from '@/types/database';
+
+type AssignedWorkStatus = Database['public']['Functions']['set_assigned_service_appointment_status']['Args']['p_status'];
 
 export function AssignedServiceAppointmentWorkActions({
   appointment,
@@ -25,7 +27,7 @@ export function AssignedServiceAppointmentWorkActions({
   primaryOnly?: boolean;
   onInspectWarranty?: () => void;
 }) {
-  const [savingStatus, setSavingStatus] = useState<ServiceAppointmentStatus | null>(null);
+  const [savingStatus, setSavingStatus] = useState<AssignedWorkStatus | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [error, setError] = useState('');
   const invalidate = useInvalidateServiceAppointmentsQuery();
@@ -43,18 +45,18 @@ export function AssignedServiceAppointmentWorkActions({
   });
   const completionBlocked = checkingCompletion && (warranty.data !== false || warranty.isError);
   const inspect = checkingCompletion && warranty.data === true && !warranty.isError && onInspectWarranty;
-  const primaryAction: { label: string; status: ServiceAppointmentStatus } | null =
+  const primaryAction: { label: string; status: AssignedWorkStatus } | null =
     appointment.status === 'confirmed'
       ? { label: 'Start service', status: 'in_service' }
       : appointment.status === 'in_service'
         ? appointment.service_mode === 'branch_visit'
           ? { label: 'Mark ready for pickup', status: 'ready_for_pickup' }
-          : { label: 'Finish repair', status: 'completed' }
+          : { label: 'Finish repair', status: 'ready_for_pickup' }
         : null;
 
   if (!isAssignedWorker || (!primaryAction && appointment.status !== 'ready_for_pickup')) return null;
 
-  async function updateStatus(status: ServiceAppointmentStatus, report?: { workSummary: string; partsReplaced: string }) {
+  async function updateStatus(status: AssignedWorkStatus, report?: { workSummary: string; partsReplaced: string }) {
     setError('');
     setSavingStatus(status);
     try {

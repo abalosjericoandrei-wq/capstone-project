@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { ActionResult } from '@/data/actions/auth';
 import { requirePermission } from '@/data/auth/guards';
 import { PERMISSIONS } from '@/lib/permissions';
+import { addCalendarDays as addDays, getOrderSalesComparisonDates } from '@/lib/reports/order-sales-dates';
 import {
   orderPaymentTransactionSchema,
   orderSalesReportExportSchema,
@@ -13,40 +14,8 @@ import {
   orderSalesReportSummarySchema,
 } from '@/lib/validations/order-sales-report';
 
-function addDays(date: string, days: number) {
-  const value = new Date(`${date}T00:00:00.000Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
-function shiftYear(date: string, years: number) {
-  const [year, month, day] = date.split('-').map(Number);
-  const targetYear = year + years;
-  const lastDay = new Date(Date.UTC(targetYear, month, 0)).getUTCDate();
-  return `${targetYear}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
-}
-
 function manilaMidnight(date: string) {
   return new Date(`${date}T00:00:00+08:00`).toISOString();
-}
-
-function getComparisonDates(
-  startDate: string,
-  endDate: string,
-  compareMode: 'previous_period' | 'last_year'
-) {
-  if (compareMode === 'last_year') {
-    return {
-      startDate: shiftYear(startDate, -1),
-      endDate: shiftYear(endDate, -1),
-    };
-  }
-  const length = Math.round(
-    (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`))
-      / 86_400_000
-  ) + 1;
-  const previousEnd = addDays(startDate, -1);
-  return { startDate: addDays(previousEnd, -(length - 1)), endDate: previousEnd };
 }
 
 export async function getOrderSalesReportOptionsAction() {
@@ -77,7 +46,7 @@ export async function getOrderSalesReportAction(payload: unknown) {
   }
 
   const input = parsed.data;
-  const comparison = getComparisonDates(input.startDate, input.endDate, input.compareMode);
+  const comparison = getOrderSalesComparisonDates(input.startDate, input.endDate, input.compareMode);
   const startAt = manilaMidnight(input.startDate);
   const endAt = manilaMidnight(addDays(input.endDate, 1));
   const comparisonStartAt = manilaMidnight(comparison.startDate);
@@ -98,6 +67,7 @@ export async function getOrderSalesReportAction(payload: unknown) {
         p_compare_end_at: comparisonEndAt,
         p_branch_id: input.branchId,
         p_agent_id: input.agentId,
+        ...(input.status && { p_status: input.status }),
         p_granularity: granularity,
       }),
       supabase.rpc('admin_order_sales_report_rows', {
@@ -105,6 +75,7 @@ export async function getOrderSalesReportAction(payload: unknown) {
         p_end_at: endAt,
         p_branch_id: input.branchId,
         p_agent_id: input.agentId,
+        ...(input.status && { p_status: input.status }),
         p_search: input.search || null,
         p_page: input.page,
         p_page_size: input.pageSize,
@@ -125,7 +96,7 @@ export async function getOrderSalesReportAction(payload: unknown) {
       });
       return { success: false, error: 'The sales report returned invalid data.' } as const;
     }
-    return { success: true, data: { summary: summary.data, ledger: rows.data } } as const;
+    return { success: true, data: { summary: summary.data, ledger: rows.data, filters: input, comparison } } as const;
   } catch (error) {
     console.error('Could not load order sales report.', error);
     return { success: false, error: 'The sales report could not be loaded.' } as const;
@@ -182,6 +153,7 @@ export async function getOrderSalesReportExportAction(payload: unknown) {
       p_end_at: manilaMidnight(addDays(input.endDate, 1)),
       p_branch_id: input.branchId,
       p_agent_id: input.agentId,
+      ...(input.status && { p_status: input.status }),
       p_search: input.search || null,
     });
     if (error) {

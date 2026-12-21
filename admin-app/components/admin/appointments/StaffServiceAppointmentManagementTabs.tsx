@@ -42,7 +42,7 @@ export function StaffServiceAppointmentManagementTabs({
             aria-label="Loading appointment setup"
           />
         ) : optionsQuery.data?.branches.length ? (
-          visitedCreate && <StaffServiceAppointmentForm userId={userId} branches={optionsQuery.data.branches} />
+          visitedCreate && <StaffServiceAppointmentForm active={selectedTab === 'create'} userId={userId} branches={optionsQuery.data.branches} />
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">

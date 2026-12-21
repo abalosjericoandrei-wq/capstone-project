@@ -203,7 +203,7 @@ export type DatabaseStorefrontFunctions = {
     Returns: boolean;
   };
   set_assigned_service_appointment_status: {
-    Args: { p_appointment_id: string; p_status: string; p_work_summary?: string; p_parts_replaced?: string };
+    Args: { p_appointment_id: string; p_status: 'in_service' | 'ready_for_pickup' | 'no_show'; p_work_summary?: string; p_parts_replaced?: string };
     Returns: boolean;
   };
 };

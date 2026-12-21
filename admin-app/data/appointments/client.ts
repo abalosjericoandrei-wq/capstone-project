@@ -8,7 +8,6 @@ import {
   getMyAssignedServiceAppointmentsAction,
   getStaffServiceAppointmentOptionsAction,
   getStaffServiceAppointmentsAction,
-  getAppointmentStatusCountsAction,
   getTechnicianOptionsAction,
 } from '@/data/actions/service-appointments';
 import {
@@ -17,7 +16,7 @@ import {
   serviceAppointmentsQueryKey,
   staffServiceAppointmentsQueryKey,
 } from '@/data/appointments/query-keys';
-import type { AppointmentQueueFilters, ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
+import type { AppointmentQueueFilters } from '@/lib/validations/service-appointments';
 
 export class ServiceAppointmentsQueryError extends Error {}
 
@@ -44,12 +43,13 @@ export function useStaffServiceAppointmentsQuery(
   userId: string,
   filters: AppointmentQueueFilters,
   liveConnected: boolean,
+  enabled: boolean,
 ) {
   const { branch_id, is_full_access } = useAdminProfile();
   return useQuery({
     queryKey: [...staffServiceAppointmentsQueryKey, userId, branch_id, is_full_access, filters],
+    enabled,
     placeholderData: keepPreviousData,
-    refetchOnMount: 'always',
     refetchInterval: !liveConnected && !['completed', 'cancelled', 'cancelled_group', 'no_show'].includes(filters.status) ? 60_000 : false,
     refetchIntervalInBackground: false,
     queryFn: async () => {
@@ -118,19 +118,4 @@ export function useInvalidateServiceAppointmentsQuery() {
     () => queryClient.invalidateQueries({ queryKey: serviceAppointmentsQueryKey }),
     [queryClient]
   );
-}
-
-export function useAppointmentStatusCounts(userId: string, { branchId, date, search }: ServiceAppointmentFilters, liveConnected: boolean) {
-  const { branch_id, is_full_access } = useAdminProfile();
-  return useQuery({
-    queryKey: [...staffServiceAppointmentsQueryKey, 'counts', userId, branch_id, is_full_access, branchId, date, search],
-    refetchOnMount: 'always',
-    refetchInterval: liveConnected ? false : 60000,
-    queryFn: async () => {
-      const result = await getAppointmentStatusCountsAction({ branchId, date, search, status: '' });
-      if (!result.success) throw new ServiceAppointmentsQueryError(result.error);
-      return result.data;
-    },
-    retry: false,
-  });
 }

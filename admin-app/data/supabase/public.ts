@@ -9,6 +9,6 @@ export function createPublicClient() {
   if (!url || !key) throw new Error('Missing public Supabase configuration.');
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'force-cache', next: { revalidate: 300 } }) },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'force-cache', next: { revalidate: 900 } }) },
   });
 }

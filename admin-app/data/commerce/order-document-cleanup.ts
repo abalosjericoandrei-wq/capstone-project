@@ -9,6 +9,18 @@ export async function purgeOrderDocuments(orderId?: string): Promise<boolean> {
     const { data, error } = await supabase.rpc('claim_order_document_cleanup', { p_order_id: orderId });
     if (error) throw error;
 
+    if (!data.length) return true;
+
+    if (data.length > 1) {
+      const { error: removalError } = await supabase.storage.from('njet-order-documents')
+        .remove(data.map(({ object_path }) => object_path));
+      if (!removalError) {
+        const { error: ackError } = await supabase.from('order_document_cleanup').delete().in('id', data.map(({ id }) => id));
+        if (ackError) throw ackError;
+        return true;
+      }
+    }
+
     const results = await Promise.all(data.map(async ({ id, object_path }) => {
       try {
         const { error: removalError } = await supabase.storage.from('njet-order-documents').remove([object_path]);

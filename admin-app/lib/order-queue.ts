@@ -41,7 +41,10 @@ export function getOrderView(filters: { view?: OrderView; status: OrderStatus | 
 }
 
 type ConfirmationOrder = Pick<StaffOrder, 'status' | 'order_source' | 'payment_method' |
-  'home_credit_downpayment_due_minor' | 'phone_verification_status' | 'documents' | 'items'>;
+  'home_credit_downpayment_due_minor' | 'phone_verification_status'> & {
+  documents: Pick<StaffOrder['documents'][number], 'kind' | 'verification_status' | 'reuploaded_at'>[];
+  items: Pick<StaffOrder['items'][number], 'product_type'>[];
+};
 
 type ConfirmationUnits = { complete: boolean; isError: boolean };
 

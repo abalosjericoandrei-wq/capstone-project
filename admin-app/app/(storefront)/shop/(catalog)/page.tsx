@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { ShopCatalogSkeleton } from '@/components/shop/ShopCatalogSkeleton';
 import { ShopProductBrowser } from '@/components/shop/ShopProductBrowser';
 
-export const revalidate = 300;
+export const revalidate = 900;
 export const metadata = { title: 'Shop' };
 
 export default async function ShopPage() {

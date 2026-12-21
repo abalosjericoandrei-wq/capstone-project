@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/Button";
 import {
   ServiceAppointmentsQueryError,
   useInvalidateServiceAppointmentsQuery,
-  useAppointmentStatusCounts,
   useStaffServiceAppointmentOptionsQuery,
   useStaffServiceAppointmentsQuery,
 } from "@/data/appointments/client";
@@ -61,8 +60,11 @@ export function StaffServiceAppointments({
     canManage ? MANAGED_APPOINTMENT_REALTIME_TABLES : APPOINTMENT_REALTIME_TABLES,
     invalidateOnRealtimeChange
   );
-  const appointmentsQuery = useStaffServiceAppointmentsQuery(userId, filters, realtimeState === "connected");
-  const counts = useAppointmentStatusCounts(userId, filters, realtimeState === "connected");
+  const selectedTab: StaffAppointmentsTab = tabParam === 'schedule' || (tabParam === 'create' && canManage)
+    ? tabParam : 'appointments';
+  const appointmentsQuery = useStaffServiceAppointmentsQuery(
+    userId, filters, realtimeState === "connected", selectedTab === "appointments",
+  );
   const pagination = appointmentsQuery.data?.pagination;
   const loadedPage = pagination?.page;
   useEffect(() => {
@@ -71,8 +73,6 @@ export function StaffServiceAppointments({
     }
   }, [appointmentsQuery.isPlaceholderData, filters.page, loadedPage]);
   const branches = optionsQuery.data?.branches ?? [];
-  const selectedTab: StaffAppointmentsTab = tabParam === 'schedule' || (tabParam === 'create' && canManage)
-    ? tabParam : 'appointments';
   const isInitialAppointmentsLoad =
     selectedTab === "appointments" &&
     !appointmentsQuery.data &&
@@ -112,7 +112,7 @@ export function StaffServiceAppointments({
         <div className="space-y-4">
           <StaffAppointmentQueueFilters
             status={filters.status}
-            counts={counts.data}
+            counts={appointmentsQuery.data?.counts}
             onChange={(status) => {
               setOpenAppointmentId(null);
               changeFilters({ status });
@@ -183,7 +183,7 @@ export function StaffServiceAppointments({
               </Button>
             </div>
           )}
-          {appointmentsQuery.data && (
+          {selectedTab === "appointments" && appointmentsQuery.data && (
             <>
               {appointmentsQuery.isError && (
                 <p
