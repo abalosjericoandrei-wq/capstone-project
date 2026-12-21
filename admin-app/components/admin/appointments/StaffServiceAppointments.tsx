@@ -1,7 +1,8 @@
 "use client";
 
 import Link from 'next/link';
-import { AdminPagination } from '@/components/admin/AdminPagination';
+import { AdminTable } from '../AdminTable';
+import { TablePagination } from '@/components/ui/TablePagination';
 import { navigateAppointmentPage, useAppointmentQueueUrl } from './useAppointmentQueueUrl';
 import { WeeklyServiceSchedule } from './WeeklyServiceSchedule';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
@@ -78,14 +79,14 @@ export function StaffServiceAppointments({
     !appointmentsQuery.data &&
     appointmentsQuery.isPending;
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <AdminPageHeader eyebrow="Workshop" title="Service appointments" subtitle="Review customer requests, confirm schedules, and track service work." />
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {canManage && <Button asChild variant="outline" size="sm">
-            <Link href="/admin/settings/branch-schedule">Branch hours &amp; closures</Link>
+            <Link prefetch={false} href="/admin/settings/branch-schedule">Branch hours &amp; closures</Link>
           </Button>}
           <LiveUpdatesStatus connected={realtimeState === "connected"} />
         </div>
@@ -110,39 +111,33 @@ export function StaffServiceAppointments({
         hidden={selectedTab !== "appointments"}
       >
         <div className="space-y-4">
-          <StaffAppointmentQueueFilters
-            status={filters.status}
-            counts={appointmentsQuery.data?.counts}
-            onChange={(status) => {
-              setOpenAppointmentId(null);
-              changeFilters({ status });
-            }}
-          />
-          <StaffAppointmentFilters
-            filters={filters}
-            branches={branches}
-            search={searchValue}
-            onSearchChange={(value) => {
-              setOpenAppointmentId(null);
-              setSearchValue(value);
-            }}
-            onChange={(field, value) => {
-              setOpenAppointmentId(null);
-              changeFilters({ [field]: value });
-            }}
-            onClear={() => {
-              setOpenAppointmentId(null);
-              changeFilters({ status: '', branchId: '', date: '' });
-            }}
-          />
-
-          {pagination && !appointmentsQuery.isPlaceholderData && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {pagination.totalCount === 0 ? "Showing 0 appointments"
-                : `Showing ${(pagination.page - 1) * pagination.pageSize + 1}\u2013${Math.min(pagination.page * pagination.pageSize, pagination.totalCount)} of ${pagination.totalCount} ${pagination.totalCount === 1 ? "appointment" : "appointments"}`}
-            </p>
-          )}
-
+          <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+            <StaffAppointmentQueueFilters
+              status={filters.status}
+              counts={appointmentsQuery.data?.counts}
+              onChange={(status) => {
+                setOpenAppointmentId(null);
+                changeFilters({ status });
+              }}
+            />
+            <StaffAppointmentFilters
+              filters={filters}
+              branches={branches}
+              search={searchValue}
+              onSearchChange={(value) => {
+                setOpenAppointmentId(null);
+                setSearchValue(value);
+              }}
+              onChange={(field, value) => {
+                setOpenAppointmentId(null);
+                changeFilters({ [field]: value });
+              }}
+              onClear={() => {
+                setOpenAppointmentId(null);
+                changeFilters({ status: '', branchId: '', date: '' });
+              }}
+            />
+          </div>
           {optionsQuery.isError && (
             <div className="space-y-2" role="alert">
               <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -184,7 +179,7 @@ export function StaffServiceAppointments({
             </div>
           )}
           {selectedTab === "appointments" && appointmentsQuery.data && (
-            <>
+            <div className="min-w-0 space-y-4">
               {appointmentsQuery.isError && (
                 <p
                   className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
@@ -195,8 +190,10 @@ export function StaffServiceAppointments({
                 </p>
               )}
               {appointmentsQuery.isPlaceholderData && <p className="text-sm text-muted-foreground" role="status">Updating appointments…</p>}
-              {appointmentsQuery.data.appointments.length ? (
-                <div className="space-y-4">
+              <AdminTable label="Service appointments in Philippine time"
+                columns={["Appointment / Customer", "Schedule (PHT)", "Branch / Location", "Bike / Service", "Technician", "Status", "Actions"]}
+                loading={appointmentsQuery.isPlaceholderData && !appointmentsQuery.data.appointments.length}
+                empty={!appointmentsQuery.data.appointments.length ? "No appointments match these filters. Try changing the filters or check again later." : undefined}>
                   {appointmentsQuery.data.appointments.map((appointment) => (
                     <StaffServiceAppointmentCard
                       key={appointment.id}
@@ -211,26 +208,19 @@ export function StaffServiceAppointments({
                       }
                     />
                   ))}
-                </div>
-              ) : !appointmentsQuery.isPlaceholderData && (
-                <div className="rounded-xl border bg-card p-8 text-center">
-                  <h2 className="font-semibold">
-                    No appointments match these filters
-                  </h2>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Try changing the filters or check again later.
-                  </p>
-                </div>
+              </AdminTable>
+              {pagination && pagination.totalCount > 0 && (
+                <nav aria-label="Appointments pagination" aria-busy={appointmentsQuery.isPlaceholderData}>
+                  <TablePagination page={pagination.page} pageSize={pagination.pageSize}
+                    total={pagination.totalCount} itemName="appointment"
+                    disabled={appointmentsQuery.isPlaceholderData || pagination.page !== filters.page}
+                    onPageChange={(page) => {
+                      setOpenAppointmentId(null);
+                      navigateAppointmentPage(page);
+                    }} />
+                </nav>
               )}
-            </>
-          )}
-          {pagination && pagination.totalCount > 0 && (
-            <AdminPagination label="Appointments pagination" page={pagination.page} totalPages={pagination.totalPages}
-              disabled={appointmentsQuery.isPlaceholderData || pagination.page !== filters.page}
-              onPage={(page) => {
-                setOpenAppointmentId(null);
-                navigateAppointmentPage(page);
-              }} />
+            </div>
           )}
         </div>
       </section>

@@ -3,7 +3,8 @@
 import { prepareAdminFormSave } from "@/components/admin/admin-edit-form-state";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Barcode, Plus, PhilippinePeso, Trash2 } from "lucide-react";
+import { VariantSpecifications } from "./VariantSpecifications";
+import { Barcode, PhilippinePeso } from "lucide-react";
 import { saveCommerceVariantAction } from "@/data/actions/commerce-variants-admin";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -162,11 +163,7 @@ export function VariantEditor({
   };
 
   return (
-    <form
-      data-admin-edit
-      className="space-y-4 rounded-lg border  p-4"
-      onSubmit={submit}
-    >
+    <form data-admin-edit className="space-y-4" onSubmit={submit}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           name="sku"
@@ -183,6 +180,20 @@ export function VariantEditor({
           required
           maxLength={120}
         />
+        {variant && (
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="active"
+              defaultChecked={variant.active}
+              className="size-4 accent-primary"
+            />
+            Available in storefront
+          </label>
+        )}
+      </div>
+      <h3 className="border-t pt-3 font-semibold">Pricing</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
         <Input
           name="price"
           label="Price (PHP)"
@@ -222,90 +233,10 @@ export function VariantEditor({
           leadingIcon={<PhilippinePeso className="h-4 w-4" />}
           helperText="Used for Home Credit orders placed on the storefront."
         />
-        {variant && (
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              name="active"
-              defaultChecked={variant.active}
-              className="size-4 accent-primary"
-            />
-            Available in storefront
-          </label>
-        )}
       </div>
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium">
-          Specifications (optional)
-        </legend>
-        {specifications.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No specifications added.
-          </p>
-        )}
-        {specifications.map((specification, index) => (
-          <div
-            key={index}
-            className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] border-b pb-4 last:border-b-0 last:pb-0"
-          >
-            <Input
-              label={`Specification ${index + 1} name`}
-              value={specification.key}
-              onChange={(event) =>
-                setSpecifications((current) =>
-                  current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, key: event.target.value }
-                      : item,
-                  ),
-                )
-              }
-              maxLength={80}
-              placeholder="e.g. Color"
-            />
-            <Input
-              label={`Specification ${index + 1} value`}
-              value={specification.value}
-              onChange={(event) =>
-                setSpecifications((current) =>
-                  current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, value: event.target.value }
-                      : item,
-                  ),
-                )
-              }
-              maxLength={500}
-              placeholder="e.g. Matte black"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              aria-label={`Remove specification ${specification.key || index + 1}`}
-              className="self-end"
-              onClick={() =>
-                setSpecifications((current) =>
-                  current.filter((_, itemIndex) => itemIndex !== index),
-                )
-              }
-            >
-              <Trash2 className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={specifications.length >= 30}
-          onClick={() =>
-            setSpecifications((current) => [...current, { key: "", value: "" }])
-          }
-        >
-          <Plus className="mr-2 size-4" aria-hidden="true" />
-          Add specification
-        </Button>
-      </fieldset>
-      <div className="space-y-3">
+
+      <div className="space-y-3 border-y py-3">
+        <h3 className="font-semibold">Product image</h3>
         <Input
           name="image"
           label="Variant image (optional override)"
@@ -325,7 +256,7 @@ export function VariantEditor({
             path={variant?.image_path ?? productImagePath}
             srcOverride={previewUrl}
             alt={`${variant?.name ?? "Variant"} image preview`}
-            className="max-w-sm rounded-lg"
+            className="w-full max-w-56 rounded-lg"
           />
         )}
         {variant?.image_path && (
@@ -339,12 +270,13 @@ export function VariantEditor({
           </label>
         )}
       </div>
+      <VariantSpecifications specifications={specifications} setSpecifications={setSpecifications} />
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       )}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-card py-3">
         {onCancel && (
           <Button
             type="button"

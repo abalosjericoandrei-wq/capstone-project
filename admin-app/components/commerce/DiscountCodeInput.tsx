@@ -70,69 +70,88 @@ export function DiscountCodeInput({
     onCleared();
   };
 
+  const [expanded, setExpanded] = useState(false);
+  const walkIn = channel === "walk_in";
+  const open = !walkIn || expanded || applied || Boolean(error || fieldError);
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="w-full flex-1">
-          <Input
-            label="Coupon code"
-            error={fieldError}
-            value={code}
-            onChange={(event) => {
-              setCode(event.target.value.toUpperCase());
-              onCleared();
-              setError(null);
-            }}
-            maxLength={32}
-            autoCapitalize="characters"
-            disabled={disabled || busy}
-            placeholder="Enter code"
-            className="w-full"
-          />
-        </div>
-        {applied ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={clear}
-            disabled={disabled || busy}
-            className="shrink-0"
-          >
-            Remove code
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void apply()}
-            disabled={
-              disabled ||
-              busy ||
-              !code.trim() ||
-              !items.length ||
-              (channel === "walk_in" && !phone?.trim())
-            }
-            loading={busy}
-            className="shrink-0"
-          >
-            Apply
-          </Button>
-        )}
-      </div>
-      {channel === "walk_in" && !phone?.trim() && (
-        <p className="text-xs text-muted-foreground">
-          Enter the customer phone number to check a coupon.
-        </p>
+    <section className={walkIn ? "space-y-2" : "space-y-3 rounded-xl border bg-card p-4"}>
+      {walkIn && !applied && !error && !fieldError && (
+        <button type="button" className="font-medium text-primary hover:underline"
+          aria-expanded={open} onClick={() => setExpanded(!expanded)}>
+          {open ? "Hide coupon" : "Apply coupon"}
+        </button>
       )}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-      {applied && (
-        <p className="text-sm text-foreground" role="status">
-          Coupon applied to eligible items.
-        </p>
+      {open && (
+        <>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="min-w-0 w-full flex-1">
+              <Input
+                label="Coupon code"
+                onKeyDown={(event) => {
+                  if (walkIn && event.key === "Enter") {
+                    event.preventDefault();
+                    if (!disabled && code.trim() && items.length && phone?.trim() && !applied) void apply();
+                  }
+                }}
+                error={fieldError}
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase());
+                  onCleared();
+                  setError(null);
+                }}
+                maxLength={32}
+                autoCapitalize="characters"
+                disabled={disabled || busy}
+                placeholder="Enter code"
+                className="w-full"
+              />
+            </div>
+            {applied ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={clear}
+                disabled={disabled || busy}
+                className="shrink-0"
+              >
+                Remove code
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void apply()}
+                disabled={
+                  disabled ||
+                  busy ||
+                  !code.trim() ||
+                  !items.length ||
+                  (channel === "walk_in" && !phone?.trim())
+                }
+                loading={busy}
+                className="shrink-0"
+              >
+                Apply
+              </Button>
+            )}
+          </div>
+          {channel === "walk_in" && !phone?.trim() && (
+            <p className="text-xs text-muted-foreground">
+              Enter the customer phone number to check a coupon.
+            </p>
+          )}
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          {applied && (
+            <p className="text-sm text-foreground" role="status">
+              Coupon applied to eligible items.
+            </p>
+          )}
+        </>
       )}
     </section>
   );

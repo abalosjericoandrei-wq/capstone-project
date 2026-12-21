@@ -7,7 +7,7 @@ import { OrdersFilters } from '@/components/admin/commerce/OrdersFilters';
 import { OrdersLoadingSkeleton } from '@/components/admin/commerce/OrdersLoadingSkeleton';
 import { OrdersPageHeader } from '@/components/admin/commerce/OrdersPageHeader';
 import { Button } from '@/components/ui/Button';
-import { AdminPagination } from '@/components/admin/AdminPagination';
+import { TablePagination } from '@/components/ui/TablePagination';
 import {
   AdminOrdersQueryError,
   useCommerceOrdersQuery,
@@ -96,7 +96,7 @@ export function OrdersQuery({
     );
   }
 
-  const { page, pageSize, totalCount, totalPages } = query.data.pagination;
+  const { page, pageSize, totalCount } = query.data.pagination;
   const updating = query.isPlaceholderData && query.isFetching;
   const pagingDisabled = query.isPlaceholderData || page !== filters.page;
 
@@ -104,7 +104,7 @@ export function OrdersQuery({
     <div className="space-y-4">
       {header}
       {orderFilters}
-      <section aria-label="Order results" className="min-w-0 rounded-xl border bg-card">
+      <section aria-label="Order results" className="min-w-0 space-y-4">
         {query.isError && (
           <p className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
             {query.error instanceof AdminOrdersQueryError
@@ -123,16 +123,12 @@ export function OrdersQuery({
             void invalidateProducts();
           }}
         />
-        {totalCount > 0 ? (
-          <div className="px-3 pb-3">
-            <AdminPagination label="Orders pagination" page={page} totalPages={totalPages}
-            disabled={pagingDisabled} onPage={navigateOrderPage}>
-            <p className="text-sm text-muted-foreground">
-              Showing {(page - 1) * pageSize + 1}{'\u2013'}{Math.min(page * pageSize, totalCount)} of {totalCount} {totalCount === 1 ? 'order' : 'orders'}
-            </p>
-          </AdminPagination>
-          </div>
-        ) : <p className="border-t px-3 py-3 text-sm text-muted-foreground">0 orders</p>}
+        {totalCount > 0 && (
+          <nav aria-label="Orders pagination" aria-busy={pagingDisabled}>
+            <TablePagination page={page} pageSize={pageSize} total={totalCount} itemName="order"
+              disabled={pagingDisabled} onPageChange={navigateOrderPage} />
+          </nav>
+        )}
       </section>
     </div>
   );

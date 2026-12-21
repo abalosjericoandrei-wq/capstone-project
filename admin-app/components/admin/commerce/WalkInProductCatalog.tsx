@@ -1,138 +1,89 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Search } from 'lucide-react';
 import type { WalkInCatalogItem } from '@/data/commerce/walk-in-sales';
 import { productTypeLabel } from '@/lib/commerce';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ProductImage } from '@/components/shop/ProductImage';
 import { ProductPrice } from '@/components/shop/ProductPrice';
-
-type ProductGroup = Pick<
-  WalkInCatalogItem,
-  'product_id' | 'product_name' | 'product_type' | 'product_image_path'
-> & {
-  variants: WalkInCatalogItem[];
-};
+import { WalkInThumbnail } from './WalkInThumbnail';
 
 export function WalkInProductCatalog({
-  products,
-  cartQuantities,
-  disabled,
-  onAdd,
+  products, cartQuantities, disabled, hasItems, loading, failed, onAdd,
 }: {
   products: WalkInCatalogItem[];
   cartQuantities: Map<string, number>;
   disabled: boolean;
+  hasItems: boolean;
+  loading: boolean;
+  failed: boolean;
   onAdd: (product: WalkInCatalogItem) => void;
 }) {
   const [search, setSearch] = useState('');
-  const visibleProducts = useMemo(() => {
-    const groups = new Map<string, ProductGroup>();
-    for (const product of products) {
-      const group = groups.get(product.product_id) ?? {
-        product_id: product.product_id,
-        product_name: product.product_name,
-        product_type: product.product_type,
-        product_image_path: product.product_image_path,
-        variants: [],
-      };
-      group.variants.push(product);
-      groups.set(product.product_id, group);
-    }
-
-    const term = search.trim().toLocaleLowerCase();
-    return [...groups.values()].filter((product) =>
-      !term || [
-        product.product_name,
-        ...product.variants.flatMap((variant) => [variant.variant_name, variant.sku]),
-      ].some((value) => value.toLocaleLowerCase().includes(term))
-    );
-  }, [products, search]);
+  const [stockOnly, setStockOnly] = useState(true);
+  const term = search.trim().toLowerCase();
+  const visible = products.filter((item) =>
+    (!stockOnly || item.stock > 0) &&
+    [item.product_name, item.variant_name, item.sku].some((value) => value.toLowerCase().includes(term))
+  );
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <header>
-        <h2 className="text-lg font-semibold">Product catalog</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Select a variant to add it to this sale.
-        </p>
-      </header>
-      <Input
-        label="Search products"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Product, variant, or SKU"
-        leadingIcon={<Search className="size-4" aria-hidden="true" />}
-      />
-      {visibleProducts.length ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {visibleProducts.map((product) => (
-            <article
-              key={product.product_id}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
-            >
-              <div className="flex items-start gap-3">
-                <ProductImage
-                  path={product.product_image_path}
-                  alt={product.product_name}
-                  sizes="96px" className="w-24 shrink-0 rounded-md"
-                />
-                <div className="min-w-0">
-                  <h3 className="font-semibold">{product.product_name}</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {productTypeLabel(product.product_type)}
-                  </p>
-                </div>
-              </div>
-              <ul className="space-y-2">
-                {product.variants.map((variant) => {
-                  const quantity = cartQuantities.get(variant.variant_id) ?? 0;
-                  const unavailable = variant.stock <= quantity || quantity >= 99;
-                  return (
-                    <li
-                      key={variant.variant_id}
-                      className="flex min-w-0 items-center justify-between gap-2 border-t pt-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{variant.variant_name}</p>
-                        <p className="text-xs text-muted-foreground">{variant.sku}</p>
-                        <ProductPrice
-                          priceMinor={variant.price_minor}
-                          listPriceMinor={variant.list_price_minor}
-                          className="text-sm"
-                        />
-                        <p className={`text-xs ${variant.stock > quantity ? 'text-muted-foreground' : 'text-destructive'}`}>
-                          {Math.max(variant.stock - quantity, 0)} available
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={disabled || unavailable}
-                        onClick={() => onAdd(variant)}
-                      >
-                        Add
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </article>
-          ))}
+    <section className="min-w-0 rounded-xl border bg-card">
+      <header className={`sticky z-10 space-y-2 rounded-t-xl border-b bg-card p-3 sm:p-4 ${hasItems ? "top-[102px] lg:top-16" : "top-16"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Product catalog</h2>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-primary" checked={stockOnly}
+              onChange={(event) => setStockOnly(event.target.checked)} />
+            In-stock products only
+          </label>
         </div>
-      ) : (
-        <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-          {products.length
-            ? 'No products match your search.'
-            : 'No active products are available for this branch.'}
+        <Input
+          aria-label="Search products"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
+          placeholder="Search product, variant, or SKU"
+          leadingIcon={<Search className="size-4" aria-hidden="true" />}
+        />
+      </header>
+      {loading || failed || !visible.length ? (
+        <p role="status" className="p-4 text-sm text-muted-foreground">
+          {loading ? 'Loading branch stock…' : failed ? 'Branch stock unavailable.'
+            : stockOnly ? 'No matching products in stock. Clear the stock filter to see unavailable products.'
+            : 'No matching products.'}
         </p>
+      ) : (
+        <ul className="divide-y px-3 sm:px-4">
+          {visible.map((item) => {
+            const quantity = cartQuantities.get(item.variant_id) ?? 0;
+            const remaining = item.stock - quantity;
+            return (
+              <li key={item.variant_id} className="flex scroll-mt-56 items-center gap-2 py-3 text-sm sm:gap-3">
+                <WalkInThumbnail product={item} />
+                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
+                  <div>
+                    <h3 className="font-semibold">{item.product_name} · {item.variant_name}</h3>
+                    <p className="text-xs text-muted-foreground">{productTypeLabel(item.product_type)} · {item.sku}</p>
+                  </div>
+                  <div>
+                    <ProductPrice priceMinor={item.price_minor} listPriceMinor={item.list_price_minor} className="text-sm" />
+                    <p className={item.stock ? 'text-xs text-muted-foreground' : 'text-xs text-destructive'}>
+                      {!item.stock ? 'Out of stock' : remaining < 0 ? 'Over stock limit'
+                        : !remaining ? 'All units in cart' : quantity >= 99 ? 'Quantity limit reached' : remaining + ' available'}
+                    </p>
+                  </div>
+                </div>
+                <Button type="button" size="sm" variant="outline" disabled={disabled || remaining <= 0 || quantity >= 99}
+                  aria-label={`Add ${item.product_name} · ${item.variant_name}`} onClick={() => onAdd(item)}>
+                  Add
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        Showing up to {products.length} active variants.
-      </p>
     </section>
   );
 }

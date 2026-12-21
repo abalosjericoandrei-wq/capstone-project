@@ -24,6 +24,7 @@ import { DiscountCodeInput } from '@/components/commerce/DiscountCodeInput';
 import { useDiscountQuote } from '@/components/commerce/useDiscountQuote';
 import type { WalkInSalePaymentValues } from '@/components/admin/commerce/WalkInSalePayment';
 import type { PhilippineAddressValues } from '@/components/admin/commerce/PhilippineAddressFields';
+import { homeCreditProcessingSchema } from '@/lib/validations/home-credit-processing';
 import { parsePhpAmount } from '@/lib/commerce';
 
 export function WalkInSaleForm({
@@ -151,20 +152,32 @@ export function WalkInSaleForm({
     });
   };
 
-  const blockingReason = !branchId
-    ? 'Select a selling branch before completing the sale.'
-    : catalogQuery.isError ? 'Reload branch stock before completing the sale.'
-    : catalogBusy
-      ? 'Wait for branch stock to finish loading.'
-      : !cart.length
-        ? 'Add at least one product to the sale.'
-        : hasUnavailableItems
-          ? 'Adjust or remove items that are unavailable at this branch.'
-          : !walkInUnitsComplete(cart, catalog)
-            ? 'Assign an available physical unit for every e-bike in the processing cart.'
-            : cashIsShort
-              ? 'Enter cash tendered that covers the sale total.'
-              : null;
+  function getBlockingReason() {
+    if (!branchId) return 'Select a selling branch before completing the sale.';
+    if (catalogQuery.isError) return 'Reload branch stock before completing the sale.';
+    if (catalogBusy) return 'Wait for branch stock to finish loading.';
+    if (!cart.length) return 'Add at least one product to the sale.';
+    if (cart.length > 30) return 'Limit this sale to 30 different variants.';
+    if (hasUnavailableItems) return 'Adjust or remove items that are unavailable at this branch.';
+    if (!walkInUnitsComplete(cart, catalog)) return 'Assign an available physical unit for every e-bike in the current sale.';
+    if (customerName.trim().length < 2 || contactNumber.length < 7) {
+      return 'Enter the customer name and a 7–11 digit contact number.';
+    }
+    if (cashIsShort) return 'Enter cash tendered that covers the sale total.';
+    if (payment.paymentMethod === 'online' && !payment.paymentReference.trim()) {
+      return 'Enter the online payment reference.';
+    }
+    if (payment.paymentMethod === 'home_credit') {
+      const financing = homeCreditProcessingSchema.safeParse(payment.homeCreditDetails);
+      if (!financing.success) return 'Complete the Home Credit agreement with valid details.';
+      if (financing.data.downpayment > totalMinor) return 'Downpayment cannot exceed the sale total.';
+      if (financing.data.downpayment < totalMinor && !financing.data.monthlyPayment) {
+        return 'Enter a monthly payment greater than zero for a financed balance.';
+      }
+    }
+    return null;
+  }
+  const blockingReason = getBlockingReason();
 
   function submitSale(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -201,10 +214,11 @@ export function WalkInSaleForm({
     : null;
 
   return (
-    <form data-admin-edit className="space-y-5" onSubmit={submitSale}>
+    <form data-admin-edit className="space-y-4" onSubmit={submitSale}>
       <span hidden data-admin-edit-value={JSON.stringify(cart)} />
       <WalkInSaleCustomerDetails
         branches={branches}
+        fieldErrors={error?.fieldErrors}
         branchId={branchId}
         canChooseBranch={canChooseBranch}
         customerName={customerName}
@@ -217,7 +231,7 @@ export function WalkInSaleForm({
           setContactNumber(value);
           onCleared();
         }}
-        onAddressChange={setAddress}
+        onAddressChange={(value) => { setAddress(value); clearError(); }}
       />
 
       {(catalogError || catalogQuery.isError) && (
@@ -228,6 +242,8 @@ export function WalkInSaleForm({
       )}
       {branchId ? (
         <WalkInSaleSections
+          branchId={branchId}
+          catalogFailed={catalogQuery.isError}
           products={displayCatalog}
           cart={cart}
           cartQuantities={cartQuantities}
@@ -238,6 +254,7 @@ export function WalkInSaleForm({
               key={cartSignature}
               channel="walk_in"
               appliedCode={activePreview?.code}
+              fieldError={error?.fieldErrors?.couponCode?.join(" ")}
               phone={contactNumber}
               items={cart.map(({ variantId, quantity }) => ({ variantId, quantity }))}
               disabled={busy || catalogBusy || !cart.length}
@@ -263,7 +280,7 @@ export function WalkInSaleForm({
           {catalogBusy
             ? 'Loading stock for the selected branch…'
             : 'Select a selling branch to load its stock and begin the sale.'}
-          {" "}<Link href="/admin/orders" className="underline underline-offset-2">Cancel sale</Link>
+          {" "}<Link prefetch={false} href="/admin/orders" className="underline underline-offset-2">Cancel sale</Link>
         </p>
       )}
 

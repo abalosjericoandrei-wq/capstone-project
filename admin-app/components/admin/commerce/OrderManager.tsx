@@ -5,6 +5,7 @@ import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { TableMessage } from "../AdminTable";
 import { Modal } from "@/components/ui/Modal";
 import { OrderResults, getOrderDisplayStatus } from "./OrderResults";
 import type {
@@ -93,10 +94,10 @@ export function OrderManager({
     <div ref={resultsRef} tabIndex={-1} aria-busy={isUpdating} className="focus:outline-none">
       {isUpdating && <p className="px-3 py-2 text-sm text-muted-foreground" role="status">Updating orders...</p>}
       {!orders.length && !isUpdating && (
-        <p className="px-3 py-6 text-sm text-muted-foreground">
+        <TableMessage>
           {filters.q || filters.status || filters.startDate || filters.endDate || (!branchLocked && filters.branch)
             ? "No orders match the selected filters." : "No orders in this status."}
-        </p>
+        </TableMessage>
       )}
       {orders.length > 0 && <OrderResults orders={orders} onView={(order, trigger) => {
         triggerRef.current = trigger;

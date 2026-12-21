@@ -43,8 +43,8 @@ test('staff see an automatic warranty check and the relevant action', async ({ p
   if (!admin || !standardReference) return;
   await logIn(page, admin, 'staff');
   await page.goto('/admin/appointments?' + new URLSearchParams({ q: standardReference }));
-  const appointment = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: standardReference }) });
-  await appointment.locator('summary').click();
+  await page.getByRole('button', { name: 'View details for ' + standardReference }).click();
+  const appointment = page.getByRole('dialog', { name: standardReference });
   await expect(appointment.getByRole('heading', { name: 'Warranty Status' })).toBeVisible();
   await expect(appointment.getByRole('button', { name: /^(Record decision|Edit decision|Verify purchased bike|Link different serial)$/ }).first()).toBeVisible();
   await expect(appointment.getByRole('button', { name: 'Start warranty review' })).toHaveCount(0);
@@ -68,9 +68,9 @@ test('staff can open the assessment from the appointment queue', async ({ page }
   if (!admin || !appointmentReference) return;
   await logIn(page, admin, 'staff');
   await page.goto('/admin/appointments?' + new URLSearchParams({ q: appointmentReference }));
-  const appointment = page.locator('summary').filter({ hasText: appointmentReference });
+  const appointment = page.locator('tbody > tr').filter({ hasText: appointmentReference });
   await expect(appointment.getByText('Warranty assessment', { exact: true })).toBeVisible();
-  await appointment.click();
+  await appointment.getByRole('button', { name: /^View details/ }).click();
   await expect(page.getByRole('heading', { name: 'Warranty assessment' })).toBeVisible();
 });
 
@@ -100,9 +100,9 @@ test('appointment cancellation dialog has its own form', async ({ page }) => {
   await page.goto('/admin/appointments');
   await page.getByRole('group', { name: 'Appointment status' })
     .getByRole('button', { name: /^(Pending|Confirmed) [1-9]/ }).first().click();
-  const booking = page.locator('details > summary').filter({ hasNotText: 'Cancellation requested' }).first();
+  const booking = page.locator('tbody > tr').filter({ hasNotText: 'Cancellation requested' }).first();
   await expect(booking).toBeVisible();
-  await booking.click();
+  await booking.getByRole('button', { name: /^View details/ }).click();
   await page.getByRole('button', { name: 'Decline / Cancel' }).click();
   const reason = page.getByRole('textbox', { name: 'Cancellation reason' });
   await expect(reason).toBeVisible();

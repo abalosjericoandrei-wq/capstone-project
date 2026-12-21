@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { BranchInventoryDetails } from "@/components/admin/commerce/BranchInventoryDetails";
-import { TablePagination } from "@/components/ui/TablePagination";
+import { productPageSize as pageSize } from "./ProductTable";
 import { Select } from "@/components/ui/Select";
 import { BranchInventoryRows, type InventoryStock } from "@/components/admin/commerce/BranchInventoryRows";
 import type { Database } from "@/types/database";
@@ -18,8 +18,6 @@ type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Branch = Database["public"]["Tables"]["branches"]["Row"];
 type Inventory = Database["public"]["Tables"]["branch_inventory"]["Row"];
 type Unit = Database["public"]["Tables"]["ebike_units"]["Row"];
-
-const pageSize = 10;
 
 const InventoryEditor = dynamic(() => import('./InventoryEditor').then((module) => module.InventoryEditor));
 
@@ -224,28 +222,20 @@ export function BranchInventorySection({
           </div>
         ))}
       </dl>
-      {!rows.length ? (
-        <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
-          {branchRows.length ? "No inventory matches these filters." : "No inventory records for this branch."}
-        </p>
-      ) : (
-        <BranchInventoryRows
-          products={products}
-          variants={variants}
-          branches={branches}
-          activeTransferBranchIds={transferBranches.filter(({ active }) => active).map(({ id }) => id)}
-          rows={pageRows}
-          showBranch={selectedBranchId === "all"}
-          canManage={canManageProducts}
-          stockFor={stockFor}
-          onView={setSelected}
-          onTransfer={onTransfer}
-        />
-      )}
-
-      {rows.length > 0 && (
-        <TablePagination page={currentPage} pageSize={pageSize} total={rows.length} onPageChange={setPage} />
-      )}
+      <BranchInventoryRows
+        pagination={{ page: currentPage, total: rows.length, onPageChange: setPage,
+          empty: branchRows.length ? "No inventory matches these filters." : "No inventory records for this branch." }}
+        products={products}
+        variants={variants}
+        branches={branches}
+        activeTransferBranchIds={transferBranches.filter(({ active }) => active).map(({ id }) => id)}
+        rows={pageRows}
+        showBranch={selectedBranchId === "all"}
+        canManage={canManageProducts}
+        stockFor={stockFor}
+        onView={setSelected}
+        onTransfer={onTransfer}
+      />
 
       {receiveStockOpen && (
         <InventoryEditor

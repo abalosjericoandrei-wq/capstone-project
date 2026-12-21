@@ -20,7 +20,7 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-3 rounded-lg border p-4">
+      <section className="min-w-0 space-y-2">
         <h3 className="font-semibold">Customer &amp; bike</h3>
         <dl className="grid gap-3 sm:grid-cols-2">
           <Fact label="Contact number">{appointment.contact_number}</Fact>
@@ -30,7 +30,7 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
           {address && <Fact label="Home address">{address}</Fact>}
         </dl>
       </section>
-      <section className="space-y-3 rounded-lg border p-4">
+      <section className="min-w-0 space-y-2">
         <h3 className="font-semibold">Schedule &amp; technician</h3>
         <dl className="grid gap-3 sm:grid-cols-2">
           <Fact label="Branch">{appointment.branch_name}</Fact>
@@ -43,6 +43,9 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
               <time dateTime={appointment.preferred_start_at}>{formatStaffAppointmentDate(appointment.preferred_start_at)}</time>
             </Fact>
           )}
+          {appointment.created_at && <Fact label="Request date (Philippine time)">
+            <time dateTime={appointment.created_at}>{formatStaffAppointmentDate(appointment.created_at)}</time>
+          </Fact>}
           <Fact label="Last updated (Philippine time)">
             <time dateTime={appointment.updated_at}>{formatStaffAppointmentDate(appointment.updated_at)}</time>
           </Fact>
@@ -59,7 +62,7 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
         </section>
       )}
       {appointment.payment_outcome && (
-        <section className="space-y-3 rounded-lg border p-4 lg:col-span-2">
+        <section className="space-y-3 border-t pt-3 lg:col-span-2">
           <h3 className="font-semibold">Payment &amp; release</h3>
           <dl className="grid gap-3 sm:grid-cols-3">
             <Fact label="Outcome"><span className="capitalize">{appointment.payment_outcome.replaceAll('_', ' ')}</span></Fact>
@@ -70,7 +73,7 @@ export function StaffAppointmentDetails({ appointment }: { appointment: StaffSer
           </dl>
         </section>
       )}
-      <section className="space-y-3 rounded-lg border p-4 lg:col-span-2">
+      <section className="space-y-3 border-t pt-3 lg:col-span-2">
         <h3 className="font-semibold">Service &amp; costs</h3>
         <dl className="grid gap-3 sm:grid-cols-3">
           <Fact label="Service type"><span className="capitalize">{appointment.service_type}</span></Fact>

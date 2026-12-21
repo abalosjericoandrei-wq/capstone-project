@@ -1,7 +1,10 @@
 "use client";
 
 import { prepareAdminFormSave } from "@/components/admin/admin-edit-form-state";
-import { useState, type FormEvent } from "react";
+import { DiscountCouponFields } from "./DiscountCouponFields";
+import { Modal } from "@/components/ui/Modal";
+import { DiscountValidityFields, toLocalDateTime } from "./DiscountValidityFields";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { saveProductDiscount } from "@/data/commerce/discounts-client";
 import { DiscountTargetSelector } from "@/components/admin/commerce/DiscountTargetSelector";
@@ -17,12 +20,6 @@ type Variant = Database["public"]["Tables"]["product_variants"]["Row"];
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
 type DiscountType = "percentage" | "fixed";
 
-function toLocalDateTime(date: Date) {
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-}
-
 function initialDateTime(value: string | null | undefined) {
   return value ? toLocalDateTime(new Date(value)) : "";
 }
@@ -34,15 +31,6 @@ function toIsoDateTime(value: string) {
 
 function toggleId(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
-}
-
-function generateCouponCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const random = crypto.getRandomValues(new Uint8Array(4));
-  return (
-    "NJET-" +
-    Array.from(random, (byte) => alphabet[byte % alphabet.length]).join("")
-  );
 }
 
 export function ProductDiscountEditor({
@@ -60,6 +48,13 @@ export function ProductDiscountEditor({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const formId = useId();
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = previous; };
+  }, []);
   const [type, setType] = useState<DiscountType>(
     discount?.discount_type ?? "percentage",
   );
@@ -118,12 +113,6 @@ export function ProductDiscountEditor({
       : `${formatPhp(value)} off`
     : "Enter a discount amount";
 
-  function setEndInDays(days: number) {
-    const end = startTime ? new Date(startTime) : new Date();
-    end.setDate(end.getDate() + days);
-    setEndsAt(toLocalDateTime(end));
-  }
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const markSaved = prepareAdminFormSave(event.currentTarget);
@@ -181,194 +170,100 @@ export function ProductDiscountEditor({
   };
 
   return (
-    <form
-      data-admin-edit
-      className="space-y-4 rounded-lg border bg-background p-4"
-      onSubmit={submit}
-    >
-      <Input
-        label="Promo entry"
-        name="name"
-        defaultValue={discount?.name ?? ""}
-        maxLength={120}
-        required
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label="Discount type"
-          value={type}
-          onValueChange={(value) =>
-            setType(value === "fixed" ? "fixed" : "percentage")
-          }
-        >
-          <option value="percentage">Percentage</option>
-          <option value="fixed">Fixed PHP amount</option>
-        </Select>
-        <Input
-          label={percentage ? "Percentage off" : "Discount amount (PHP)"}
-          name="value"
-          type="number"
-          className="number-no-spinner"
-          min={percentage ? "1" : "0.01"}
-          max={percentage ? "100" : "21474836.47"}
-          step="0.01"
-          trailingIcon={percentage ? "%" : undefined}
-          leadingIcon={percentage ? undefined : "₱"}
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          required
-        />
-      </div>
-      <div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-          <Input
-            label="Coupon code"
-            name="couponCode"
-            value={couponCode}
-            onChange={(event) =>
-              setCouponCode(event.target.value.toUpperCase().replace(/\s/g, ""))
-            }
-            className="font-mono uppercase"
-            maxLength={32}
-            autoCapitalize="characters"
-            spellCheck={false}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setCouponCode(generateCouponCode())}
-          >
-            Generate
-          </Button>
-        </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          Leave blank for an automatic discount.
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0 space-y-2">
-          <Input
-            label="Starts at"
-            name="startsAt"
-            type="datetime-local"
-            value={startsAt}
-            onChange={(event) => setStartsAt(event.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-full"
-            onClick={() => setStartsAt(toLocalDateTime(new Date()))}
-          >
-            Start now
-          </Button>
-        </div>
-        <div className="min-w-0 space-y-2">
-          <Input
-            label="Ends at"
-            name="endsAt"
-            type="datetime-local"
-            value={endsAt}
-            min={startsAt || undefined}
-            onChange={(event) => setEndsAt(event.target.value)}
-            error={
-              invalidRange
-                ? "Ends at must be on or after Starts at."
-                : undefined
-            }
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => setEndInDays(7)}
-            >
-              +7 days
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => setEndInDays(30)}
-            >
-              +30 days
-            </Button>
+    <Modal open placement="right" title={discount ? "Edit discount" : "Create discount"}
+      onClose={() => { if (!busy) onCancel(); }}
+      footer={
+        <div className="space-y-2 pb-3">
+          {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" data-admin-cancel onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button type="submit" form={formId} loading={busy}>Save discount</Button>
           </div>
         </div>
-      </div>
-      {couponCode.length > 0 && (
+      }>
+      <form id={formId} data-admin-edit className="space-y-3" onSubmit={submit}>
+        <h3 className="font-semibold">Discount information</h3>
         <Input
-          label="Maximum coupon redemptions"
-          name="maxRedemptions"
-          type="number"
-          min="1"
-          step="1"
-          defaultValue={discount?.max_redemptions ?? ""}
-          helperText="Optional redemption limit for this coupon."
+          label="Discount name"
+          name="name"
+          defaultValue={discount?.name ?? ""}
+          maxLength={120}
+          required
         />
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <DiscountTargetSelector
-          label="Target variants"
-          helperText="Choose one or more specific variants."
-          options={variantOptions}
-          selectedIds={variantIds}
-          onToggle={(id) => setVariantIds((current) => toggleId(current, id))}
-          onClear={() => setVariantIds([])}
-        />
-        <DiscountTargetSelector
-          label="Target categories"
-          helperText={
-            targetsVariants
-              ? "Specific variants selected. Clear variants to target whole categories instead." +
-                (categoryIds.length
-                  ? " Saving will exclude the selected categories."
-                  : "")
-              : "Select the categories this discount can apply to."
-          }
-          options={categoryOptions}
-          selectedIds={categoryIds}
-          disabled={targetsVariants}
-          onToggle={(id) => setCategoryIds((current) => toggleId(current, id))}
-        />
-      </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          name="active"
-          defaultChecked={discount?.active ?? true}
-          className="size-4 accent-primary"
-        />
-        Enable discount during its scheduled dates
-      </label>
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
+        <h3 className="border-t pt-3 font-semibold">Discount value and type</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select
+            label="Discount type"
+            value={type}
+            onValueChange={(value) =>
+              setType(value === "fixed" ? "fixed" : "percentage")
+            }
+          >
+            <option value="percentage">Percentage</option>
+            <option value="fixed">Fixed PHP amount</option>
+          </Select>
+          <Input
+            label={percentage ? "Percentage off" : "Discount amount (PHP)"}
+            name="value"
+            type="number"
+            className="number-no-spinner"
+            min={percentage ? "1" : "0.01"}
+            max={percentage ? "100" : "21474836.47"}
+            step="0.01"
+            trailingIcon={percentage ? "%" : undefined}
+            leadingIcon={percentage ? undefined : "₱"}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            required
+          />
+        </div>
+        <h3 className="border-t pt-3 font-semibold">Applicable products or categories</h3>
+        <span hidden data-admin-edit-value={JSON.stringify([variantIds, categoryIds])} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <DiscountTargetSelector
+            label="Target variants"
+            helperText="Choose one or more specific variants."
+            options={variantOptions}
+            selectedIds={variantIds}
+            onToggle={(id) => setVariantIds((current) => toggleId(current, id))}
+            onClear={() => setVariantIds([])}
+          />
+          <DiscountTargetSelector
+            label="Target categories"
+            helperText={
+              targetsVariants
+                ? "Specific variants selected. Clear variants to target whole categories instead." +
+                  (categoryIds.length
+                    ? " Saving will exclude the selected categories."
+                    : "")
+                : "Select the categories this discount can apply to."
+            }
+            options={categoryOptions}
+            selectedIds={categoryIds}
+            disabled={targetsVariants}
+            onToggle={(id) => setCategoryIds((current) => toggleId(current, id))}
+          />
+        </div>
+        <h3 className="border-t pt-3 font-semibold">Validity period</h3>
+        <DiscountValidityFields startsAt={startsAt} endsAt={endsAt} startTime={startTime}
+          invalidRange={invalidRange} setStartsAt={setStartsAt} setEndsAt={setEndsAt} />
+        <h3 className="border-t pt-3 font-semibold">Coupon and redemption restrictions</h3>
+        <DiscountCouponFields couponCode={couponCode} setCouponCode={setCouponCode} limit={discount?.max_redemptions} />
+        <h3 className="border-t pt-3 font-semibold">Availability</h3>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            name="active"
+            defaultChecked={discount?.active ?? true}
+            className="size-4 accent-primary"
+          />
+          Enable discount during its scheduled dates
+        </label>
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          {valueSummary} · {targetSummary} ·{" "}
+          {couponCode ? `Coupon required (${couponCode})` : "Automatic discount"}
         </p>
-      )}
-      <p className="w-fit rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary">
-        {valueSummary} · {targetSummary} ·{" "}
-        {couponCode ? `Coupon required (${couponCode})` : "Automatic discount"}
-      </p>
-      <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-        <Button
-          type="button"
-          variant="outline"
-          data-admin-cancel
-          onClick={onCancel}
-          disabled={busy}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" loading={busy}>
-          Save discount
-        </Button>
-      </div>
-    </form>
+      </form>
+    </Modal>
   );
 }

@@ -4,8 +4,10 @@ import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 
-import { useState, type FormEvent } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { AdminTableRow, TableAction } from "../AdminTable";
+import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 import { ServiceAppointmentStatusBadge } from '@/components/appointments/ServiceAppointmentStatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -46,6 +48,15 @@ export function StaffServiceAppointmentCard({
   openWarrantyDecision?: boolean;
   hideWorkActions?: boolean;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!cardOpen || hideSummary) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => { root.style.overflow = previous; };
+  }, [cardOpen, hideSummary]);
+
   const [error, setError] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const [savingCancellation, setSavingCancellation] = useState<'approve' | 'reject' | null>(null);
@@ -112,54 +123,16 @@ export function StaffServiceAppointmentCard({
   const summarySlot = appointment.scheduled_at ?? (appointment.status === 'requested' ? appointment.preferred_start_at : null);
   const pastConfirmed = appointment.status === 'confirmed' && appointment.scheduled_at &&
     Date.parse(appointment.scheduled_at) < referenceTime;
-  const cardSummary = (
-    <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
-      <div className="min-w-0">
-        <h2 className="break-words font-semibold">{appointment.appointment_number} {appointment.appointment_number.startsWith("HIST-") && <span className="text-xs font-medium text-muted-foreground">Historical</span>} {' / '} {appointment.customer_name}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {summarySlot ? (
-            <>
-              {appointment.scheduled_at ? 'Scheduled' : 'Requested time'}: <time dateTime={summarySlot}>{formatStaffAppointmentDate(summarySlot)}</time>
-              {' (Philippine time)'}
-            </>
-          ) : 'No scheduled time'}
-        </p>
-        <p className="mt-1 break-words text-sm text-muted-foreground">
-          {[
-            appointment.branch_name,
-            appointment.service_mode === 'home_service' ? 'Home service' : 'Branch visit',
-            formatAppointmentBikeName(appointment.bike_make, appointment.bike_model),
-          ].filter(Boolean).join(' / ')}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Updated <time dateTime={appointment.updated_at}>{formatStaffAppointmentDate(appointment.updated_at)}</time>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {appointment.warranty_assessment && <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">Warranty assessment</span>}
-        {appointment.cancellation_request && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Cancellation requested</span>}
-        {pastConfirmed && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Past scheduled time</span>}
-        <ServiceAppointmentStatusBadge status={appointment.status} />
-        <ChevronDown
-          className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </div>
-      {appointment.status === "cancelled" && appointment.cancellation_reason && (
-        <div className="w-full"><CancellationReason reason={appointment.cancellation_reason} /></div>
-      )}
-    </summary>
-  );
   const cardContent = (
-    <div className={hideSummary ? 'space-y-4' : 'mt-4 space-y-4 border-t pt-4'}>
-        {hideSummary && appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
+    <div className="space-y-4">
+        {appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
+        <StaffAppointmentDetails appointment={appointment} />
         {(canManage || (canWork && appointment.assigned_technician_id === userId)) && (
           <StaffWarrantyPanel appointmentId={appointment.id} userId={userId} status={appointment.status}
             existing={Boolean(appointment.warranty_assessment)} canManage={canManage}
             canWork={canWork && appointment.assigned_technician_id === userId}
             openDecision={openWarrantyDecision} />
         )}
-        <StaffAppointmentDetails appointment={appointment} />
         {canManage && appointment.cancellation_request && (
         <section className="mt-4 space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
           <div>
@@ -240,17 +213,63 @@ export function StaffServiceAppointmentCard({
   if (hideSummary) return cardContent;
 
   return (
-    <details
-      className="group rounded-xl border bg-card p-5 sm:p-6"
-      open={cardOpen}
-      onToggle={(event) => {
-        if (event.currentTarget.open !== cardOpen) {
-          onCardOpenChange(event.currentTarget.open);
-        }
-      }}
-    >
-      {cardSummary}
-      {cardOpen && cardContent}
-    </details>
+    <>
+      <AdminTableRow>
+          <th scope="row" className="text-left font-normal">
+            <strong className="font-semibold">{appointment.appointment_number}</strong>
+            {appointment.appointment_number.startsWith('HIST-') && <span className="block text-xs text-muted-foreground">Historical</span>}
+            <span className="block text-xs text-muted-foreground">{appointment.customer_name}</span>
+          </th>
+          <td>
+            {!appointment.scheduled_at && summarySlot && <span className="block text-xs text-muted-foreground">Requested time</span>}
+            {summarySlot ? <time dateTime={summarySlot} title="Philippine time">{formatStaffAppointmentDate(summarySlot)}</time> : 'No scheduled time'}
+            {pastConfirmed && <span className="block text-xs text-amber-800 dark:text-amber-300">Past scheduled time</span>}
+          </td>
+          <td>
+            {appointment.branch_name || 'Unassigned'}
+            <span className="block text-xs text-muted-foreground">{appointment.service_mode === 'home_service' ? 'Home service' : 'Branch visit'}</span>
+          </td>
+          <td>
+            {formatAppointmentBikeName(appointment.bike_make, appointment.bike_model)}
+            <span className="block text-xs text-muted-foreground capitalize">{appointment.service_type}</span>
+            {appointment.warranty_assessment && <span className="block text-xs font-medium text-primary">Warranty assessment</span>}
+          </td>
+          <td>
+            <span className="block text-xs text-muted-foreground lg:hidden">Technician</span>
+            {appointment.assigned_technician_name?.trim() || 'Unassigned'}
+          </td>
+          <td>
+            <ServiceAppointmentStatusBadge status={appointment.status} />
+            {appointment.cancellation_request && <span className="block text-xs text-amber-800 dark:text-amber-300">Cancellation requested</span>}
+          </td>
+          <td className="col-span-full text-right">
+            <TableAction ref={trigger} aria-haspopup="dialog"
+              aria-label={`View details for ${appointment.appointment_number}`} onClick={() => onCardOpenChange(true)}>
+              View details
+            </TableAction>
+          </td>
+      </AdminTableRow>
+      {cardOpen && createPortal(
+        <Modal open placement="right" title={appointment.appointment_number}
+          onClose={() => {
+            onCardOpenChange(false);
+            requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+          }}>
+          <div className="space-y-4 [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm">
+              <div>
+                <p className="font-medium">{appointment.customer_name}</p>
+                <p className="text-muted-foreground">
+                  {appointment.branch_name || 'Unassigned'} &middot; {appointment.service_mode === 'home_service' ? 'Home service' : 'Branch visit'}
+                </p>
+              </div>
+              <ServiceAppointmentStatusBadge status={appointment.status} />
+            </div>
+            {cardContent}
+          </div>
+        </Modal>,
+        document.body
+      )}
+    </>
   );
 }

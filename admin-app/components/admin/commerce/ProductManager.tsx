@@ -109,8 +109,8 @@ export function ProductManager({
   }
 
   return (
-    <div className="space-y-6">
-      {selectedTab !== "stock" && <div className="flex justify-end"><RealtimeStatus state={realtimeState} /></div>}
+    <div className="space-y-4">
+      {selectedTab !== "stock" && <div className="flex lg:absolute lg:right-0 lg:top-1 lg:justify-end"><RealtimeStatus state={realtimeState} /></div>}
       <div
         role="tablist"
         aria-label="Product management"
@@ -199,7 +199,7 @@ export function ProductManager({
           hidden={selectedTab !== "non-sellable"}
         >
           {selectedTab === "non-sellable" && (
-            <WarrantyReturnsTab userId={userId} />
+            <WarrantyReturnsTab products={products} variants={variants} userId={userId} />
           )}
         </section>
       )}

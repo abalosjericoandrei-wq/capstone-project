@@ -23,7 +23,7 @@ export function StaffAppointmentFilters({
   const activeFilterCount = [filters.branchId, filters.date].filter(Boolean).length;
 
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+    <div className="space-y-3">
       <div className="flex items-center gap-3">
         <Input
           type="search"
