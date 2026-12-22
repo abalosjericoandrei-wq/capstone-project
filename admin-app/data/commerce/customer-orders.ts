@@ -12,6 +12,8 @@ export type CustomerOrder = Pick<
   OrderRow,
   | 'id' | 'order_number' | 'customer_name' | 'fulfillment' | 'branch_name'
   | 'delivery_zone_name' | 'payment_method' | 'pickup_card_payment_name' | 'status' | 'cancellation_reason' | 'total_minor'
+  | 'address_line1' | 'barangay' | 'postal_code' | 'fulfillment_status'
+  | 'confirmed_at' | 'ready_for_pickup_at' | 'dispatched_at' | 'completed_at'
   | 'order_source' | 'payment_provider' | 'delivery_fee_minor' | 'city' | 'province'
   | 'discount_total_minor' | 'applied_coupon_code'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
@@ -26,6 +28,7 @@ export type CustomerOrder = Pick<
       | 'discount_unit_minor' | 'discount_name_snapshot'
     > & { productId: string | null; imageUrl: string | null }
   )[];
+  branchAddress?: string | null;
   payments?: PaymentTotals;
   approvedPaymentProof?: boolean;
   invoiceNo: string | null;
@@ -138,6 +141,8 @@ export async function getCustomerOrders(
       .from('orders')
       .select(`
         id, order_number, customer_name, fulfillment, branch_name, delivery_zone_name, city, province,
+        branch_id, address_line1, barangay, postal_code, fulfillment_status,
+        confirmed_at, ready_for_pickup_at, dispatched_at, completed_at,
         order_source, payment_provider, delivery_fee_minor,
         payment_method, pickup_card_payment_name, status, cancellation_reason, total_minor, discount_total_minor, applied_coupon_code,
         reservation_due_minor, balance_due_minor,
@@ -166,7 +171,8 @@ export async function getCustomerOrders(
       : null;
     const orderIds = orders.map((order) => order.id);
     const proofOrders = orders.filter(order => order.online_due_minor > 0 || order.home_credit_downpayment_due_minor > 0);
-    const [itemsByOrder, invoicesResult, documentsResult, totals, approvedProofs] = await Promise.all([
+    const pickupBranchId = orderId && orders[0].fulfillment === 'pickup' ? orders[0].branch_id : null;
+    const [itemsByOrder, invoicesResult, documentsResult, totals, approvedProofs, branch] = await Promise.all([
       loadOrderItems(supabase, orderIds),
       supabase
         .from('order_invoices')
@@ -175,10 +181,11 @@ export async function getCustomerOrders(
       orderId ? supabase.from('order_documents')
         .select('id, kind, verification_status, rejection_reason, created_at').eq('order_id', orderId)
         .order('created_at') : null,
-      orderId ? null : loadPaymentTotals(orderIds),
+      loadPaymentTotals(orderIds),
       orderId || !proofOrders.length ? null : supabase.from('order_documents')
         .select('order_id').in('order_id', proofOrders.map(order => order.id))
         .eq('kind', 'payment_proof').eq('verification_status', 'approved'),
+      pickupBranchId ? supabase.from('branches').select('address').eq('id', pickupBranchId).maybeSingle() : null,
     ]);
     if (invoicesResult.error) throw invoicesResult.error;
     if (documentsResult?.error) throw documentsResult.error;
@@ -188,7 +195,10 @@ export async function getCustomerOrders(
         orders: orders.map((order) => ({
           ...order,
           payments: totals?.get(order.id),
-          approvedPaymentProof: approvedProofs?.data?.some(proof => proof.order_id === order.id),
+          branchAddress: branch?.data?.address,
+          approvedPaymentProof: documentsResult
+            ? documentsResult.data?.some(doc => doc.kind === 'payment_proof' && doc.verification_status === 'approved')
+            : approvedProofs?.data?.some(proof => proof.order_id === order.id),
           ...(documentsResult ? { documents: documentsResult.data } : {}),
           items: itemsByOrder.get(order.id) ?? [],
           invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,

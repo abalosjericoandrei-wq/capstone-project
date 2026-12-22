@@ -207,7 +207,7 @@ export function OrderPaymentPanel({
             </h2>
           </div>
           <div
-            className={`grid gap-5 ${details.payment_qr_url ? "sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center" : ""}`}
+            className={`grid gap-5 ${details.payment_qr_url ? "sm:max-lg:grid-cols-[minmax(0,1fr)_12rem] sm:max-lg:items-center" : ""}`}
           >
             <div className="space-y-3">
               <p className="break-words text-sm">
@@ -248,6 +248,7 @@ export function OrderPaymentPanel({
 
       {canSubmit ? (
         <form
+          data-chat-clearance
           onSubmit={submitProof}
           className="space-y-4 rounded-xl border bg-card p-5 sm:p-6"
         >

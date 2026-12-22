@@ -32,11 +32,15 @@ export function StorefrontFooter({
   const hours = businessInfo?.businessHours?.trim() || defaultBusinessHours;
 
   return (
-    <footer data-chat-footer className="mt-8 border-t border-white/15 bg-[#264653] text-[#f4ede4] [&_a]:text-[#f4ede4] [&_a:hover]:text-white [&_a:focus-visible]:outline-white">
+    <footer
+      data-chat-footer
+      className="mt-8 border-t border-white/15 bg-[#264653] text-[#f4ede4] [&_a]:text-[#f4ede4] [&_a:hover]:text-white [&_a:focus-visible]:outline-white"
+    >
       <div className="mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-11">
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-8 lg:grid-cols-[1.1fr_1.15fr_1fr_1fr]">
           <section className="col-span-2 sm:col-span-1">
-            <SmartLink prefetch={false}
+            <SmartLink
+              prefetch={false}
               href="/"
               className="inline-flex items-center gap-2 text-lg font-semibold"
             >
@@ -120,11 +124,18 @@ export function StorefrontFooter({
           <section>
             <h2 className={heading}>Quick Links &amp; Branches</h2>
             <nav aria-label="Shop and branches" className={links}>
-              <SmartLink prefetch={false} href="/shop">Catalog</SmartLink>
-              <SmartLink prefetch={false} href="/#installments">Installments</SmartLink>
-              <SmartLink prefetch={false} href="/#services">Parts &amp; Service</SmartLink>
+              <SmartLink prefetch={false} href="/shop">
+                Catalog
+              </SmartLink>
+              <SmartLink prefetch={false} href="/#about-njet">
+                About us
+              </SmartLink>
+              <SmartLink prefetch={false} href="/#services">
+                Parts &amp; Service
+              </SmartLink>
               {orderStorefrontBranches(branches).map((branch) => (
-                <SmartLink prefetch={false}
+                <SmartLink
+                  prefetch={false}
                   key={branch.id}
                   href={{
                     pathname: "/",
@@ -143,22 +154,35 @@ export function StorefrontFooter({
             <nav aria-label="Customer account and help" className={links}>
               {canBook ? (
                 <>
-                  <SmartLink prefetch={false} href="/profile">My profile</SmartLink>
+                  <SmartLink prefetch={false} href="/profile">
+                    My profile
+                  </SmartLink>
                   <SmartLink href="/orders" prefetch={false}>
                     My orders
                   </SmartLink>
                 </>
               ) : (
                 <>
-                  <SmartLink prefetch={false} href="/login" showPending>Sign in</SmartLink>
-                  <SmartLink prefetch={false} href="/register">Join us</SmartLink>
+                  <SmartLink prefetch={false} href="/login" showPending>
+                    Sign in
+                  </SmartLink>
+                  <SmartLink prefetch={false} href="/register">
+                    Join us
+                  </SmartLink>
                 </>
               )}
-              <SmartLink href={canBook ? serviceBookingPath : serviceSignInPath} prefetch={false}>
+              <SmartLink
+                href={canBook ? serviceBookingPath : serviceSignInPath}
+                prefetch={false}
+              >
                 Book a Service
               </SmartLink>
-              <SmartLink prefetch={false} href="/help">Help Center</SmartLink>
-              <SmartLink prefetch={false} href="/chat">Chat on Website</SmartLink>
+              <SmartLink prefetch={false} href="/help">
+                Help Center
+              </SmartLink>
+              <SmartLink prefetch={false} href="/chat">
+                Chat on Website
+              </SmartLink>
             </nav>
             <LegalFooterLinks />
           </section>

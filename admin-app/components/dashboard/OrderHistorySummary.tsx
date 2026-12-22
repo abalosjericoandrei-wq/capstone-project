@@ -3,7 +3,10 @@ import { formatPhp } from '@/lib/commerce';
 import { paymentMethodLabel } from '@/lib/reports/order-sales-format';
 
 function paymentRows(order: CustomerOrder) {
-  const rows: [string, string][] = [];
+  const method = order.pickup_card_payment_name
+    ? order.pickup_card_payment_name + ' (store pickup)'
+    : paymentMethodLabel(order.payment_method, order.payment_provider);
+  const rows: [string, string][] = [['Payment method', method]];
   const closed = order.status === 'expired' || order.status === 'cancelled';
   const credit = order.payment_method === 'home_credit';
   const payments = order.payments;
@@ -39,7 +42,7 @@ function paymentRows(order: CustomerOrder) {
     if (online > 0 && originalStore > 0 && !credit) {
       rows.push(['Store amount at checkout', formatPhp(originalStore)]);
     }
-    rows.push(['Settlement', 'Not verified']);
+    rows.push(['Settlement', 'Details unavailable']);
   } else if (!payments && !credit && originalStore > 0) {
     rows.push([order.fulfillment === 'pickup' ? 'At pickup' : 'On delivery', formatPhp(originalStore)]);
   }
@@ -49,30 +52,52 @@ function paymentRows(order: CustomerOrder) {
 export function OrderHistorySummary({ order }: { order: CustomerOrder }) {
   const pickup = order.fulfillment === 'pickup';
   const destination = [order.city, order.province].filter(Boolean).join(', ') || order.delivery_zone_name;
-  const method = order.pickup_card_payment_name
-    ? order.pickup_card_payment_name + ' (store pickup)'
-    : paymentMethodLabel(order.payment_method, order.payment_provider);
+
   const fulfillment: [string, string][] = [['Fulfillment', pickup ? 'Store pickup' : 'Delivery']];
   if (pickup) fulfillment.push(['Branch', order.branch_name]);
   else if (destination) fulfillment.push(['Destination', destination]);
+  fulfillment.push(...adjustments(order));
+  return (
+    <div className="grid gap-2 text-sm sm:grid-cols-2 sm:gap-6 lg:gap-12">
+      <SummaryRows rows={fulfillment} />
+      <SummaryRows rows={paymentRows(order)} />
+    </div>
+  );
+}
+
+function adjustments(order: CustomerOrder) {
+  const fulfillment: [string, string][] = [];
   if (order.delivery_fee_minor > 0) fulfillment.push(['Delivery fee', formatPhp(order.delivery_fee_minor)]);
   if (order.discount_total_minor > 0) {
     const code = order.applied_coupon_code;
     fulfillment.push([code ? 'Discount (' + code + ')' : 'Discount', '−' + formatPhp(order.discount_total_minor)]);
   }
-  const payment: [string, string][] = [['Payment method', method], ...paymentRows(order)];
+  return fulfillment;
+}
+
+function SummaryRows({ rows }: { rows: [string, string][] }) {
   return (
-    <div className="grid gap-2 text-sm sm:grid-cols-2 sm:gap-6 lg:gap-12">
-      {[fulfillment, payment].map(group => (
-        <dl key={group[0][0]} className="space-y-1">
-          {group.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="text-right font-medium tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <dl className="space-y-1">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="text-right font-medium tabular-nums">{value}</dd>
+        </div>
       ))}
-    </div>
+    </dl>
+  );
+}
+
+export function OrderPaymentSummary({ order }: { order: CustomerOrder }) {
+  const subtotal = order.total_minor - order.delivery_fee_minor + order.discount_total_minor;
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4 text-sm sm:p-5">
+      <h2 className="text-base font-semibold">Payment summary</h2>
+      <SummaryRows rows={[['Subtotal', formatPhp(subtotal)], ...adjustments(order)]} />
+      <p className="flex flex-wrap items-baseline justify-between gap-2 border-y py-3 font-semibold">
+        Order total <span className="text-xl tabular-nums">{formatPhp(order.total_minor)}</span>
+      </p>
+      <SummaryRows rows={paymentRows(order)} />
+    </section>
   );
 }

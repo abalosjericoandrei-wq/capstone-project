@@ -68,9 +68,10 @@ export function CustomerOrderReviewActions({
     (item) => !reviewedOrderItemIds.has(item.orderItemId)
   );
 
-  return (
+  if (!canReview || reviewsQuery.data?.authenticated === false) return null;
+  const actions = (
     <>
-      {canReview && reviewsQuery.isPending && (
+      {reviewsQuery.isPending && (
         <p className="text-sm text-muted-foreground" role="status">
           Checking existing reviews…
         </p>
@@ -80,13 +81,23 @@ export function CustomerOrderReviewActions({
           {reviewsQuery.error.message}
         </p>
       )}
-      {(!compact || (canReview && reviewsQuery.data?.authenticated && !reviewsQuery.isError)) && availableItems.map((item) => (
+      {!compact && reviewsQuery.data?.reviews.map(review => {
+        if (review.status !== 'pending' && review.status !== 'published') return null;
+        const item = items.find(item => item.orderItemId === review.orderItemId);
+        return (
+          <p key={review.orderItemId} className="text-sm text-muted-foreground">
+            {items.length > 1 && item && item.name + ' · '}
+            {review.status === 'pending' ? 'Your review is awaiting approval.' : 'Your review is published.'}
+          </p>
+        );
+      })}
+      {reviewsQuery.data?.authenticated && !reviewsQuery.isError && availableItems.map((item) => (
         <Button
           key={item.orderItemId}
           type="button"
           size="sm"
           variant={compact ? "outline" : "default"}
-          className={compact ? "h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" : undefined}
+          className={compact ? "h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" : "h-auto min-h-11 w-full whitespace-normal wrap-anywhere"}
           onClick={() => setSelectedItem(item)}
         >
           {items.length === 1 ? 'Write a review' : `Review ${item.name}`}
@@ -152,5 +163,16 @@ export function CustomerOrderReviewActions({
         ) : null}
       </Modal>
     </>
+  );
+
+  if (compact) return actions;
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+      <h2 className="font-semibold">Customer reviews</h2>
+      {reviewsQuery.isSuccess && availableItems.length > 0 && (
+        <p className="text-sm text-muted-foreground">Share your experience with the products you purchased.</p>
+      )}
+      <div className="space-y-2" data-chat-clearance>{actions}</div>
+    </section>
   );
 }
