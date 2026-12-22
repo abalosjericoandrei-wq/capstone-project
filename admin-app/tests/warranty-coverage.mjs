@@ -18,7 +18,7 @@ export async function checkCoverage(db, act, id, branch, order, unit, appointmen
       select public.current_user_can_access_branch($1) or $2=auth.uid()
     $$;
   `);
-  for (const file of ['195_warranty_decision_permissions','215_warranty_decisions','216_warranty_visibility','217_warranty_updates']) {
+  for (const file of ['195_warranty_decision_permissions','215_warranty_decisions','216_warranty_visibility','217_warranty_updates','219_routine_warranty_assessments']) {
     const sql = await readFile(new URL('../supabase/migrations/20240101000' + file + '.sql', import.meta.url), 'utf8');
     await db.exec(file.startsWith('195') ? sql.replaceAll('public.current_user_can_access_branch(a.branch_id)',
       'public.can_access_service_appointment(a.branch_id,a.assigned_technician_id)') : sql);
@@ -27,9 +27,10 @@ export async function checkCoverage(db, act, id, branch, order, unit, appointmen
   await db.query('update service_appointments set assigned_technician_id=$1 where id=$2',[id(3),appointment]);
   const snapshot = async (scope='appointment', key=appointment) =>
     (await db.query('select warranty_snapshot($1,$2) as units',[scope,key])).rows[0].units;
-  const assess = (decision, recommend, types=['maintenance']) => db.query(
+  const assess = (decision, recommend, types=['maintenance'], details={ findings:'Documented finding',
+    ...(recommend ? { violation:'Policy reference', evidence:'Photo 42' } : {}) }, note='Inspection outcome') => db.query(
     'select assess_warranty($1,$2,$3,$4,$5,$6,null)',
-    [appointment, decision, 'Inspection outcome', types, JSON.stringify({ findings:'Documented finding', violation:'Policy reference' }), recommend]);
+    [appointment, decision, note, types, JSON.stringify(details), recommend]);
   const decide = (ids, action) => db.query('select decide_warranty($1,$2,$3,true)',[ids,action,'Checked policy']);
   const manager = 'service_appointments.manage,warranty.history,warranty.review,warranty.revoke,warranty.reinstate';
   const tech = 'service_appointments.work,warranty.recommend,warranty.history';
@@ -44,13 +45,44 @@ export async function checkCoverage(db, act, id, branch, order, unit, appointmen
   await db.query("insert into ebike_warranty_handovers(unit_id,order_id,handover_on,wheel_count,original_serial) values($1,$2,(now() at time zone 'Asia/Manila')::date,4,'SECOND-UNIT')",[id(920),order]);
   await act(id(2),tech,id(8));
   assert.deepEqual(await snapshot(),[]);
+  await assert.rejects(assess('no_issues',false,['none'],{},''),/Unauthorized/);
   await act(id(3),tech,id(8));
   assert.deepEqual(await states(),['Expired','Active']);
   assert.equal((await snapshot())[0].events[0].reason,'Prior record');
+  await db.exec('begin');
+  try {
+    await db.query("update service_warranty_cases set unit_id=$1,original_serial='SECOND-UNIT',submitted_at=now() where appointment_id=$2",[id(920),appointment]);
+    await assess('replacement_approved',false,['replacement']);
+    assert.equal((await db.query('select decision from service_warranty_cases where appointment_id=$1',[appointment])).rows[0].decision,'replacement_approved');
+  } finally {
+    await db.exec('rollback');
+  }
   await assess('covered_repair',false);
   assert.equal((await snapshot())[0].events.filter(event=>event.reason==='Prior record').length,1);
   await assert.rejects(assess('replacement_approved',false),/requires replacement/);
-  await assess('paid_repair',false);
+  const required = async () => (await db.query('select service_appointment_requires_warranty_decision($1) needed',[appointment])).rows[0].needed;
+  for (const decision of ['no_issues','covered_maintenance']) {
+    const types = [decision==='no_issues'?'none':'maintenance'];
+    await assess(decision,false,types,{},'');
+    assert.equal(await required(),false);
+    const event=(await snapshot())[0].events.find(e=>e.action===decision);
+    assert.match(event.reason,decision==='no_issues'?/No issues were found/:/eligible under the maintenance warranty/);
+    assert.deepEqual(await states(),['Expired','Active']);
+  }
+  await assess('no_issues',false,['none'],{findings:'Optional observation'},'');
+  const findings={findings:'Chain needs attention'};
+  await assert.rejects(assess('covered_maintenance',false,['maintenance'],{additional:'issues'}),/findings/);
+  await assert.rejects(assess('covered_maintenance',false,['maintenance'],{additional:'charges',...findings}),/charge/);
+  await assess('covered_maintenance',false,['maintenance'],{additional:'charges',charge:'100',...findings});
+  await assert.rejects(assess('covered_repair',false,['maintenance'],{}),/findings/);
+  await assert.rejects(assess('replacement_approved',false,['replacement'],{}),/findings/);
+  await assert.rejects(assess('paid_repair',false,['none'],findings),/charge/);
+  await assert.rejects(assess('paid_repair',false,['none'],{...findings,charge:'10'},''),/customer/);
+  await assert.rejects(assess('further_review',false,['none'],{}),/findings/);
+  await assess('further_review',false,['none'],findings);
+  await assert.rejects(assess('further_review',true,['maintenance'],findings),/evidence/);
+  await assess('paid_repair',false,['none'],{...findings,charge:'100.50'});
+  await assert.rejects(assess('further_review',true,['maintenance'],{...findings,evidence:'Photo'}),/violation/);
   await assess('further_review',true);
   assert.deepEqual(await states(),['Expired','Active']);
   await assert.rejects(decide([1],'revoke'),/permissions/);
@@ -64,13 +96,14 @@ export async function checkCoverage(db, act, id, branch, order, unit, appointmen
   assert.deepEqual(await states(),['Expired','Active']);
   await db.query("update ebike_warranty_handovers set handover_on=(now() at time zone 'Asia/Manila')::date where unit_id=$1",[unit]);
   await act(id(3),tech,id(8));
-  await assess('paid_repair',true,['maintenance','replacement']);
+  await assess('further_review',true,['maintenance','replacement']);
   await act(id(1),manager,branch);
   const ids=await events('recommend');
   assert.equal(ids.length,2);
   const race=await Promise.allSettled([decide(ids,'revoke'),decide(ids,'reject')]);
   assert.equal(race.filter(r=>r.status==='fulfilled').length,1);
   assert.deepEqual(await states(),['Revoked','Revoked']);
+  await assert.rejects(assess('covered_maintenance',false,['maintenance'],{},''),/Coverage unavailable/);
   await act(id(1),'orders.manage,warranty.history',branch);
   const orders = await snapshot('order', order);
   assert.deepEqual(orders.find(b=>b.id===unit).coverages.map(w=>w.status), ['Revoked','Revoked']);

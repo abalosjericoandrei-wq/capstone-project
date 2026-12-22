@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { warrantyQueryPolicy } from '@/data/appointments/task-warranty';
 import { appointmentWarrantyGateKey } from '@/data/appointments/query-keys';
 import { createClient } from '@/data/supabase/client';
 import { toast } from 'sonner';
@@ -34,14 +35,14 @@ export function AssignedServiceAppointmentWorkActions({
   const isAssignedWorker = canWork && appointment.assigned_technician_id === userId;
   const checkingCompletion = isAssignedWorker && appointment.status === 'in_service';
   const warranty = useQuery({
-    queryKey: appointmentWarrantyGateKey(userId, appointment.id),
+    queryKey: [...appointmentWarrantyGateKey(userId, appointment.id), appointment.bike_serial_number],
     enabled: checkingCompletion,
     queryFn: async () => {
       const { data, error } = await createClient().rpc('service_appointment_requires_warranty_decision', { p_appointment_id: appointment.id });
       if (error) throw error;
       return data;
     },
-    staleTime: 30000,
+    ...warrantyQueryPolicy,
   });
   const completionBlocked = checkingCompletion && (warranty.data !== false || warranty.isError);
   const inspect = checkingCompletion && warranty.data === true && !warranty.isError && onInspectWarranty;
@@ -66,6 +67,10 @@ export function AssignedServiceAppointmentWorkActions({
         ...report,
       });
       if (!result.success) {
+        if (result.error === 'Record a warranty decision before finishing this service appointment.') {
+          setReportOpen(false);
+          void warranty.refetch({ cancelRefetch: false });
+        }
         setError(result.error);
         return;
       }
@@ -124,7 +129,11 @@ export function AssignedServiceAppointmentWorkActions({
         </p>
       )}
       {checkingCompletion && warranty.isError && (
-        <Button type="button" variant="link" onClick={() => void warranty.refetch()}>Retry warranty check</Button>
+        <div className="text-sm">
+          <p role="alert">Unable to verify the warranty decision. Check again before finishing this repair.</p>
+          <Button type="button" variant="link" disabled={warranty.isFetching}
+            onClick={() => void warranty.refetch({ cancelRefetch: false })}>Retry warranty check</Button>
+        </div>
       )}
       {reportOpen && primaryAction && (
         <form onSubmit={submitReport} className="space-y-3 rounded-lg border bg-card p-4">

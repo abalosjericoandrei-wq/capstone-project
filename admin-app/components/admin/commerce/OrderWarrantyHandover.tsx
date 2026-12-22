@@ -6,7 +6,7 @@ import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { Button } from '@/components/ui/Button';
 import { getOrderWarrantyUnitsAction } from '@/data/actions/service-warranty';
 import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
-import { formatWarrantyDate } from '@/lib/service-warranty';
+import { WarrantyUnitPanel } from '@/components/admin/appointments/WarrantyUnitPanel';
 import { useCoverage } from '@/data/appointments/warranty-coverage';
 import { WarrantyManagement } from '@/components/admin/appointments/WarrantyManagement';
 
@@ -48,24 +48,13 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
             {query.data?.map(unit => {
               const current = coverage.data?.find(item => item.id === unit.unit_id);
               return (
-                <li key={unit.unit_id} className="@container space-y-3 rounded-xl border bg-card p-3">
-                  <h4 className="font-semibold">{[unit.model, unit.variant].filter(Boolean).join(' · ')}</h4>
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 @lg:grid-cols-4">
-                    {[
-                      ['Wheel count', unit.wheel_count],
-                      ['Serial number', unit.serial],
-                      ['Motor number', unit.motor],
-                      ['Original handover', unit.handover_on && formatWarrantyDate(unit.handover_on)],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dt className="text-xs text-muted-foreground">{label}</dt>
-                        <dd className="font-medium">{value || 'Not recorded'}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {unit.handover_on ? (
-                    current && <WarrantyManagement unit={current} orderDrawer />
-                  ) : <p>Missing handover. Ask an administrator to verify the original sale.</p>}
+                <li key={unit.unit_id}>
+                  <WarrantyUnitPanel model={unit.model} variant={unit.variant} serial={unit.serial}
+                    motor={unit.motor} wheels={unit.wheel_count} start={unit.handover_on}>
+                    {unit.handover_on ? (
+                      current && <WarrantyManagement unit={current} />
+                    ) : <p>Missing handover. Ask an administrator to verify the original sale.</p>}
+                  </WarrantyUnitPanel>
                 </li>
               );
             })}

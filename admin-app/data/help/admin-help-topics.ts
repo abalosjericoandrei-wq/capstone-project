@@ -152,15 +152,19 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
     schedule && {
       title: 'Verify a purchased bike',
       keywords: 'link different serial original purchase',
-      steps: ['Check Warranty Status in the appointment drawer. Compare the matched unit and original order with the bike.', 'Use Verify purchased bike for an unmatched unit or Link different serial to correct a match. Enter the original serial number and save.'],
+      steps: ['Check Warranty information in the appointment drawer. Compare the matched unit and original order with the bike.', 'Use Verify purchased bike for an unmatched unit or Link different serial to correct a match. Enter the original serial number and save.'],
     },
     (schedule || work) && {
       title: 'Review warranty coverage during service',
       keywords: 'inspection decision covered repair paid repair replacement',
       steps: [
         'Check the request date against the applicable deadline. Maintenance runs for 2 years even if the replacement and battery window has closed. Inspect the bike before deciding.',
-        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. Select the applicable warranty and document inspection findings. Maintenance alone cannot authorize a replacement.',
-        'Explain charges or replacement approval in Decision and charges. The note is optional for covered repair or further review. Save the decision. The customer can read the note.',
+        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. Save before marking work ready for pickup.',
+        'Choose No issues found after a clear inspection. You can save without typing notes. Use Covered maintenance for eligible maintenance only. Neither changes the warranty dates.',
+        'For extra issues, charges or exceptions, document findings and explain them to the customer. Enter proposed charges and attach evidence references for exceptions.',
+        'For covered repair or replacement, document findings, applicable coverage and a customer explanation. Include evidence when applicable. Replacement requires replacement and battery coverage.',
+        'For paid repair, explain why coverage does not apply and quote the charge. For further review, explain what remains unresolved. Both require findings and a customer explanation.',
+        ...(can(P.warrantyRecommend) ? ['To recommend revocation, select affected coverage and provide detailed findings, a policy violation reason, evidence and a customer explanation. Separate approval is required.'] : []),
       ],
     },
     schedule && can(P.productsManage) && {

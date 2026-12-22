@@ -1,5 +1,6 @@
 'use client';
 
+import { AppointmentConcern } from '@/components/appointments/AppointmentConcern';
 import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
 
 import { useCallback, useState } from 'react';
@@ -114,7 +115,7 @@ export function CustomerAppointmentCard({ appointment, defaultExpanded = false }
           <p className="break-words text-sm"><span className="text-muted-foreground">Serial number:</span> {appointment.bike_serial_number}</p>
         )}
         {address && <p className="break-words text-sm"><span className="text-muted-foreground">Home service address:</span> {address}</p>}
-        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{appointment.issue_description}</p>
+        <div className="mt-3"><AppointmentConcern value={appointment.issue_description} /></div>
         {appointment.status === 'requested' && (
           <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6">
             Your selected date is tentative and may change based on technician availability. Staff will confirm the appointment date and time.

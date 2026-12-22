@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { ActionResult } from '@/data/actions/auth';
 import { getAuthContext, requirePermission } from '@/data/auth/guards';
 import { toUserFriendlyError } from '@/data/supabase/user-friendly-errors';
-import { warrantyDecisionRequiresNote } from '@/lib/service-warranty';
+import { assessmentDecisions, assessmentRequirements } from '@/lib/service-warranty';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
 import type { WarrantyDetails, WarrantyUnit } from '@/types/service-warranty';
 
@@ -57,12 +57,13 @@ const review = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('link'), appointmentId: z.uuid(), serial }),
   z.object({
     kind: z.literal('review'), appointmentId: z.uuid(),
-    decision: z.enum(['covered_repair', 'replacement_approved', 'paid_repair', 'further_review']),
+    decision: z.enum(assessmentDecisions),
     note: z.string().trim().max(1500).optional(),
     matchedSerial: serial.optional(),
     unitId: z.uuid().optional(),
-    coverage: z.enum(['replacement', 'maintenance', 'both']),
-    recommend: z.literal('on').optional(),
+    coverage: z.enum(['replacement', 'maintenance', 'both']).optional(),
+    additional: z.enum(['', 'issues', 'charges', 'exception', 'charged_exception']).optional(),
+    charge: z.string().regex(/^\d{1,9}(\.\d{1,2})?$/).refine(v => Number(v) > 0).optional(),
     findings: z.string().trim().max(1500).optional(),
     violation: z.string().trim().max(1500).optional(),
     policy: z.string().trim().max(300).optional(),
@@ -81,14 +82,17 @@ export async function saveStaffWarrantyAction(input: unknown): Promise<ActionRes
   if (value.kind === 'link' && !hasPermission(context.profile, PERMISSIONS.serviceAppointmentsManage)) {
     return { success: false, error: 'Only appointment managers can manually link a serial.' };
   }
-  const note = value.kind === 'review' ? value.note : undefined;
-  if (value.kind === 'review' && !note && warrantyDecisionRequiresNote(value.decision)) {
-    return { success: false, error: 'Enter a decision and charges explanation for this outcome.' };
-  }
-  if (value.kind === 'review' && value.recommend &&
-    (!hasPermission(context.profile, PERMISSIONS.warrantyRecommend) ||
-      (value.findings?.length ?? 0) < 10 || (value.violation?.length ?? 0) < 5)) {
-    return { success: false, error: 'Check recommendation permissions, inspection findings and violation reason.' };
+  if (value.kind === 'review') {
+    const rules = assessmentRequirements(value.decision, value.additional);
+    if ((value.additional && value.decision !== 'covered_maintenance') ||
+        rules.selectCoverage !== Boolean(value.coverage) || rules.charge !== Boolean(value.charge) ||
+        (rules.evidence && !value.evidence) || (!rules.routine && (!value.findings || !value.note))) {
+      return { success: false, error: 'Complete the required assessment fields, including any applicable charges and evidence.' };
+    }
+    if (value.decision === 'recommend' && (!hasPermission(context.profile, PERMISSIONS.warrantyRecommend) ||
+        (value.findings?.length ?? 0) < 10 || (value.violation?.length ?? 0) < 5)) {
+      return { success: false, error: 'Check recommendation permissions, detailed findings and violation reason.' };
+    }
   }
   if (value.kind === 'review' && value.matchedSerial) {
     const { error } = await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.matchedSerial, p_allow_override: false });
@@ -97,11 +101,19 @@ export async function saveStaffWarrantyAction(input: unknown): Promise<ActionRes
   const result = value.kind === 'link'
     ? await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.serial })
     : await supabase.rpc('assess_warranty', {
-        p_appointment_id, p_decision: value.decision, p_unit: value.unitId ?? null,
-        p_note: note || (value.decision === 'covered_repair' ? 'Repair covered by warranty.' : 'Further warranty review is needed.'),
-        p_types: value.coverage === 'both' ? ['replacement', 'maintenance'] : [value.coverage],
-        p_recommend: Boolean(value.recommend),
-        p_details: { findings: value.findings ?? '', violation: value.violation ?? '', policy: value.policy ?? '', evidence: value.evidence ?? '' },
+        p_appointment_id, p_decision: value.decision === 'recommend' ? 'further_review' : value.decision, p_unit: value.unitId ?? null,
+        p_note: value.note ?? '',
+        p_types: value.decision === 'covered_maintenance' ? ['maintenance']
+          : value.decision === 'replacement_approved' ? ['replacement']
+          : value.coverage === 'both' ? ['replacement', 'maintenance'] : [value.coverage ?? 'none'],
+        p_recommend: value.decision === 'recommend',
+        p_details: {
+          findings: value.findings ?? '',
+          ...(value.decision === 'recommend' ? { violation: value.violation!, policy: value.policy ?? '' } : {}),
+          ...(value.decision !== 'no_issues' ? { evidence: value.evidence ?? '' } : {}),
+          ...(value.additional ? { additional: value.additional } : {}),
+          ...(value.charge ? { charge: value.charge } : {}),
+        },
       });
   if (result.error) {
     if (result.error.code === 'P0001' && [

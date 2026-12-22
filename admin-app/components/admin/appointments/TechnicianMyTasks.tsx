@@ -1,5 +1,6 @@
 'use client';
 
+import { useTaskWarrantyChanges } from '@/data/appointments/task-warranty';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -58,6 +59,7 @@ export function TechnicianMyTasks({ userId, initialSearch = "", branchId = "" }:
   const [openAppointmentId, setOpenAppointmentId] = useState<string | null>(null);
   const [openWarrantyDecision, setOpenWarrantyDecision] = useState(false);
   const [now, setNow] = useState(0);
+  useTaskWarrantyChanges(userId);
   const appointmentsQuery = useMyAssignedServiceAppointmentsQuery(userId);
   const invalidateAppointments = useInvalidateServiceAppointmentsQuery();
   const invalidateOnRealtimeChange = useCallback(() => {

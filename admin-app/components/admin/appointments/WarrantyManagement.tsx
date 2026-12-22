@@ -1,5 +1,6 @@
 'use client';
 
+import { AppointmentConcern } from '@/components/appointments/AppointmentConcern';
 import { ChevronDown, History } from 'lucide-react';
 import { OrderCoverageCards } from '@/components/admin/commerce/OrderCoverageCards';
 import { useState } from 'react';
@@ -8,13 +9,16 @@ import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { coverageNames, WarrantyCoverage } from '@/components/appointments/WarrantyCoverage';
+import { coverageNames as warrantyNames } from '@/components/appointments/WarrantyCoverage';
 import { decideWarranty } from '@/data/appointments/warranty-coverage';
 import { hasPermission, PERMISSIONS as P } from '@/lib/permissions';
 import { formatWarrantyDate, formatWarrantyTimestamp } from '@/lib/service-warranty';
 import type { WarrantySnapshot } from '@/types/service-warranty';
 
+const coverageNames = { ...warrantyNames, none: 'Inspection' };
+
 const eventNames: Record<string, string> = {
+  no_issues: 'No issues found', covered_maintenance: 'Covered maintenance',
   recommend: 'Revocation recommended', revoke: 'Revocation approved', reject: 'Recommendation rejected',
   reinstate: 'Coverage reinstated', covered_repair: 'Repair covered', paid_repair: 'Claim denied · Paid repair',
   further_review: 'Further assessment', replacement_approved: 'Replacement approved',
@@ -27,7 +31,7 @@ const labels = {
 };
 type Action = keyof typeof labels;
 
-export function WarrantyManagement({ unit, orderDrawer = false }: { unit: WarrantySnapshot; orderDrawer?: boolean }) {
+export function WarrantyManagement({ unit, timingNote, allowManagement = true }: { unit: WarrantySnapshot; timingNote?: string; allowManagement?: boolean }) {
   const profile = useAdminProfile();
   const client = useQueryClient();
   const [manage, setManage] = useState(false);
@@ -37,7 +41,7 @@ export function WarrantyManagement({ unit, orderDrawer = false }: { unit: Warran
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const history = hasPermission(profile, P.warrantyHistory);
-  const choices = unit.events.filter(e => e.reviewable && (
+  const choices = unit.events.filter(e => allowManagement && e.reviewable && (
     (e.action === 'recommend' && hasPermission(profile, P.warrantyReview)) ||
     (e.action === 'revoke' && hasPermission(profile, P.warrantyReinstate))));
   const selected = choices.filter(e => ids.includes(e.id));
@@ -68,25 +72,25 @@ export function WarrantyManagement({ unit, orderDrawer = false }: { unit: Warran
       setMessage('Unable to record the decision. Check permissions and whether the recommendation has already been reviewed.');
     } finally {
       setAction(null);
-      await client.invalidateQueries({ queryKey: ['warranty-coverage'] });
+      await client.invalidateQueries({
+        queryKey: ['warranty-coverage'],
+        predicate: query => (query.state.data as WarrantySnapshot[] | undefined)?.some(row => row.id === unit.id) ?? false,
+      }, { cancelRefetch: false });
       setBusy(false);
     }
   }
 
   return (
     <div className="space-y-2 text-sm wrap-anywhere">
-      {orderDrawer ? <OrderCoverageCards unit={unit} /> : <WarrantyCoverage unit={unit} />}
+      <OrderCoverageCards unit={unit} />
+      {timingNote && <p className="text-xs text-muted-foreground">{timingNote}</p>}
       {history && (
-        <details className={orderDrawer ? 'group/history border-t pt-1' : undefined}>
-          {orderDrawer ? (
+        <details className="group/history border-t pt-1">
             <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-2 font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               <History className="size-4 text-muted-foreground" aria-hidden="true" />
               Warranty history
               <ChevronDown className="ml-auto size-4 text-muted-foreground group-open/history:rotate-180" aria-hidden="true" />
             </summary>
-          ) : (
-            <summary className="cursor-pointer font-medium text-primary">Warranty history · {unit.order}</summary>
-          )}
           <ol className="divide-y">
             {timeline.map((entry, index) => {
               const event = 'event' in entry ? entry.event : null;
@@ -98,8 +102,9 @@ export function WarrantyManagement({ unit, orderDrawer = false }: { unit: Warran
                     <>
                       <p>{event.appointment} · {event.actor} · {event.previous} → {event.result}</p>
                       <p>{event.reason}</p>
-                      {Object.entries(event.details).map(([key, value]) => value && (
-                        <p key={key}><span className="capitalize text-muted-foreground">{key}</span> {value}</p>
+                      {event.details.issue && <AppointmentConcern value={event.details.issue} />}
+                      {Object.entries(event.details).map(([key, value]) => key !== 'issue' && value && (
+                        <p key={key} className="whitespace-pre-wrap"><span className="capitalize text-muted-foreground">{key === 'charge' ? 'Proposed charge (PHP)' : key}</span> {value}</p>
                       ))}
                     </>
                   )}

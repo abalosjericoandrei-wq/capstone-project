@@ -170,6 +170,28 @@ test('migration enforces pickup and release gates and permits pending warranty r
   await db.query("insert into service_appointments (id, customer_id, branch_id, assigned_technician_id, service_mode, status, created_at, bike_serial_number) values ($1, $2, $3, $4, 'home_service', 'confirmed', '2026-12-04', 'MATCH'), ($5, null, $3, $4, 'home_service', 'confirmed', '2026-12-04', null)", [matchedHome, staff, branch, tech, unlinkedHome]);
   await db.query("update service_appointments set status = 'in_service' where id in ($1, $2)", [matchedHome, unlinkedHome]);
   await actor(tech, 'service_appointments.work');
+  // Reproduce the old branch-only gate before applying the on-call correction.
+  await actor(tech, 'service_appointments.work', '');
+  await assert.rejects(gate(matchedHome), { code: 'P0001', message: 'This appointment is unavailable or outside your warranty access.' });
+  await db.exec(`
+    create schema realtime;
+    create table realtime.messages(extension text, payload jsonb, topic text);
+    create function realtime.topic() returns text language sql as $$ select ''::text $$;
+    create function realtime.send(jsonb,text,text,boolean) returns void language sql as $$
+      insert into realtime.messages values('broadcast',$1,$3)
+    $$;
+    alter table roles add column slug text;
+    update roles set slug='technician';
+    update users set branch_id=null;
+  `);
+  const onCall = await readFile(new URL('../supabase/migrations/20240101000212_on_call_technicians.sql', import.meta.url), 'utf8');
+  await db.exec(onCall.slice(0,onCall.indexOf('-- Normalize')));
+  const functionsStart = onCall.indexOf('do $$');
+  await db.exec(onCall.slice(functionsStart, onCall.indexOf('do $$', functionsStart + 1)));
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000218_on_call_warranty_gate.sql', import.meta.url), 'utf8'));
+  await actor(staff, 'service_appointments.work', '');
+  await assert.rejects(gate(matchedHome), /outside your warranty access/);
+  await actor(tech, 'service_appointments.work', '');
   assert.equal(await gate(matchedHome), true);
   assert.equal(await gate(unlinkedHome), false);
   await assert.rejects(change(matchedHome, 'completed', 'Adjusted brakes'), /permission/);
@@ -178,6 +200,8 @@ test('migration enforces pickup and release gates and permits pending warranty r
   await assert.rejects(change(matchedHome, 'ready_for_pickup', 'Adjusted brakes'), /Record a warranty decision/);
   await db.query('select start_service_warranty_review($1)', [matchedHome]);
   await db.query("select review_service_warranty($1, 'covered_repair', 'Repair covered by warranty.')", [matchedHome]);
+  assert.equal((await db.query("select count(*)::int n from realtime.messages where topic=$1 and payload->>'appointmentId'=$2",
+    ['task-warranty:' + tech, matchedHome])).rows[0].n, 2);
   for (const id of [matchedHome, unlinkedHome]) {
     await change(id, 'ready_for_pickup', 'Adjusted brakes');
     assert.equal((await releaseState(id)).status, 'ready_for_pickup');

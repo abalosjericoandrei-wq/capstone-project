@@ -1,6 +1,6 @@
 import type { ReturnDisposition, ReturnReason } from '@/lib/warranty-returns';
 
-export type WarrantyDecision = 'under_review' | 'covered_repair' | 'replacement_approved' | 'paid_repair' | 'further_review';
+export type WarrantyDecision = 'under_review' | 'no_issues' | 'covered_maintenance' | 'covered_repair' | 'replacement_approved' | 'paid_repair' | 'further_review';
 
 export type WarrantyUnit = {
   unit_id: string;
@@ -78,7 +78,7 @@ export type StaffWarrantyPreview = {
 export type WarrantyScope = 'appointment' | 'order' | 'customer';
 export type Coverage = 'maintenance' | 'replacement';
 export type WarrantyEvent = {
-  id: number; type: Coverage; action: string; reason: string; actor: string | null; at: string;
+  id: number; type: Coverage | 'none'; action: string; reason: string; actor: string | null; at: string;
   appointment: string; previous: string; result: string; parent: number | null; reviewable: boolean;
   details: Record<string, string>;
 };
@@ -93,7 +93,7 @@ export type ServiceWarrantyFunctions = {
   warranty_snapshot: { Args: { p_scope: WarrantyScope; p_id: string }; Returns: WarrantySnapshot[] };
   decide_warranty: { Args: { p_ids: number[]; p_action: string; p_reason: string; p_confirm: boolean }; Returns: undefined };
   assess_warranty: { Args: {
-    p_appointment_id: string; p_decision: string; p_note: string; p_types: Coverage[];
+    p_appointment_id: string; p_decision: string; p_note: string; p_types: (Coverage | 'none')[];
     p_details: Record<string,string>; p_recommend: boolean; p_unit: string | null;
   }; Returns: undefined };
   preview_staff_service_warranty: { Args: { p_appointment_id: string }; Returns: StaffWarrantyPreview[] };

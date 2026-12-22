@@ -45,7 +45,7 @@ test('staff see an automatic warranty check and the relevant action', async ({ p
   await page.goto('/admin/appointments?' + new URLSearchParams({ q: standardReference }));
   await page.getByRole('button', { name: 'View details for ' + standardReference }).click();
   const appointment = page.getByRole('dialog', { name: standardReference });
-  await expect(appointment.getByRole('heading', { name: 'Warranty Status' })).toBeVisible();
+  await expect(appointment.getByRole('heading', { name: 'Warranty information' })).toBeVisible();
   await expect(appointment.getByRole('button', { name: /^(Record decision|Edit decision|Verify purchased bike|Link different serial)$/ }).first()).toBeVisible();
   await expect(appointment.getByRole('button', { name: 'Start warranty review' })).toHaveCount(0);
 });

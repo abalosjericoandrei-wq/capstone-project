@@ -3,6 +3,8 @@ import type { WarrantyDecision, WarrantyDetails } from '@/types/service-warranty
 
 export const warrantyDecisions: Record<WarrantyDecision, string> = {
   under_review: 'Under review',
+  no_issues: 'No issues found',
+  covered_maintenance: 'Covered maintenance',
   covered_repair: 'Covered repair',
   replacement_approved: 'Replacement approved',
   paid_repair: 'Paid repair offered',
@@ -32,8 +34,17 @@ export function canRecordWarrantyDecision(status: ServiceAppointmentStatus) {
   return status === 'in_service' || status === 'ready_for_pickup';
 }
 
-export function warrantyDecisionRequiresNote(decision: WarrantyDecision) {
-  return decision === 'paid_repair' || decision === 'replacement_approved';
+export const assessmentDecisions = ['no_issues', 'covered_maintenance', 'covered_repair',
+  'replacement_approved', 'paid_repair', 'further_review', 'recommend'] as const;
+export type AssessmentDecision = typeof assessmentDecisions[number];
+
+export function assessmentRequirements(decision: AssessmentDecision, additional?: string) {
+  return {
+    routine: decision === 'no_issues' || (decision === 'covered_maintenance' && !additional),
+    selectCoverage: decision === 'covered_repair' || decision === 'recommend',
+    charge: decision === 'paid_repair' || additional === 'charges' || additional === 'charged_exception',
+    evidence: decision === 'recommend' || additional === 'exception' || additional === 'charged_exception',
+  };
 }
 
 export const warrantyReservationChanged = 'The replacement reservation changed. Reload the exchange and review the current serial before continuing.';
