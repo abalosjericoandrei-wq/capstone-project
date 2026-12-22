@@ -116,13 +116,13 @@ export function ProductCategoryManager({
 }) {
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => onOpenChange(true)}>
+      <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(true)}>
         Manage main categories
       </Button>
       <Modal
         open={open}
         title="Manage main categories"
-        size="wide"
+        placement="right"
         onClose={() => onOpenChange(false)}
       >
         <div className="space-y-6">

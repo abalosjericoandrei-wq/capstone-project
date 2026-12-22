@@ -94,7 +94,8 @@ export function BranchManager({
               ? 'Edit branch'
               : 'Branch details'
         }
-        size={isEditor || viewHasMapLocation ? 'wide' : 'default'}
+        placement={isEditor ? 'right' : 'center'}
+        size={viewHasMapLocation ? 'wide' : 'default'}
         onClose={() => setModal(null)}
       >
         {modal?.type === 'add' && canCreateBranch && (

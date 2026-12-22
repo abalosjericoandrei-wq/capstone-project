@@ -68,17 +68,12 @@ export function ProductReviewsSection({ productId }: { productId: string }) {
     ?? null;
 
   return (
-    <section id="product-reviews" className="space-y-6 border-t pt-7" aria-labelledby="product-reviews-title">
+    <section id="product-reviews" className="space-y-4 border-t pt-5" aria-labelledby="product-reviews-title">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">Customer feedback</p>
-          <h2 id="product-reviews-title" className="mt-1 text-2xl font-semibold tracking-tight">
-            Ratings &amp; reviews
-          </h2>
-        </div>
+        <h2 id="product-reviews-title" className="text-xl font-semibold tracking-tight">Ratings &amp; reviews</h2>
         {summaryQuery.isPending ? (
           <p className="text-sm text-muted-foreground" role="status">Loading rating…</p>
-        ) : summaryQuery.data ? (
+        ) : summaryQuery.data ? summaryQuery.data.reviewCount > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <ProductReviewStars rating={summaryQuery.data.averageRating} />
             <span className="text-sm font-semibold">{summaryQuery.data.averageRating.toFixed(1)}</span>
@@ -132,8 +127,8 @@ export function ProductReviewsSection({ productId }: { productId: string }) {
                 </p>
               )}
               {reviewsQuery.data?.pages.flat().length === 0 ? (
-                <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-                  No published reviews yet.
+                <p className="text-sm text-muted-foreground">
+                  No reviews yet.
                 </p>
               ) : (
                 <>

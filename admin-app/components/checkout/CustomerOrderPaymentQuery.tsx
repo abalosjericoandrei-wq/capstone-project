@@ -72,17 +72,11 @@ export function CustomerOrderPaymentQuery({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
+    <div className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Order payment</h2>
         <RealtimeStatus state={realtimeState} />
       </div>
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-foreground">Order payment</p>
-        <h2 className="mt-1 break-words text-3xl font-semibold tracking-tight">{query.data.details.order_number}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Your order status is {query.data.details.status.replaceAll('_', ' ')}.
-        </p>
-      </header>
       {query.isError && (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
           Payment details could not be refreshed. Showing the last loaded information.

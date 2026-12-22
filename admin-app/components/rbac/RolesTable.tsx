@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { RoleWithUsage } from "@/data/rbac/queries";
 import { RoleBadges } from "@/components/rbac/RoleBadges";
 import { DeleteRoleButton } from "@/components/rbac/DeleteRoleButton";
 
 interface RolesTableProps {
   roles: RoleWithUsage[];
+  onOpen: (event: React.MouseEvent<HTMLButtonElement>, title: string, id: string) => void;
   canManage: boolean;
 }
 
@@ -14,7 +14,7 @@ function permissionSummary(role: RoleWithUsage): string {
   return `${count} permission${count === 1 ? "" : "s"}`;
 }
 
-export function RolesTable({ roles, canManage }: RolesTableProps) {
+export function RolesTable({ roles, canManage, onOpen }: RolesTableProps) {
   return (
     <>
       <div className="hidden overflow-hidden rounded-xl border md:block">
@@ -74,13 +74,11 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Link
-                        prefetch={true}
-                        href={`/admin/roles/${role.id}`}
-                        className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
+                      <button type="button" aria-haspopup="dialog" onClick={event => onOpen(event, role.name, role.id)}
+                        className="cursor-pointer inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
                       >
                         {canManage ? "Edit" : "View"}
-                      </Link>
+                      </button>
                       {canManage && (
                         <DeleteRoleButton
                           roleId={role.id}
@@ -135,13 +133,11 @@ export function RolesTable({ roles, canManage }: RolesTableProps) {
               </p>
 
               <div className="mt-3 flex items-center gap-1">
-                <Link
-                  prefetch={true}
-                  href={`/admin/roles/${role.id}`}
-                  className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
+                <button type="button" aria-haspopup="dialog" onClick={event => onOpen(event, role.name, role.id)}
+                  className="cursor-pointer inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-primary transition-colors hover:bg-accent"
                 >
                   {canManage ? "Edit" : "View"}
-                </Link>
+                </button>
                 {canManage && (
                   <DeleteRoleButton
                     roleId={role.id}

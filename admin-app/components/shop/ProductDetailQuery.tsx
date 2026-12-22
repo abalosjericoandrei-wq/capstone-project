@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { ProductPurchasePanel } from "@/components/shop/ProductPurchasePanel";
 import { ProductDetailSkeleton } from "@/components/shop/ProductDetailSkeleton";
 import { Button } from "@/components/ui/Button";
@@ -37,7 +36,7 @@ export function ProductDetailQuery({
 
   if (!query.data && query.isPending) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-7xl space-y-4">
         <BackLink />
         <ProductDetailSkeleton />
       </div>
@@ -124,7 +123,7 @@ function ProductDetailContent({
     imagePath && photos.includes(imagePath) ? imagePath : photos[0];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="mx-auto max-w-7xl space-y-5">
       {isRefreshingError && (
         <p
           className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
@@ -134,20 +133,16 @@ function ProductDetailContent({
           shown.
         </p>
       )}
-      <BackLink />
-      <div className="grid items-start gap-6 lg:grid-cols-[1.05fr_1fr] lg:gap-10">
-        <div
-          className={
-            photos.length > 1
-              ? "flex min-w-0 flex-col-reverse gap-3 sm:flex-row"
-              : "min-w-0"
-          }
-        >
+      <Suspense fallback={<BackLink />}>
+        <ProductBreadcrumb product={product} />
+      </Suspense>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
+        <div className="flex min-w-0 flex-col-reverse gap-3 sm:flex-row lg:sticky lg:top-28">
           {photos.length > 1 && (
             <div
               aria-label="Product photos"
               role="group"
-              className="flex shrink-0 gap-2 overflow-x-auto p-1 sm:max-h-96 sm:flex-col sm:overflow-y-auto"
+              className="flex shrink-0 gap-2 overflow-x-auto p-1 sm:max-h-[min(24rem,calc(100dvh-8rem))] sm:flex-col sm:overflow-y-auto"
             >
               {photos.map((photo, index) => (
                 <Button
@@ -170,13 +165,13 @@ function ProductDetailContent({
               ))}
             </div>
           )}
-          <div className="min-w-0 flex-1 rounded-2xl border bg-card p-2 sm:p-3">
+          <div className="min-w-0 flex-1">
             <ProductImage
               path={activePhoto ?? null}
               alt={product.name}
               preload={imagePath === product.image_path}
               sizes="(max-width: 639px) 100vw, (max-width: 1023px) calc(100vw - 120px), (max-width: 1280px) 45vw, 520px"
-              className="rounded-xl"
+              className="w-full rounded-xl lg:max-h-[calc(100dvh-8rem)]"
             />
           </div>
         </div>
@@ -208,13 +203,39 @@ function ProductPurchaseBranchQuery(
   );
 }
 
+function ProductBreadcrumb({ product }: { product: CatalogProduct }) {
+  const params = useSearchParams();
+  const query = Object.fromEntries([...params].filter(([key]) =>
+    ["branch", "category", "subcategory", "sort", "q", "page", "inStock"].includes(key),
+  ));
+  return (
+    <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
+      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 wrap-anywhere">
+        <li><Link prefetch={false} href={{ pathname: "/catalog", query }} className="hover:underline">Catalog</Link></li>
+        {product.categoryName && (
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true">/</span>
+            <Link prefetch={false} className="hover:underline"
+              href={{ pathname: "/catalog", query: { category: product.category_id, ...(query.branch && { branch: query.branch }) } }}>
+              {product.categoryName}
+            </Link>
+          </li>
+        )}
+        <li aria-current="page" className="flex items-center gap-2 text-foreground">
+          <span aria-hidden="true">/</span>{product.name}
+        </li>
+      </ol>
+    </nav>
+  );
+}
+
 function BackLink() {
   return (
     <Link prefetch={false}
-      href="/shop"
+      href="/catalog"
       className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
     >
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to catalog
+      Catalog
     </Link>
   );
 }

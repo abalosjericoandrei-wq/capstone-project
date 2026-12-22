@@ -98,7 +98,7 @@ export function StorefrontShell({
   }, [shopFiltersOpen]);
 
   return (
-    <div className="min-h-dvh bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="min-h-dvh bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] [@media(width>768px)]:pb-0">
       <header
         id="storefront-header"
         className={cn(
@@ -146,7 +146,7 @@ export function StorefrontShell({
 
           <nav
             aria-label="Storefront navigation"
-            className="hidden items-center lg:flex"
+            className="hidden items-center [@media(width>768px)]:flex"
           >
             {sectionLinks.map(({ name, href }) => {
               const active = href === activeLink;
@@ -262,7 +262,7 @@ export function StorefrontShell({
       <main
         id="storefront-content"
         className={cn(
-          "min-h-[calc(100dvh-4rem)] w-full overflow-x-clip pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-24",
+          "min-h-[calc(100dvh-4rem)] w-full overflow-x-clip pb-[calc(9rem+env(safe-area-inset-bottom))] [@media(width>768px)]:pb-24",
           !hasPanoramicHero && "mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8",
         )}
       >

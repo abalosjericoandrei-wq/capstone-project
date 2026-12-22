@@ -22,8 +22,6 @@ export default async function ViewProductPage({
     getStorefrontPaymentOptions(),
   ]);
   return (
-    <div className="pb-24 lg:pb-12">
-      <ProductDetailQuery slug={slug} initialData={data ?? undefined} paymentOptions={paymentOptions} />
-    </div>
+    <ProductDetailQuery slug={slug} initialData={data ?? undefined} paymentOptions={paymentOptions} />
   );
 }

@@ -29,6 +29,13 @@ const statusFilters = [
   { id: "closed", label: "Expired & Cancelled" },
 ] as const;
 
+const emptyMessages = {
+  all: "No orders yet",
+  active: "No active orders",
+  completed: "No completed orders",
+  closed: "No expired or cancelled orders",
+};
+
 export function CustomerOrdersQuery() {
   const [filter, setFilter] = useState<(typeof statusFilters)[number]["id"]>("all");
   const userId = useCustomerSessionId();
@@ -44,26 +51,36 @@ export function CustomerOrdersQuery() {
     refreshOrders,
   );
 
+  const header = (
+    <header>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Orders</h1>
+        <RealtimeStatus state={realtimeState} />
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">Track orders, check payments and find receipts.</p>
+    </header>
+  );
+
   if (!userId) {
     return (
-      <p
-        className="rounded-lg border bg-card p-4 text-sm text-muted-foreground"
-        role="alert"
-      >
-        Your session has ended. Sign in to view your orders.
-      </p>
+      <div className="space-y-4">
+        {header}
+        <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground" role="alert">
+          Your session has ended. Sign in to view your orders.
+        </p>
+      </div>
     );
   }
 
   const filters = (
-    <div role="group" aria-label="Filter orders by status" className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain p-1">
+    <div role="group" aria-label="Filter orders by status" className="flex max-w-full gap-6 overflow-x-auto overscroll-x-contain border-b">
       {statusFilters.map(({ id, label }) => (
         <Button
           key={id}
           type="button"
-          variant={filter === id ? "default" : "outline"}
+          variant={null} size="none"
           aria-pressed={filter === id}
-          className="min-h-11 shrink-0 rounded-full"
+          className="shrink-0 rounded-none border-b-2 border-transparent px-1 py-3 text-muted-foreground hover:text-foreground focus-visible:ring-inset aria-pressed:border-primary aria-pressed:font-semibold aria-pressed:text-primary"
           onClick={() => setFilter(id)}
         >
           {label}
@@ -75,9 +92,7 @@ export function CustomerOrdersQuery() {
   if (!query.data && query.isPending) {
     return (
       <div className="space-y-4">
-        <div className="flex justify-end">
-          <RealtimeStatus state={realtimeState} />
-        </div>
+        {header}
         {filters}
         <div role="status" aria-label="Loading orders" aria-busy="true">
           <div className="h-36 animate-pulse rounded-xl border bg-card" />
@@ -94,9 +109,7 @@ export function CustomerOrdersQuery() {
         : "Order history could not be loaded. Please try again later.";
     return (
       <div className="space-y-3">
-        <div className="flex justify-end">
-          <RealtimeStatus state={realtimeState} />
-        </div>
+        {header}
         <p
           className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
           role="alert"
@@ -135,9 +148,7 @@ export function CustomerOrdersQuery() {
       : "Order history could not be refreshed. Please try again.";
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <RealtimeStatus state={realtimeState} />
-      </div>
+      {header}
       {query.isRefetchError && (
         <div className="space-y-2" role="alert">
           <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
@@ -157,7 +168,7 @@ export function CustomerOrdersQuery() {
 
       {filters}
       {visibleOrders.length ? (
-        <ul className="space-y-4">
+        <ul aria-label="Order history" className="space-y-3">
           {visibleOrders.map((order) => (
             <CustomerOrderCard
               key={order.id}
@@ -166,9 +177,9 @@ export function CustomerOrdersQuery() {
             />
           ))}
         </ul>
-      ) : orders.length ? (
+      ) : orders.length || filter !== "all" ? (
         <p role="status" className="rounded-xl border bg-card p-5 text-center text-sm text-muted-foreground">
-          No loaded orders match this filter.{query.hasNextPage && " Load older orders to see more."}
+          {emptyMessages[filter]}{query.hasNextPage ? " in the loaded results. Load older orders to see more." : "."}
         </p>
       ) : (
         <section className="rounded-xl border bg-card p-8 text-center">

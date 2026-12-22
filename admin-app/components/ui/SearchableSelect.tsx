@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/Input";
 export type SearchableSelectOption = {
   value: string;
   label: string;
+  secondaryText?: string;
 };
 
 export function SearchableSelect({
@@ -148,7 +149,12 @@ export function SearchableSelect({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
             >
-              {option.label}
+              {option.secondaryText ? (
+                <span className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 wrap-anywhere">{option.label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{option.secondaryText}</span>
+                </span>
+              ) : option.label}
             </button>
           </li>
         ))

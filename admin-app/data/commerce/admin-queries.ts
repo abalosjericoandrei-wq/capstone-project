@@ -4,7 +4,7 @@ import type { Database } from '@/types/database';
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-export type AdminCatalogProduct = Database['public']['Tables']['products']['Row'] & { imageUrl: string | null };
+export type AdminCatalogProduct = Database['public']['Tables']['products']['Row'] & { imageUrl: string | null; variantCount: number };
 export type AdminCatalogVariant = Database['public']['Tables']['product_variants']['Row'] & { imageUrl: string | null };
 
 async function getInventoryUnits(supabase: SupabaseClient) {
@@ -36,9 +36,25 @@ export async function getCommerceCatalogData(supabase: SupabaseClient) {
     if (categories.error) throw categories.error;
     if (subcategories.error) throw subcategories.error;
 
+    const variantCounts = new Map<string, number>();
+    // Continue past admin_product_variants' 500-row cap in the same order, fetching only parent IDs.
+    const batchSize = 500;
+    let batch: { product_id: string }[] = variants.data;
+    for (let offset = batchSize; ; offset += batchSize) {
+      for (const { product_id } of batch) {
+        variantCounts.set(product_id, (variantCounts.get(product_id) ?? 0) + 1);
+      }
+      if (batch.length < batchSize) break;
+      const { data, error } = await supabase.from('product_variants').select('product_id')
+        .order('name').order('id').range(offset, offset + batchSize - 1);
+      if (error) throw error;
+      batch = data;
+    }
+
     return {
       data: {
         products: products.data.map((product): AdminCatalogProduct => ({
+          variantCount: variantCounts.get(product.id) ?? 0,
           ...product, imageUrl: getProductImageUrl(product.image_path),
         })),
         variants: variants.data.map((variant): AdminCatalogVariant => ({

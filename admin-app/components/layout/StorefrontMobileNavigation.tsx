@@ -3,7 +3,6 @@
 import { SmartLink } from "@/components/ui/SmartLink";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays,
   House,
   MapPin,
   ShoppingBag,
@@ -16,7 +15,6 @@ import { cn } from "@/lib/utils";
 const tabs = [
   { label: "Home", href: "/", icon: House },
   { label: "Catalog", href: "/catalog", icon: ShoppingBag },
-  // { label: "Installments", href: "/#installments", icon: CalendarDays },
   { label: "Service", href: "/#services", icon: Wrench },
   { label: "About", href: "/#about-njet", icon: Info },
   { label: "Branches", href: "/#branches", icon: MapPin },
@@ -32,7 +30,7 @@ export function StorefrontMobileNavigation({
   return (
     <nav
       aria-label="Mobile storefront navigation"
-      className={`fixed inset-x-0 bottom-0 z-40 grid grid-cols-${tabs.length} border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden`}
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur [@media(width>768px)]:hidden"
     >
       {tabs.map(({ label, href, icon: Icon }) => {
         const active = href === activeLink;
@@ -43,7 +41,7 @@ export function StorefrontMobileNavigation({
             variant={null}
             size={null}
             className={cn(
-              "mx-0.5 my-1 h-14 min-w-0 flex-col gap-1 rounded-lg px-0.5 text-[10px] font-medium leading-tight whitespace-nowrap focus-visible:ring-inset",
+              "mx-0.5 my-0.5 h-14 min-w-0 flex-col gap-1 rounded-lg px-0.5 text-[10px] font-medium leading-tight whitespace-nowrap focus-visible:ring-inset",
               active
                 ? "bg-primary/10 font-semibold text-primary-action dark:text-primary"
                 : "text-muted-foreground",
