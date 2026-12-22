@@ -18,9 +18,19 @@ import { ShopCatalogSkeleton } from "@/components/shop/ShopCatalogSkeleton";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { useShopFilters } from "@/components/shop/ShopFiltersContext";
 import { Button } from "@/components/ui/Button";
-import { CategoryOptions, ShopFiltersPanel } from "@/components/shop/ShopFiltersPanel";
+import {
+  CategoryOptions,
+  ShopFiltersPanel,
+} from "@/components/shop/ShopFiltersPanel";
 
-type CatalogParam = "q" | "category" | "subcategory" | "branch" | "inStock" | "sort" | "page";
+type CatalogParam =
+  | "q"
+  | "category"
+  | "subcategory"
+  | "branch"
+  | "inStock"
+  | "sort"
+  | "page";
 
 function updateCatalogUrl(
   changes: Partial<Record<CatalogParam, string | null>>,
@@ -174,34 +184,64 @@ export function ShopProductBrowser({
       setDraft({ urlSearch: committedSearch, value: value.slice(0, 120) }),
   };
   const catalogQuery = Object.fromEntries(
-    [...params].filter(([key]) => ["q", "category", "subcategory", "sort", "page", "inStock"].includes(key)),
+    [...params].filter(([key]) =>
+      ["q", "category", "subcategory", "sort", "page", "inStock"].includes(key),
+    ),
   );
   const selectedCategory = categories.find(([id]) => id === filters.category);
 
   return (
     <div ref={catalogRef} className="min-w-0 scroll-mt-28 space-y-4">
-      <CategoryOptions tabs label="Categories" options={[...categories, [null, "All"]]}
+      <CategoryOptions
+        tabs
+        label="Categories"
+        options={[...categories, [null, "All"]]}
         selected={filters.category}
-        onSelect={(category) => applyFilter({ category: category ?? "all", subcategory: null })} />
+        onSelect={(category) =>
+          applyFilter({ category: category ?? "all", subcategory: null })
+        }
+      />
       <div className="grid grid-cols-1 items-start lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
         <ShopFiltersPanel idPrefix="shop-desktop" {...filterPanelProps} />
         <section aria-label="Products" className="min-w-0 space-y-3">
           {selectedCategory && subcategories.length > 0 && (
-            <CategoryOptions label={selectedCategory[1] + " subcategories"}
+            <CategoryOptions
+              label={selectedCategory[1] + " subcategories"}
               options={[[null, "All " + selectedCategory[1]], ...subcategories]}
               selected={filters.subcategory}
-              onSelect={(subcategory) => applyFilter({ subcategory })} />
+              onSelect={(subcategory) => applyFilter({ subcategory })}
+            />
           )}
-          <div ref={resultsHeadingRef} tabIndex={-1}
-            className="flex scroll-mt-28 flex-wrap items-center justify-between gap-2 focus:outline-none">
+          <div
+            ref={resultsHeadingRef}
+            tabIndex={-1}
+            className="flex scroll-mt-28 flex-wrap items-center justify-between gap-2 focus:outline-none"
+          >
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              {loading ? "Loading…" : query.data && `${total} ${total === 1 ? "product" : "products"}`}
+              {loading
+                ? "Loading…"
+                : query.data &&
+                  `${total} ${total === 1 ? "product" : "products"}`}
             </p>
             <div className="ml-auto flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" className="h-10 lg:hidden"
-                aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>Filters</Button>
-              <Select aria-label="Sort" className="h-10 py-1 text-sm" value={filters.sort}
-                onValueChange={(value) => applyFilter({ sort: value === "featured" ? null : value })}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 lg:hidden"
+                aria-haspopup="dialog"
+                onClick={() => setSheetOpen(true)}
+              >
+                Filters
+              </Button>
+              <Select
+                aria-label="Sort"
+                className={`h-10 py-1 text-sm ${filters.sort === "featured" ? "mr-13" : "mr-0"}`}
+                value={filters.sort}
+                onValueChange={(value) =>
+                  applyFilter({ sort: value === "featured" ? null : value })
+                }
+              >
                 <option value="featured">Featured</option>
                 <option value="price-asc">Price: Low to high</option>
                 <option value="price-desc">Price: High to low</option>
@@ -271,25 +311,48 @@ export function ShopProductBrowser({
           aria-label="Catalog pages"
           className="mt-6 flex flex-wrap items-center justify-between gap-2 lg:ml-68"
         >
-          <Button variant="outline" disabled={filters.page === 1} onClick={() => goToPage(filters.page - 1)}>
+          <Button
+            variant="outline"
+            disabled={filters.page === 1}
+            onClick={() => goToPage(filters.page - 1)}
+          >
             Previous
           </Button>
-          <span className="text-sm text-muted-foreground">Page {filters.page} of {pageCount}</span>
-          <Button variant="outline" disabled={filters.page >= pageCount} onClick={() => goToPage(filters.page + 1)}>
+          <span className="text-sm text-muted-foreground">
+            Page {filters.page} of {pageCount}
+          </span>
+          <Button
+            variant="outline"
+            disabled={filters.page >= pageCount}
+            onClick={() => goToPage(filters.page + 1)}
+          >
             Next
           </Button>
         </nav>
       )}
-      {(sheetOpen || open) && popoverRoot && createPortal(
-        <Modal open placement="bottom" title="Filters" onClose={closeFilters}
-          footer={<div className="flex items-center justify-between gap-2">
-            <Button type="button" variant="link" onClick={clearFilters}>Clear filters</Button>
-            <Button type="button" onClick={closeFilters}>View products</Button>
-          </div>}>
-          <ShopFiltersPanel idPrefix="shop-mobile" {...filterPanelProps} />
-        </Modal>,
-        popoverRoot,
-      )}
+      {(sheetOpen || open) &&
+        popoverRoot &&
+        createPortal(
+          <Modal
+            open
+            placement="bottom"
+            title="Filters"
+            onClose={closeFilters}
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <Button type="button" variant="link" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+                <Button type="button" onClick={closeFilters}>
+                  View products
+                </Button>
+              </div>
+            }
+          >
+            <ShopFiltersPanel idPrefix="shop-mobile" {...filterPanelProps} />
+          </Modal>,
+          popoverRoot,
+        )}
     </div>
   );
 }
