@@ -65,10 +65,6 @@ export function OrderCompletionPaymentForm({
     }
 
     const handover = release ? readOrderHandover(form, release.units) : null;
-    if (!collectionOnly && !handover?.date) {
-      setError("Choose the handover date before completing release.");
-      return;
-    }
     setBusy(true);
     onBusyChange?.(true);
     setError(null);

@@ -126,7 +126,7 @@ export function StaffServiceAppointmentCard({
   const cardContent = (
     <div className="space-y-4">
         {appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
-        <StaffAppointmentDetails appointment={appointment} />
+        <StaffAppointmentDetails appointment={appointment} showVisitDetails={hideSummary} />
         {(canManage || (canWork && appointment.assigned_technician_id === userId)) && (
           <StaffWarrantyPanel appointmentId={appointment.id} userId={userId} status={appointment.status}
             existing={Boolean(appointment.warranty_assessment)} canManage={canManage}

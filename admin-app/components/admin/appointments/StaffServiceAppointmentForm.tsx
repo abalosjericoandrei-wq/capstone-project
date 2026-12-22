@@ -1,5 +1,6 @@
 'use client';
 
+import { concernField } from '@/components/appointments/AppointmentConcern';
 import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -221,7 +222,7 @@ export function StaffServiceAppointmentForm({
           </>
         )}
         <Input name="estimate" label="Estimate (PHP, optional)" helperText="Enter an initial amount in Philippine pesos, if known." type="number" min="0" step="0.01" error={fieldErrors.estimateMinor?.[0]} />
-        <Textarea name="issueDescription" label="Service notes" helperText="Record the reported issue or agreed scope of work." required minLength={5} maxLength={2000} rows={3} containerClassName="sm:col-span-2" error={fieldErrors.issueDescription?.[0]} />
+        <Textarea name="issueDescription" {...concernField} required minLength={5} maxLength={2000} rows={3} containerClassName="sm:col-span-2" error={fieldErrors.issueDescription?.[0]} />
       </div>
       <Button type="submit" loading={submitting} disabled={!hasValidTime || !technicianId}>Create confirmed appointment</Button>
     </form>

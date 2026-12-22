@@ -23,7 +23,7 @@ export function WarrantySummary({ details, inspectionConfirmed = false, compact 
         {!purchaseShown && details.original_serial && <div><dt className="text-muted-foreground">Original serial</dt><dd className="break-words">{details.original_serial}</dd></div>}
         {!purchaseShown && details.handover_on && <div><dt className="text-muted-foreground">Original handover</dt><dd>{formatWarrantyDate(details.handover_on)}</dd></div>}
         {details.wheel_count && <div><dt className="text-muted-foreground">Verified wheel count</dt><dd>{details.wheel_count} wheels</dd></div>}
-        {!purchaseShown && details.deadline && <div><dt className="text-muted-foreground">Standard request deadline</dt><dd>{formatWarrantyDate(details.deadline)}</dd></div>}
+        {!purchaseShown && details.deadline && <div><dt className="text-muted-foreground">Replacement and battery deadline</dt><dd>{formatWarrantyDate(details.deadline)}</dd></div>}
         {details.approver && details.decided_at && <div><dt className="text-muted-foreground">Decision recorded by</dt><dd>{details.approver} / {formatWarrantyTimestamp(details.decided_at)}</dd></div>}
         {details.replacement_serial && details.replacement_handover_on && (
           <div><dt className="text-muted-foreground">Replacement handover</dt>

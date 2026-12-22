@@ -1,8 +1,8 @@
+import { checkCoverage } from './warranty-coverage.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-
 const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
 test('warranty assessment preserves the original purchase and exchanges a reserved serial once', async (t) => {
@@ -41,7 +41,6 @@ test('warranty assessment preserves the original purchase and exchanges a reserv
     "public.service_warranty_deadline(date '2026-01-31',4::smallint)::text as four",
   );
   assert.deepEqual(deadlines.rows, [{ two: '2026-02-07', three: '2026-04-30', four: '2026-04-30' }]);
-
   const act = (actor, permissions, scope) => db.query(
     "select set_config('test.user',$1,false),set_config('test.permissions',$2,false),set_config('test.branch',$3,false)",
     [actor, permissions, scope],
@@ -296,4 +295,5 @@ test('warranty assessment preserves the original purchase and exchanges a reserv
   assert.equal((await db.query('select count(*)::integer as count from public.warranty_return_updates')).rows[0].count, 2);
   assert.equal((await db.query('select stock from public.branch_inventory')).rows[0].stock, 1);
   assert.equal((await db.query("select status from public.ebike_units where serial_number = 'OLD-SERIAL'")).rows[0].status, 'sold');
+  await checkCoverage(db, act, id, branch, order, unit, followUpId);
 });

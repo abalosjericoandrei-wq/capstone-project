@@ -1,5 +1,6 @@
 'use client';
 
+import { concernField } from '@/components/appointments/AppointmentConcern';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { LegalAgreementNotice } from '@/components/auth/LegalAgreementNotice';
@@ -247,8 +248,7 @@ function AppointmentForm({ initialPhoneNumber, initialVerifiedPhoneNumber, verif
             )}
             <Textarea
               name="issueDescription"
-              label="What needs attention?"
-              helperText="Describe the symptoms, damage, or service you need."
+              {...concernField}
               required
               minLength={5}
               maxLength={2000}

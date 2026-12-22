@@ -130,22 +130,41 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
 
   group('warranty', 'Warranty & returns', [
     sales && {
-      title: 'Record the original e-bike handover',
+      title: 'Automatic e-bike warranty activation',
       keywords: 'completed order wheel count serial deadline',
-      steps: ['For a missing handover, open the completed order and expand Warranty handovers. Verify the purchased bike and serial.', 'Set the verified wheel count and actual handover date, then choose Record handover. The reporting window is 7 days for two wheels and 3 calendar months for three or four wheels.'],
+      steps: [
+        'Before release, check each assigned serial, motor number and product wheel subcategory. Correct any missing information first.',
+        'Complete the order only when the customer receives it. Completion automatically records each original handover and starts coverage.',
+        'Replacement and battery coverage lasts 7 days for two wheels or 3 calendar months for three or four wheels. Maintenance lasts 2 calendar years. Both start at original handover. Coverage does not automatically include parts.',
+        'Check Warranty information in the completed order for reporting deadlines. Refer missing historical records to an administrator.',
+      ],
+    },
+    (sales || schedule || work) && can(P.warrantyHistory) && {
+      title: 'Warranty history and decisions',
+      keywords: 'claim denial revocation reinstatement',
+      steps: [
+        'Open Warranty history for the unit. Check each coverage separately. A paid repair or denied claim affects only this request.',
+        ...(can(P.warrantyRecommend) ? ['For a documented policy violation, select the affected warranty during assessment, record findings and evidence references, and recommend revocation. Coverage continues pending review.'] : []),
+        ...(can(P.warrantyReview) ? ['Review another staff member’s recommendation under Manage warranty. Explain rejection or, with revocation permission, confirm the violation and revoke only the selected coverage.'] : []),
+        ...(can(P.warrantyReinstate) ? ['To correct a revocation, select it, explain why and confirm reinstatement. The original expiration date still applies.'] : []),
+      ],
     },
     schedule && {
       title: 'Verify a purchased bike',
       keywords: 'link different serial original purchase',
-      steps: ['Check Warranty Status in the appointment drawer. Compare the matched unit and original order with the bike.', 'Use Verify purchased bike for an unmatched unit or Link different serial to correct a match. Enter the original serial number and save.'],
+      steps: ['Check Warranty information in the appointment drawer. Compare the matched unit and original order with the bike.', 'Use Verify purchased bike for an unmatched unit or Link different serial to correct a match. Enter the original serial number and save.'],
     },
     (schedule || work) && {
       title: 'Review warranty coverage during service',
       keywords: 'inspection decision covered repair paid repair replacement',
       steps: [
-        'For a job you can work on, compare the handover date and request date with the coverage deadline. Inspect the bike before deciding.',
-        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. A replacement requires a verified bike.',
-        'Explain charges or replacement approval in Decision and charges. The note is optional for covered repair or further review. Save the decision. The customer can read the note.',
+        'Check the request date against the applicable deadline. Maintenance runs for 2 years even if the replacement and battery window has closed. Inspect the bike before deciding.',
+        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. Save before marking work ready for pickup.',
+        'Choose No issues found after a clear inspection. You can save without typing notes. Use Covered maintenance for eligible maintenance only. Neither changes the warranty dates.',
+        'For extra issues, charges or exceptions, document findings and explain them to the customer. Enter proposed charges and attach evidence references for exceptions.',
+        'For covered repair or replacement, document findings, applicable coverage and a customer explanation. Include evidence when applicable. Replacement requires replacement and battery coverage.',
+        'For paid repair, explain why coverage does not apply and quote the charge. For further review, explain what remains unresolved. Both require findings and a customer explanation.',
+        ...(can(P.warrantyRecommend) ? ['To recommend revocation, select affected coverage and provide detailed findings, a policy violation reason, evidence and a customer explanation. Separate approval is required.'] : []),
       ],
     },
     schedule && can(P.productsManage) && {

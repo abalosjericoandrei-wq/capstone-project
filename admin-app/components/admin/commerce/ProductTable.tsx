@@ -70,9 +70,9 @@ function actionButton({ action }: Row) {
   );
 }
 
-export function ProductStatus({ positive, children }: { positive: boolean; children: ReactNode }) {
+export function ProductStatus({ positive, destructive, children }: { positive: boolean; destructive?: boolean; children: ReactNode }) {
   return (
-    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${positive
+    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${destructive ? "bg-destructive/10 text-destructive" : positive
       ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
       : "bg-muted text-muted-foreground"}`}>
       {children}

@@ -18,11 +18,12 @@ import type { WarrantyExchangeOperation } from '@/types/service-warranty';
 
 type ExchangeCommand = { operation: WarrantyExchangeOperation; [field: string]: unknown };
 
-export function StaffWarrantyExchange({ appointmentId, userId, originalSerial, existingHandover, onChanged }: {
+export function StaffWarrantyExchange({ appointmentId, userId, originalSerial, existingHandover, revoked, onChanged }: {
   appointmentId: string;
   userId: string;
   originalSerial: string | null;
   existingHandover: boolean;
+  revoked: boolean;
   onChanged: () => void;
 }) {
   const pendingSave = useRef<(() => void) | null>(null);
@@ -111,6 +112,8 @@ export function StaffWarrantyExchange({ appointmentId, userId, originalSerial, e
         <p className="text-sm font-medium">Replacement handed over. The original unit remains outside sellable stock.</p>
       ) : !exchange && existingHandover ? (
         <p className="text-sm text-muted-foreground">This replacement handover was recorded manually.</p>
+      ) : revoked && !exchange?.replacement_serial ? (
+        <p role="alert">Replacement coverage is revoked. Review warranty history before continuing.</p>
       ) : !canProcess ? (
         <p className="text-sm text-muted-foreground">Staff with service and inventory permissions can process this exchange.</p>
       ) : !exchange ? (
@@ -137,9 +140,10 @@ export function StaffWarrantyExchange({ appointmentId, userId, originalSerial, e
         </form>
       ) : (
         <form data-admin-edit key={exchange.reservation_token} onSubmit={(event) => submit(event, 'handover')} className="space-y-3">
-          <DatePicker name="handoverOn" label="Actual replacement handover date" required disabled={saving} />
+          {revoked ? <p role="alert">Replacement coverage is revoked. You can still release the reservation.</p> :
+            <DatePicker name="handoverOn" label="Actual replacement handover date" required disabled={saving} />}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="min-h-11" loading={saving}>Complete handover</Button>
+            <Button type="submit" className="min-h-11" disabled={revoked} loading={saving}>Complete handover</Button>
             <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={() => {
               setFeedback(null);
               setConfirmation({
@@ -149,7 +153,7 @@ export function StaffWarrantyExchange({ appointmentId, userId, originalSerial, e
               });
             }}>Release reservation</Button>
           </div>
-          <p className="text-sm text-muted-foreground">Confirm any warranty terms for the replacement separately.</p>
+          <p className="text-sm text-muted-foreground">The replacement retains the original warranty dates.</p>
         </form>
       )}
       {!confirmation && feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{feedback.message}</p>}

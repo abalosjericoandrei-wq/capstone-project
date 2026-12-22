@@ -155,7 +155,7 @@ export function StaffAppointmentManageForm({
         <div className="space-y-2 sm:col-span-2">
           <h3 className="font-semibold">{appointment.status === 'requested' ? 'Confirm booking' : 'Update appointment'}</h3>
           {appointment.scheduled_at && (
-            <p className="text-sm text-muted-foreground">Current booking: {formatStaffAppointmentDate(appointment.scheduled_at)} (Philippine time)</p>
+            <p className="text-sm text-muted-foreground">Current booking: {formatStaffAppointmentDate(appointment.scheduled_at)}</p>
           )}
           {appointment.scheduled_at && (
             <Button type="button" variant="outline" className="min-h-11" onClick={toggleRescheduling}>
@@ -172,7 +172,7 @@ export function StaffAppointmentManageForm({
               setTime(value === initialDateTime.date && appointment.scheduled_at ? initialDateTime.time : '');
             }}
             onTimeChange={setTime}
-            dateLabel="Scheduled date (Philippine time)"
+            dateLabel="Scheduled date"
             timeLabel="Scheduled time"
             dateHelperText={needsInitialBooking ? "Start with the customer's preferred date." : 'Choose a date for the new slot.'}
             timeHelperText={timeHelperText}
@@ -183,7 +183,7 @@ export function StaffAppointmentManageForm({
         <Select
           name="assignedTechnicianId"
           label="Technician"
-          helperText="Choose an eligible technician at this branch."
+          helperText="Choose an available technician for this appointment."
           required
           value={assignedTechnicianId}
           onValueChange={(value) => setAssignedTechnicianId(value)}

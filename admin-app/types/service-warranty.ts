@@ -1,10 +1,14 @@
 import type { ReturnDisposition, ReturnReason } from '@/lib/warranty-returns';
 
-export type WarrantyDecision = 'under_review' | 'covered_repair' | 'replacement_approved' | 'paid_repair' | 'further_review';
+export type WarrantyDecision = 'under_review' | 'no_issues' | 'covered_maintenance' | 'covered_repair' | 'replacement_approved' | 'paid_repair' | 'further_review';
 
 export type WarrantyUnit = {
   unit_id: string;
   model: string;
+  variant: string | null;
+  motor: string | null;
+  deadline: string | null;
+  automatic: boolean | null;
   serial: string;
   handover_on: string | null;
   wheel_count: number | null;
@@ -71,7 +75,27 @@ export type StaffWarrantyPreview = {
   handover_on: string | null; deadline: string | null; timing: WarrantyDetails['timing'] | 'multiple_matches';
 };
 
+export type WarrantyScope = 'appointment' | 'order' | 'customer';
+export type Coverage = 'maintenance' | 'replacement';
+export type WarrantyEvent = {
+  id: number; type: Coverage | 'none'; action: string; reason: string; actor: string | null; at: string;
+  appointment: string; previous: string; result: string; parent: number | null; reviewable: boolean;
+  details: Record<string, string>;
+};
+export type WarrantySnapshot = {
+  id: string; start: string; model: string; variant: string; serial: string; order: string; wheels: number;
+  automatic: boolean; events: WarrantyEvent[];
+  exchange: { received: string; reserved: string | null; completed: string | null; serial: string | null } | null;
+  coverages: { type: Coverage; deadline: string; status: 'Active' | 'Expired' | 'Revoked'; revoked: string | null }[];
+};
+
 export type ServiceWarrantyFunctions = {
+  warranty_snapshot: { Args: { p_scope: WarrantyScope; p_id: string }; Returns: WarrantySnapshot[] };
+  decide_warranty: { Args: { p_ids: number[]; p_action: string; p_reason: string; p_confirm: boolean }; Returns: undefined };
+  assess_warranty: { Args: {
+    p_appointment_id: string; p_decision: string; p_note: string; p_types: (Coverage | 'none')[];
+    p_details: Record<string,string>; p_recommend: boolean; p_unit: string | null;
+  }; Returns: undefined };
   preview_staff_service_warranty: { Args: { p_appointment_id: string }; Returns: StaffWarrantyPreview[] };
   list_warranty_returns: {
     Args: { p_before_at: string | null; p_before_id: string | null }; Returns: WarrantyReturn[];

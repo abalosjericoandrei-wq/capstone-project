@@ -1,5 +1,6 @@
 'use client';
 
+import { resolveWheelCountFromSubcategory } from '@/lib/order-wheel-count';
 import { useState } from 'react';
 import { HomeCreditOrderCompletionForm } from '@/components/admin/commerce/HomeCreditOrderCompletionForm';
 import { ORDER_RELEASE_LABEL, OrderCollectionForm } from '@/components/admin/commerce/OrderCompletionPaymentForm';
@@ -25,9 +26,10 @@ export function OrderReleaseDialog({ order, storeDue, unitAssignment, onClose, o
     units.filter((unit) => unit.order_item_id === item.id).length === item.quantity);
   const subcategories = new Map(unitAssignment.items.map((item) => [item.id, item.product?.subcategory]));
   const release = {
-    orderCreatedAt: order.created_at,
-    units: units.map((unit) => ({ ...unit, subcategory: subcategories.get(unit.order_item_id) ?? null })),
+    units: units.map((unit) => ({ ...unit, wheels: resolveWheelCountFromSubcategory(subcategories.get(unit.order_item_id)) })),
   };
+
+  const missingWheels = release.units.filter(unit => !unit.wheels);
 
   return (
     <Modal open title={homeCredit ? 'Enter Home Credit & Release Unit' : ORDER_RELEASE_LABEL}
@@ -40,6 +42,11 @@ export function OrderReleaseDialog({ order, storeDue, unitAssignment, onClose, o
           </div>
         ) : !unitsMatch ? (
           <p role="alert" className="text-sm text-destructive">The assigned unit count does not match the order. Check the stock reservation before completing release.</p>
+        ) : missingWheels.length ? (
+          <p role="alert" className="text-sm text-destructive wrap-anywhere">
+            Set the product subcategory to 2 Wheels, 3 Wheels or 4 Wheels before release.
+            Affected serials: {missingWheels.map(unit => unit.serial_number).join(', ')}.
+          </p>
         ) : homeCredit ? (
           <HomeCreditOrderCompletionForm orderId={order.id} totalMinor={order.total_minor}
             release={release} onBusyChange={setBusy} onCancel={onClose} onComplete={onComplete} />

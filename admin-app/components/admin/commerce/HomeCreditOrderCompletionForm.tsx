@@ -41,10 +41,6 @@ export function HomeCreditOrderCompletionForm({
     const markSaved = prepareAdminFormSave(form);
     if (busy) return;
     const handover = readOrderHandover(form, release.units);
-    if (!handover.date) {
-      setError('Choose the handover date before completing release.');
-      return;
-    }
     setBusy(true);
     onBusyChange(true);
     setError(null);
