@@ -14,42 +14,30 @@ export function HomeCreditOrderSummary({
 }) {
   return (
     <>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Home Credit account
-        <span className="text-foreground font-bold text-right">
-          {details.accountNo}
-        </span>
-      </p>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Actual downpayment
-        <span className="text-foreground font-bold text-right">
-          {formatPhp(details.downpaymentMinor)}
-        </span>
-      </p>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Financed balance
-        <span className="text-foreground font-bold text-right">
-          {formatPhp(totalMinor - details.downpaymentMinor)}
-        </span>
-      </p>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Sales revenue
-        <span className="text-foreground font-bold text-right">
-          {formatPhp(totalMinor)}
-        </span>
-      </p>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Terms
-        <span className="text-foreground font-bold text-right">
-          {details.termsMonths} months
-        </span>
-      </p>
-      <p className="text-muted-foreground flex justify-between gap-2 bg-muted-foreground/5 rounded-md p-2">
-        Monthly payment
-        <span className="text-foreground font-bold text-right">
-          {formatPhp(details.monthlyPaymentMinor)}
-        </span>
-      </p>
+      <div>
+        <dt className="text-xs text-muted-foreground">Home Credit account</dt>
+        <dd className="font-medium">{details.accountNo}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Actual downpayment</dt>
+        <dd className="font-medium">{formatPhp(details.downpaymentMinor)}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Financed balance</dt>
+        <dd className="font-medium">{formatPhp(totalMinor - details.downpaymentMinor)}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Sales revenue</dt>
+        <dd className="font-medium">{formatPhp(totalMinor)}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Financing term</dt>
+        <dd className="font-medium">{details.termsMonths} months</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">Monthly payment</dt>
+        <dd className="font-medium">{formatPhp(details.monthlyPaymentMinor)}</dd>
+      </div>
     </>
   );
 }

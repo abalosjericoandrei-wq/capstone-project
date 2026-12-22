@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { Textarea } from '@/components/ui/Textarea';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
@@ -31,12 +32,16 @@ export function EntryForm({ options, kind, edit, close, saved }: {
   });
   const prior = original?.kind==='order' ? original : undefined;
   const [items,setItems] = useState<Line[]>(prior?.items ?? [emptyLine]);
+  const [certificate,setCertificate] = useState(prior?.certificate ?? '');
   const [receipt,setReceipt] = useState(prior ? Boolean(prior.receipt) : true);
   const [selected,setSelected] = useState('');
   const [busy,setBusy] = useState(false);
   const pending = useRef(false);
   const [error,setError] = useState('');
   const service = kind==='service';
+  const completedSale = !service && (prior?.status ?? values.status)==='completed';
+  const hasBike = completedSale && items.some(line=>options.variants.some(v=>v.id===line.variant && v.ebike));
+  const NoteField = service ? Input : Textarea;
   const max = addCalendarDays(options.cutoff!, -1)+'T23:59';
   function set(key:string,value:string) {
     const next = {...values,[key]:value};
@@ -61,7 +66,9 @@ export function EntryForm({ options, kind, edit, close, saved }: {
   async function submit(event:FormEvent) {
     event.preventDefault();
     if (pending.current) return;
-    const sale = {receipt,items:items.map(line=>options.variants.find(v=>v.id===line.variant)?.ebike
+    const documents = hasBike && certificate.trim() && certificate.trim() !== prior?.certificate
+      ? {certificate,expectedCertificate:prior?.certificate} : {};
+    const sale = {receipt,...documents,items:items.map(line=>options.variants.find(v=>v.id===line.variant)?.ebike
       ? {...line,units:identification(line)} : line)};
     const input = legacyInput.safeParse(edit
       ? {...values,...(prior?.status==='completed'?sale:{}),id:edit.id,revision:edit.revision,confirmed:'yes'}
@@ -101,8 +108,8 @@ export function EntryForm({ options, kind, edit, close, saved }: {
       <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
         {!service && <h3 className="font-semibold sm:col-span-2">Order information</h3>}
         {!edit && <>
-          <Input label="Original receipt or reference" required maxLength={80} value={values.reference}
-            onChange={e=>set('reference',e.target.value)} />
+          {!completedSale && <Input label="Original receipt or reference" required maxLength={80} value={values.reference}
+            onChange={e=>set('reference',e.target.value)} />}
           <Select label="Branch" value={values.branch} onValueChange={v=>set('branch',v)}>
             <option value="">Choose branch</option>
             {options.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
@@ -130,12 +137,6 @@ export function EntryForm({ options, kind, edit, close, saved }: {
             </>}
           </Select>
         </>}
-        {!service && (prior?.status ?? values.status)==='completed' && (
-          <label className="flex items-center gap-2 text-sm sm:col-span-2">
-            <input type="checkbox" checked={receipt} disabled={prior?.receipt} onChange={e=>setReceipt(e.target.checked)} />
-            Use {prior?.reference ?? 'this reference'} as the original sales receipt number
-          </label>
-        )}
         {!service && <h3 className="font-semibold sm:col-span-2">Customer information</h3>}
         {!edit && <>
           <Select label="Customer" containerClassName="sm:col-span-2" value={selected} onValueChange={v=>{
@@ -162,8 +163,20 @@ export function EntryForm({ options, kind, edit, close, saved }: {
               onChange={units=>setItems(items.map((item,i)=>i===index?{...item,units}:item))} />
           </section>;
         })}
+        {completedSale && <>
+          <h3 className="font-semibold sm:col-span-2">Sales documents</h3>
+          <Input label={receipt ? 'Receipt / Invoice number' : 'Original reference'} required maxLength={80}
+            value={prior?.reference ?? values.reference} readOnly={!!prior} onChange={e=>set('reference',e.target.value)} />
+          {hasBike && <Input label="Certificate of Ownership number" maxLength={80} required={!!prior?.certificate}
+            value={certificate} onChange={e=>setCertificate(e.target.value)}
+            helperText="One per order. Leave unknown numbers blank. All bikes need serial and motor numbers." />}
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={receipt} disabled={prior?.receipt} onChange={e=>setReceipt(e.target.checked)} />
+            Use this reference as the original sales receipt number
+          </label>
+        </>}
         {!service && <h3 className="font-semibold sm:col-span-2">Additional historical information</h3>}
-        <Input label={service?'Technician notes':'Transaction notes'} containerClassName="sm:col-span-2"
+        <NoteField label={service?'Technician notes':'Transaction notes'} containerClassName="sm:col-span-2"
           maxLength={2000} value={values.notes} onChange={e=>set('notes',e.target.value)} />
       </fieldset>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -1,53 +1,88 @@
 'use client';
 
-import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
-import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { saveOrderInvoiceAction } from '@/data/actions/order-documents';
+import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
+import { saveOrderCertificateAction, saveOrderInvoiceAction } from '@/data/actions/order-documents';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
-export function CompletedOrderDocuments({ orderId, invoiceNo, canManage, onDataChanged }: {
-  orderId: string; invoiceNo: string | null; canManage: boolean; onDataChanged: () => void;
-}) {
-  const [invoiceNumber, setInvoiceNumber] = useState(invoiceNo ?? '');
-  const [savedInvoice, setSavedInvoice] = useState(invoiceNo ?? '');
-  const [busy, setBusy] = useState(false);
+type Props = {
+  orderId: string;
+  invoiceNo: string | null;
+  certificateNo: string | null;
+  bikeCount: number;
+  canManage: boolean;
+  onDataChanged: () => void;
+};
 
-  async function saveInvoice(event: FormEvent<HTMLFormElement>) {
+function DocumentNumber({ orderId, certificate, initial, canManage, onDataChanged }:
+  Pick<Props, 'orderId' | 'canManage' | 'onDataChanged'> & { certificate?: boolean; initial: string | null }) {
+  const label = certificate ? 'Certificate number' : 'Invoice number';
+  const [number, setNumber] = useState(initial ?? '');
+  const [saved, setSaved] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const value = number.trim();
+  const unchanged = !value || value === saved;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const markSaved = prepareAdminFormSave(event.currentTarget);
-    if (busy) return;
+    if (pending.current || unchanged) return;
+    pending.current = true;
     setBusy(true);
     try {
-      const result = await saveOrderInvoiceAction({ orderId, invoiceNo: invoiceNumber });
+      const markSaved = prepareAdminFormSave(event.currentTarget);
+      const result = certificate
+        ? await saveOrderCertificateAction({ orderId, certificateNo: value, expected: saved })
+        : await saveOrderInvoiceAction({ orderId, invoiceNo: value });
       if (!result.success) {
         toast.error(result.error);
         return;
       }
       markSaved();
-      setSavedInvoice(invoiceNumber.trim());
-      toast.success('Invoice number saved.');
+      setSaved(value);
+      toast.success(label + ' saved.');
       onDataChanged();
     } catch {
-      toast.error('Could not save the invoice number.');
+      toast.error('Could not save the ' + label.toLowerCase() + '.');
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
 
+  if (!canManage) return <p className="text-sm wrap-anywhere">{label} · {initial || 'Not recorded'}</p>;
   return (
-    <section className="space-y-3 border-t pt-4">
-      <h3 className="text-sm font-semibold">Sales Receipt</h3>
-      {canManage ? (
-        <form data-admin-edit className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={saveInvoice}>
-          <Input label="Invoice number" value={invoiceNumber} maxLength={80} required disabled={busy}
-            onChange={(event) => setInvoiceNumber(event.target.value)} />
-          <Button type="submit" loading={busy} disabled={!invoiceNumber.trim() || invoiceNumber.trim() === savedInvoice}>
-            Save invoice number
+    <form data-admin-edit className="flex min-w-0 flex-col gap-2 @sm:flex-row @sm:items-end" onSubmit={save}>
+      <Input label={label} containerClassName="flex-1" value={number} maxLength={80} required disabled={busy}
+        onChange={event => setNumber(event.target.value)} />
+      <Button type="submit" loading={busy} disabled={busy || unchanged}>Save {label.toLowerCase()}</Button>
+    </form>
+  );
+}
+
+export function CompletedOrderDocuments({ invoiceNo, certificateNo, bikeCount, ...props }: Props) {
+  return (
+    <section className="@container space-y-3 border-t pt-4 text-sm">
+      <h3 className="font-semibold">Sales documents</h3>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="font-medium">Sales Receipt</h4>
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/admin/orders/${props.orderId}/receipt`} prefetch={false}>Print Receipt</Link>
           </Button>
-        </form>
-      ) : invoiceNo ? <p className="text-sm">Invoice number {invoiceNo}</p> : null}
+        </div>
+        <DocumentNumber key={'invoice:' + invoiceNo} initial={invoiceNo} {...props} />
+      </div>
+      {bikeCount > 0 && (
+        <div className="space-y-2 border-t pt-3">
+          <h4 className="font-medium">Certificate of Ownership</h4>
+          {bikeCount > 1 && <p className="text-muted-foreground">One certificate covers all {bikeCount} e-bikes in this order.</p>}
+          <DocumentNumber key={'certificate:' + certificateNo} initial={certificateNo} certificate {...props} />
+        </div>
+      )}
     </section>
   );
 }

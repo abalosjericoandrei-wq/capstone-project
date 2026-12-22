@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 import { customerOrderPaymentQueryKey, customerOrdersQueryKey } from "@/data/commerce/customer-query-keys";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TableMessage } from "../AdminTable";
 import { Modal } from "@/components/ui/Modal";
@@ -51,6 +51,14 @@ export function OrderManager({
   const resultsRef = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<StaffOrderSummary | null>(null);
   const selectedOrder = orders.find(order => order.id === selection?.id) ?? selection;
+  const drawerOpen = !!selectedOrder;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = previous; };
+  }, [drawerOpen]);
   const details = useCommerceOrderDetailsQuery(selection?.id ?? null, canManage);
 
   const updateOrder = async (
@@ -105,7 +113,7 @@ export function OrderManager({
         setSelection(order);
       }} />}
       {selectedOrder && (
-        <Modal open placement="right" title={selectedOrder.order_number}
+        <Modal open placement="right" className="wrap-anywhere [&>div]:overscroll-contain" title={selectedOrder.order_number}
           onClose={() => {
             if (pendingAction !== null) return;
             setSelection(null);
@@ -115,13 +123,16 @@ export function OrderManager({
             });
           }}>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div>
-              <p className="font-medium">{selectedOrder.customer_name}</p>
-              <p className="text-muted-foreground">{selectedOrder.branch_name} &middot; {formatPhp(selectedOrder.total_minor)}</p>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{selectedOrder.customer_name}</p>
+              <p className="text-muted-foreground">{selectedOrder.branch_name} &middot; {
+                selectedOrder.order_number.startsWith("HIST-") ? "Historical order"
+                  : selectedOrder.order_source === "walk_in" ? "Walk-in" : "Online"
+              }</p>
             </div>
             <OrderStatusBadge status={getOrderDisplayStatus(selectedOrder)} compact />
+            <strong className="text-base tabular-nums">{formatPhp(selectedOrder.total_minor)}</strong>
           </div>
-          {selectedOrder.order_number.startsWith("HIST-") && <p className="mt-2 text-xs text-muted-foreground">Historical order</p>}
           {(selectedOrder.delivery_rider_name || selectedOrder.delivery_tracking_ref) && (
             <p className="mt-2 break-words text-xs text-muted-foreground">
               {[selectedOrder.delivery_rider_name && "Rider " + selectedOrder.delivery_rider_name,

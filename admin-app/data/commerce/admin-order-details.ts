@@ -18,7 +18,7 @@ export async function loadOrderDetails(
   const recipientQuery = order.payment_recipient_id
     ? supabase.from('payment_recipients').select('recipient_name').eq('id', order.payment_recipient_id).maybeSingle()
     : { data: null, error: null };
-  const [itemsResult, documentsResult, invoiceResult, homeCreditDetailsResult, recipientResult] =
+  const [itemsResult, documentsResult, invoiceResult, homeCreditDetailsResult, recipientResult, noteResult, certificateResult] =
     await Promise.all([
       supabase
         .from('order_items')
@@ -39,6 +39,12 @@ export async function loadOrderDetails(
         .maybeSingle(),
       homeCreditDetailsQuery,
       recipientQuery,
+      order.order_number.startsWith('HIST-')
+        ? supabase.rpc('staff_historical_order_note', { p_order_id: order.id })
+        : { data: null, error: null },
+      order.status === 'completed'
+        ? supabase.from('order_certificates').select('certificate_number').eq('order_id', order.id).maybeSingle()
+        : { data: null, error: null },
     ]);
   if (itemsResult.error) throw itemsResult.error;
   if (documentsResult.error) throw documentsResult.error;
@@ -53,9 +59,13 @@ export async function loadOrderDetails(
     for (const item of data ?? []) releaseSubcategories.set(item.order_item_id, item.subcategory);
   }
   if (recipientResult.error) throw recipientResult.error;
+  if (certificateResult.error) throw certificateResult.error;
+  if (noteResult.error) throw noteResult.error;
   const credit = homeCreditDetailsResult.data;
   return {
     ...order,
+    certificateNo: certificateResult.data?.certificate_number ?? null,
+    historicalNote: noteResult.data,
     paymentRecipientName: recipientResult.data?.recipient_name ?? null,
     items: itemsResult.data.map(({ variant, ...item }) => {
       const subcategory = variant?.product?.subcategory?.name ?? releaseSubcategories.get(item.id) ?? null;

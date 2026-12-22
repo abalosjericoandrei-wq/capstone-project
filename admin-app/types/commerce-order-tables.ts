@@ -141,12 +141,12 @@ export type OrderCertificate = {
   id: string;
   order_id: string;
   certificate_number: string;
-  object_path: string;
+  object_path: string | null;
   content_type: string;
-  file_size: number;
+  file_size: number | null;
   generated_by: string | null;
-  template_version: string;
-  generated_at: string;
+  template_version: string | null;
+  generated_at: string | null;
 };
 
 export type OrderHomeCreditDetails = {

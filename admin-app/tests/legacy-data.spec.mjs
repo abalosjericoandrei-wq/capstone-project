@@ -141,14 +141,42 @@ test('historical entry preserves dates, financial events, snapshots and live gua
   await migration(121,null,'create function public.order_warranty_units');
   const [one,two]=['001041','000116'];
   const line={...data.items[0],quantity:'1',serial:'SN-041'};
-  const historical={...data,method:'cash',deposit:'0',paid:'0',reference:one,items:[line]};
+  const historical={...data,notes:'Original receipt\nSecond line',method:'cash',deposit:'0',paid:'0',reference:one,items:[line]};
   const original=(await save(historical)).rows[0].id;
   await migration(221);
   await migration(222);
+  await db.exec("insert into roles values(auth.uid(),'staff','sales'); update users set role_id=auth.uid() where id=auth.uid()");
+  await migration(27,'create table public.order_certificates','alter table public.order_invoices');
+  await migration(27,'create or replace function public.save_order_invoice','create trigger audit_order_invoices');
+  await migration(74);
+  const previewDocuments=await readFile('supabase/order-certificate-preview.sql','utf8');
+  assert.ok((await db.query(previewDocuments)).rows.some(r=>r.order_number==='HIST-001041' && r.missing_number));
+  // Exercise the upgrade with an existing duplicate, then roll back the
+  // fixture and exercise the clean database path below.
+  await db.exec('begin');
+  await db.query(`insert into order_certificates
+    (order_id,certificate_number,object_path,file_size,template_version)
+    select id,case when legacy_id=$1 then '100101' else ' 100101 ' end,id::text,100,'v1'
+    from orders where legacy_id in ($1,$2)`,[id,original]);
+  await migration(225);
+  const conflicts=(await db.query(previewDocuments)).rows.filter(r=>r.duplicate_number);
+  assert.deepEqual(conflicts.map(r=>r.certificate_number).sort(),[' 100101 ','100101']);
+  const corrected={...historical,id:original,revision:1,items:[{...line,units:[{serial:'SN-041',motor:'M-041'}]}]};
+  await save(corrected);
+  const changeNumber=(value,expected)=>db.query(
+    'select save_order_certificate_number(id,$1,$2) from orders where legacy_id=$3',[value,expected,original]);
+  await changeNumber('001-NEW',' 100101 ');
+  assert.equal((await db.query(previewDocuments)).rows.filter(r=>r.duplicate_number).length,0);
+  await assert.rejects(changeNumber(' 100101 ','001-NEW'),/already assigned/);
+  await db.exec('rollback');
+  await migration(225);
+  const record = (ref,value,expected=null) => db.query(
+    "select save_order_certificate_number(id,$2,$3) from orders where order_number='HIST-'||$1",[ref,value,expected]);
+  await assert.rejects(record(one,'001'),/serial and motor/);
   const units=async ref=>(await db.query("select w.*, w.deadline::text as deadline_text from orders o cross join lateral order_warranty_units(o.id) w where o.order_number='HIST-'||$1",[ref])).rows;
   assert.equal((await units(one))[0].pending,'Incomplete unit identifiers');
   const pair={serial:line.serial,motor:'M-041',handover:'2020-05-03'};
-  const correction={...historical,id:original,receipt:true,revision:1,items:[{...line,units:[pair]}]};
+  const correction={...historical,certificate:"  001-A  ",id:original,receipt:true,revision:1,items:[{...line,units:[pair]}]};
   await save(correction);
   await save({...correction,revision:2});
   assert.equal((await units(one))[0].deadline_text,'2020-05-10');
@@ -156,7 +184,25 @@ test('historical entry preserves dates, financial events, snapshots and live gua
   await db.exec("update product_subcategories set name='3 Wheels'");
   const sale={...historical,reference:two,receipt:true,items:[{...line,quantity:'2',serial:'',units:[
     {...pair,serial:'A',motor:'MA'}, {...pair,serial:'B',motor:'MB',handover:''}]}]};
-  await save(sale);
+  await save({...sale,certificate:'0002/B'});
+  const documents=async ()=>(await db.query("select invoice_no,certificate_number from order_invoices join order_certificates using(order_id) order by invoice_no")).rows;
+  assert.deepEqual(await documents(),[{invoice_no:two,certificate_number:'0002/B'},{invoice_no:one,certificate_number:'001-A'}]);
+  await assert.rejects(record(one,'0002/b','001-A'),/already assigned/);
+  await assert.rejects(record(one,'changed'),/changed/);
+  await record(one,'00-C','001-A');
+  assert.equal((await documents())[1].invoice_no,one);
+  const ledger=(await db.query('select legacy_ledger($1) as data',[{...filters,search:one,from:'',to:''}])).rows[0].data;
+  assert.equal(ledger.rows[0].details.certificate,'00-C');
+  const pdf = number => db.query("select save_order_certificate(id,id::text||'/'||auth.uid()::text||'.pdf',100,'v1',$1) from orders where legacy_id=$2",[number,original]);
+  await assert.rejects(pdf(null),/recorded certificate/);
+  await assert.rejects(pdf('other'),/changed/);
+  await db.query("insert into storage.objects select 'njet-order-certificates',id::text||'/'||auth.uid()::text||'.pdf' from orders where legacy_id=$1",[original]);
+  await pdf('00-C');
+  const invoice = value => db.query('select save_order_invoice(id,$1) from orders where legacy_id=$2',[value,original]);
+  await invoice('CORRECTED');
+  assert.equal((await db.query("select certificate_number from order_certificates join order_invoices using(order_id) where invoice_no='CORRECTED'")).rows[0].certificate_number,'00-C');
+  await invoice(one);
+  assert.ok(!(await db.query(previewDocuments)).rows.some(r=>r.order_number==='HIST-001041'));
   assert.deepEqual((await units(two)).map(u=>[u.serial,u.motor,u.deadline_text]),[['A','MA','2020-08-03'],['B','MB',null]]);
   assert.deepEqual((await db.query("select invoice_no from order_invoices where order_id is not null order by invoice_no")).rows.map(r=>r.invoice_no),[two,one]);
   await assert.rejects(save({...sale,reference:'duplicate'}),/conflicts/);
@@ -171,6 +217,7 @@ test('historical entry preserves dates, financial events, snapshots and live gua
   await db.query("insert into product_variants(id,product_id,sku,name,price_minor) values($1,$1,'BELL','Bell',900)",[accessory]);
   const part={...line,variant:accessory,serial:''};
   await save({...sale,reference:'PART',items:[part]});
+  await assert.rejects(record('PART','01'),/e-bike/);
   assert.equal((await units('PART')).length,0);
   await save({...sale,reference:'MIX',items:[part,{...line,serial:'',units:[{...pair,serial:'D',motor:'MD'}]}]});
   assert.equal((await units('MIX')).length,1);
@@ -219,6 +266,18 @@ test('historical entry preserves dates, financial events, snapshots and live gua
   const contacts=(await db.query("select legacy_contacts('M-041',1) as contacts")).rows[0].contacts;
   assert.equal(contacts.length,1);
   assert.equal(contacts[0].history[0].units[0].serial,'SN-041');
+  await migration(224);
+  const note = async () => (await db.query(
+    'select staff_historical_order_note(id) as note from orders where legacy_id=$1',[original]
+  )).rows[0].note;
+
+  assert.equal(await note(), historical.notes);
+  await db.exec("update roles set scope='customer' where id=auth.uid()");
+  await assert.rejects(record(one,'02','00-C'),/order managers/);
+  assert.equal(await note(), null);
+  await db.exec("update roles set scope='staff' where id=auth.uid(); create or replace function current_user_can_access_branch(uuid) returns boolean language sql as 'select false'");
+  assert.equal(await note(), null);
+  await assert.rejects(record(one,'02','00-C'),/branch/);
   await db.exec("set test.admin='no'");
   await assert.rejects(save({...sale,reference:'Denied'}),/administrator/);
 });

@@ -28,6 +28,7 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
       keywords: 'legacy historical receipt invoice motor serial warranty',
       steps: [
         'In Historical data, enter the original receipt exactly, including leading zeros. Leave the receipt checkbox selected to populate the completed order invoice. Clear it for a non-receipt reference.',
+        'Under Sales documents, enter the original Certificate of Ownership number for a completed e-bike sale. Leave it blank if unknown. Never use an invoice or order number as a substitute.',
         'Choose each variant and quantity. Pair the serial and motor for each bike separately. Leave unknowns blank. Only enter a handover date supported by the original documents.',
         'Coverage requires both identifiers, the original handover and the product wheel category. Review the completed order under Warranty information. Historical sales never adjust live stock.',
         'To fill gaps, open the original entry, choose Edit details and verify the document before saving. Check each old identifier individually. Verified pairs and handovers are locked. Escalate conflicting records for review.',
@@ -39,6 +40,15 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
       steps: [
         'Open Orders. Select a status or All, search by order number or phone, and narrow the results by branch or date.',
         'Choose View details in the table to check the items, payment and fulfillment. For a completed sale, choose Print Receipt.',
+      ],
+    },
+    sales && {
+      title: 'Manage sales documents',
+      keywords: 'certificate ownership receipt invoice correction',
+      steps: [
+        'Open a completed order and find Sales documents. Save the receipt invoice and ownership certificate numbers separately. Preserve leading zeros.',
+        'One certificate covers the order. Verify each bike’s model, serial and motor number before saving. Resolve missing identifiers first.',
+        'To correct a number, check the original and save the corrected field. A certificate correction invalidates any previous PDF. Only receipt printing is available here.',
       ],
     },
     sales && {

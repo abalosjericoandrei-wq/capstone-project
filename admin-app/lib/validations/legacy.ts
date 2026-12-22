@@ -1,4 +1,5 @@
 import { homeCreditProcessingSchema } from '@/lib/validations/home-credit-processing';
+import { documentNumber } from './order-documents';
 import { z } from 'zod';
 import { parseOrderUnitCost } from '@/lib/validations/order-item-costs';
 
@@ -36,7 +37,7 @@ export function saleAmounts(items: Line[]) {
   return { total, cost: incomplete ? null : cost };
 }
 const order = common.extend({
-  receipt:z.boolean().optional(), kind: z.literal('order'), mode:z.enum(['pickup','delivery']), status: z.enum(['completed','cancelled']),
+  certificate:documentNumber.optional(), receipt:z.boolean().optional(), kind: z.literal('order'), mode:z.enum(['pickup','delivery']), status: z.enum(['completed','cancelled']),
   method: z.enum(['cash','online','home_credit']), provider: z.enum(['','gcash','bank_transfer','card']),
   paid: money, paidDate: date.or(z.literal('')), deposit: money, depositDate: date.or(z.literal('')),
   depositMethod: z.enum(['cash','other','']), financeDate: date.or(z.literal('')),
@@ -52,7 +53,7 @@ const service = common.extend({
   labor: money, partsCost: money, outcome: z.enum(['paid','unpaid','unknown','warranty_covered','no_charge']),
   method: z.enum(['','cash','online','home_credit','other']),
 });
-export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revision:z.number().int().positive(),receipt:z.boolean().optional(),items:z.array(item).max(99).optional()}),order,service])
+export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revision:z.number().int().positive(),certificate:documentNumber.optional(),expectedCertificate:z.string().optional(),receipt:z.boolean().optional(),items:z.array(item).max(99).optional()}),order,service])
   .superRefine((v,ctx) => {
     if ('id' in v) return;
     const fail = (message:string) => ctx.addIssue({code:'custom',message});

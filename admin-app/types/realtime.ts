@@ -3,6 +3,7 @@ export type RealtimeTable =
   | 'order_items'
   | 'order_home_credit_details'
   | 'order_documents'
+  | 'order_certificates'
   | 'order_invoices'
   | 'payment_recipients'
   | 'service_appointments'

@@ -25,6 +25,8 @@ export type StaffOrder = Pick<
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
   | 'home_credit_downpayment_due_minor' | 'created_at' | 'completed_at' | 'cancelled_at' | 'updated_at'
 > & {
+  certificateNo: string | null;
+  historicalNote: string | null;
   paymentRecipientName: string | null;
   items: (Pick<
     OrderItemRow,
@@ -42,7 +44,7 @@ export type StaffOrder = Pick<
   invoiceNo: string | null;
 };
 
-export type OrderListRow = Omit<StaffOrder, 'paymentRecipientName' | 'items' | 'homeCreditDetails' | 'documents' | 'invoiceNo'>;
+export type OrderListRow = Omit<StaffOrder, 'certificateNo' | 'historicalNote' | 'paymentRecipientName' | 'items' | 'homeCreditDetails' | 'documents' | 'invoiceNo'>;
 export type StaffOrderSummary = OrderListRow & { nextStep: string | null };
 
 const orderColumns = `

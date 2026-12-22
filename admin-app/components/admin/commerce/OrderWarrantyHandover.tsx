@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAdminProfile } from '@/components/providers/AdminProvider';
 import { Button } from '@/components/ui/Button';
@@ -10,10 +9,9 @@ import { WarrantyUnitPanel } from '@/components/admin/appointments/WarrantyUnitP
 import { useCoverage } from '@/data/appointments/warranty-coverage';
 import { WarrantyManagement } from '@/components/admin/appointments/WarrantyManagement';
 
-export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: {
+export function OrderWarrantyHandover({ orderId, showHandover }: {
   orderId: string;
   showHandover: boolean;
-  receiptAction: ReactNode;
 }) {
   const profile = useAdminProfile();
   const query = useQuery({
@@ -64,7 +62,6 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
           </ul>
         </section>
       )}
-      <footer className="mt-4 flex justify-end border-t border-border/60 pt-4">{receiptAction}</footer>
     </>
   );
 }
