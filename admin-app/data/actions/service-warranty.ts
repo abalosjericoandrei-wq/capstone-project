@@ -60,6 +60,13 @@ const review = z.discriminatedUnion('kind', [
     decision: z.enum(['covered_repair', 'replacement_approved', 'paid_repair', 'further_review']),
     note: z.string().trim().max(1500).optional(),
     matchedSerial: serial.optional(),
+    unitId: z.uuid().optional(),
+    coverage: z.enum(['replacement', 'maintenance', 'both']),
+    recommend: z.literal('on').optional(),
+    findings: z.string().trim().max(1500).optional(),
+    violation: z.string().trim().max(1500).optional(),
+    policy: z.string().trim().max(300).optional(),
+    evidence: z.string().trim().max(1500).optional(),
   }),
 ]);
 
@@ -78,14 +85,29 @@ export async function saveStaffWarrantyAction(input: unknown): Promise<ActionRes
   if (value.kind === 'review' && !note && warrantyDecisionRequiresNote(value.decision)) {
     return { success: false, error: 'Enter a decision and charges explanation for this outcome.' };
   }
+  if (value.kind === 'review' && value.recommend &&
+    (!hasPermission(context.profile, PERMISSIONS.warrantyRecommend) ||
+      (value.findings?.length ?? 0) < 10 || (value.violation?.length ?? 0) < 5)) {
+    return { success: false, error: 'Check recommendation permissions, inspection findings and violation reason.' };
+  }
   if (value.kind === 'review' && value.matchedSerial) {
     const { error } = await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.matchedSerial, p_allow_override: false });
     if (error) return failure(error, 'Could not verify the automatically matched serial. Refresh the assessment and try again.');
   }
   const result = value.kind === 'link'
     ? await supabase.rpc('link_service_warranty_unit', { p_appointment_id, p_serial: value.serial })
-    : await supabase.rpc('review_service_warranty', { p_appointment_id, p_decision: value.decision, p_note: note || (value.decision === 'covered_repair' ? 'Repair covered by warranty.' : 'Further warranty review is needed.') });
+    : await supabase.rpc('assess_warranty', {
+        p_appointment_id, p_decision: value.decision, p_unit: value.unitId ?? null,
+        p_note: note || (value.decision === 'covered_repair' ? 'Repair covered by warranty.' : 'Further warranty review is needed.'),
+        p_types: value.coverage === 'both' ? ['replacement', 'maintenance'] : [value.coverage],
+        p_recommend: Boolean(value.recommend),
+        p_details: { findings: value.findings ?? '', violation: value.violation ?? '', policy: value.policy ?? '', evidence: value.evidence ?? '' },
+      });
   if (result.error) {
+    if (result.error.code === 'P0001' && [
+      'Coverage unavailable for this claim date or revoked.', 'Verify the purchased unit first.',
+      'Coverage is unavailable or a recommendation is already pending.', 'Refresh the verified unit.',
+    ].includes(result.error.message)) return { success: false, error: result.error.message };
     const message = {
       link: 'Could not verify the serial against this customer\u0027s completed purchases.',
       review: 'Could not save the decision. Check the appointment status and verified bike.',

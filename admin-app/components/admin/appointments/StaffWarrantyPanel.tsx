@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { appointmentWarrantyGateKey } from '@/data/appointments/query-keys';
 import { Button } from '@/components/ui/Button';
+import { WarrantyManagement } from './WarrantyManagement';
+import { WarrantyAssessmentFields } from './WarrantyAssessmentFields';
+import { useCoverage } from '@/data/appointments/warranty-coverage';
 import { StaffWarrantyExchange } from './StaffWarrantyExchange';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -63,6 +66,9 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
     retry: false,
   });
   const details = query.data;
+  const coverage = useCoverage('appointment', appointmentId, userId, Boolean(details?.unit_id || preview.data?.serial));
+  const replacementRevoked = coverage.data?.some(unit =>
+    unit.coverages.some(row => row.type === 'replacement' && row.status === 'Revoked'));
   const editable = (canManage || canWork) && canRecordWarrantyDecision(status) &&
     !details?.replacement_serial && query.isSuccess;
   const canLink = canManage && (status === 'requested' || status === 'confirmed' || canRecordWarrantyDecision(status)) &&
@@ -104,7 +110,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
         void invalidate();
       }
       const result = await saveStaffWarrantyAction({
-        ...data, kind: mode, appointmentId,
+        ...data, kind: mode, appointmentId, unitId: details?.unit_id ?? undefined,
         ...(mode === 'review' && !details?.unit_id && verifiedSerial ? { matchedSerial: verifiedSerial } : {}),
       });
       setFailed(!result.success);
@@ -122,6 +128,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
       setMode(null);
       markSaved();
       setFeedback('Warranty assessment updated.');
+      void queryClient.invalidateQueries({ queryKey: ['warranty-coverage'] });
       await Promise.all([query.refetch(), preview.refetch()]);
     } catch {
       setFailed(true);
@@ -143,19 +150,21 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
         ) : preview.isPending ? <p role="status">Checking purchase history...</p> : (
           <>
             <p className="font-medium">{!preview.data || (!preview.data.serial && preview.data.timing !== 'multiple_matches') ? 'No Linked E-Bike Purchase Found'
-              : preview.data.timing === 'within_window' ? 'Verified E-Bike Unit (Within Warranty Window)'
-              : preview.data.timing === 'after_window' ? 'Verified E-Bike Unit (Warranty Expired / After Window)'
+              : preview.data.timing === 'within_window' ? 'Verified E-bike · Reported within replacement window'
+              : preview.data.timing === 'after_window' ? 'Verified E-bike · Reported after replacement window'
               : preview.data.timing === 'multiple_matches' ? 'Needs Review (Multiple E-Bike Purchases)'
               : 'Needs Review (Missing or Inconsistent Handover Date)'}</p>
             {preview.data?.serial && <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div><dt className="text-muted-foreground">Model / serial</dt><dd>{preview.data.model} / {preview.data.serial}</dd></div>
               <div><dt className="text-muted-foreground">Original order</dt><dd>{preview.data.order_number}</dd></div>
               <div><dt className="text-muted-foreground">Handover date</dt><dd>{preview.data.handover_on ? formatWarrantyDate(preview.data.handover_on) : 'Not recorded'}</dd></div>
-              <div><dt className="text-muted-foreground">Coverage deadline</dt><dd>{preview.data.deadline ? formatWarrantyDate(preview.data.deadline) : 'Needs review'}</dd></div>
+              <div><dt className="text-muted-foreground">Replacement deadline</dt><dd>{preview.data.deadline ? formatWarrantyDate(preview.data.deadline) : 'Needs review'}</dd></div>
             </dl>}
           </>
         )}
       </section>
+      {coverage.isError && <p role="alert">Unable to load coverage. <button type="button" className="underline" onClick={() => void coverage.refetch()}>Retry</button></p>}
+      {coverage.data?.map(unit => <WarrantyManagement key={unit.id} unit={unit} />)}
       {details && <WarrantySummary details={details} compact purchaseShown={Boolean(preview.data?.serial && preview.data.serial === details.original_serial && preview.data.order_number === details.order_number && preview.data.handover_on === details.handover_on && preview.data.deadline === details.deadline && preview.data.timing === details.timing)} />}
       {(editable || canLink) && !preview.isPending && (
         <div className="flex flex-wrap items-center gap-2">
@@ -174,18 +183,19 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
         <Button type="button" variant="outline" onClick={() => void query.refetch()}>Retry assessment</Button>
       </div>}
       {canManage && details?.decision === 'replacement_approved' && (
-        <StaffWarrantyExchange appointmentId={appointmentId} userId={userId} originalSerial={details.original_serial} existingHandover={Boolean(details.replacement_handover_on)}
-          onChanged={() => void query.refetch()} />
+        <StaffWarrantyExchange appointmentId={appointmentId} userId={userId} originalSerial={details.original_serial} existingHandover={Boolean(details.replacement_handover_on)} revoked={Boolean(replacementRevoked)}
+          onChanged={() => { void query.refetch(); void coverage.refetch(); }} />
       )}
       {((mode === 'review' && editable) || (mode === 'link' && canLink)) && (
         <form ref={decisionForm} data-admin-edit key={mode} onSubmit={submit} className="space-y-3 rounded-xl border p-4">
           {mode === 'review' ? (
             <>
               <Select name="decision" label="Warranty decision" className="min-h-11" value={decision} onValueChange={(value) => setDecision(value as WarrantyDecision)} required>
-                {decisions.filter((decision) => decision !== 'replacement_approved' || details?.unit_id || verifiedSerial)
+                {decisions.filter((decision) => decision !== 'replacement_approved' || (!replacementRevoked && (details?.unit_id || verifiedSerial)))
                   .map((decision) => <option key={decision} value={decision}>{warrantyDecisions[decision]}</option>)}
               </Select>
               {!details?.unit_id && !verifiedSerial && <p className="text-sm text-muted-foreground">Verify the purchased bike before approving a replacement.</p>}
+              <WarrantyAssessmentFields decision={decision} linked={Boolean(details?.unit_id || verifiedSerial)} />
               <Textarea name="note" label="Decision and charges" helperText="Explain the finding and any charges. The customer can see this note." required={warrantyDecisionRequiresNote(decision)} maxLength={1500} defaultValue={details?.decision_note ?? ""} />
             </>
           ) : (

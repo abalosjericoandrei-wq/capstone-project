@@ -135,7 +135,8 @@ export const customerHelpTopics = [
         keywords: 'warranty assessment inspection coverage repair replacement handover deadline 7 days 3 months',
         steps: [
           'Use Book service and choose the service type that matches your issue. Describe what happened and have your receipt or warranty card and bike serial ready for the branch visit or home service.',
-          'The standard window for reporting an issue starts when you received the bike. It is 7 days for a two-wheel e-bike and 3 calendar months for a three- or four-wheel e-bike. Staff can still review your case after that window.',
+          'When staff complete your order at handover, the reporting window starts automatically for each e-bike. Replacement and battery coverage lasts 7 days for two wheels or 3 calendar months for three or four wheels. Maintenance lasts 2 calendar years from the same handover. It does not guarantee free parts, batteries or a new bike. Staff can still review your case after that window.',
+          'See both dates in Order details. A denied claim does not cancel your warranty. Revocation affects only the indicated coverage. Contact your branch to request a review. Reinstatement keeps the original dates.',
           'Staff assess the bike during service and explain whether they can offer a covered repair, replacement, or paid repair. Open your appointment details to see the Warranty assessment when staff have recorded it.',
         ],
       },

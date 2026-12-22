@@ -11,8 +11,8 @@ export const warrantyDecisions: Record<WarrantyDecision, string> = {
 
 export const warrantyTiming: Record<WarrantyDetails['timing'], string> = {
   needs_review: 'Handover or bike details need review',
-  within_window: 'Reported within the standard window',
-  after_window: 'Reported after the standard window',
+  within_window: 'Reported within the replacement and battery window',
+  after_window: 'Reported after the replacement and battery window',
 };
 
 const localDate = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'UTC' });

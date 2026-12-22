@@ -130,9 +130,24 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
 
   group('warranty', 'Warranty & returns', [
     sales && {
-      title: 'Record the original e-bike handover',
+      title: 'Automatic e-bike warranty activation',
       keywords: 'completed order wheel count serial deadline',
-      steps: ['For a missing handover, open the completed order and expand Warranty handovers. Verify the purchased bike and serial.', 'Set the verified wheel count and actual handover date, then choose Record handover. The reporting window is 7 days for two wheels and 3 calendar months for three or four wheels.'],
+      steps: [
+        'Before release, check each assigned serial, motor number and product wheel subcategory. Correct any missing information first.',
+        'Complete the order only when the customer receives it. Completion automatically records each original handover and starts coverage.',
+        'Replacement and battery coverage lasts 7 days for two wheels or 3 calendar months for three or four wheels. Maintenance lasts 2 calendar years. Both start at original handover. Coverage does not automatically include parts.',
+        'Check Warranty information in the completed order for reporting deadlines. Refer missing historical records to an administrator.',
+      ],
+    },
+    (sales || schedule || work) && can(P.warrantyHistory) && {
+      title: 'Warranty history and decisions',
+      keywords: 'claim denial revocation reinstatement',
+      steps: [
+        'Open Warranty history for the unit. Check each coverage separately. A paid repair or denied claim affects only this request.',
+        ...(can(P.warrantyRecommend) ? ['For a documented policy violation, select the affected warranty during assessment, record findings and evidence references, and recommend revocation. Coverage continues pending review.'] : []),
+        ...(can(P.warrantyReview) ? ['Review another staff member’s recommendation under Manage warranty. Explain rejection or, with revocation permission, confirm the violation and revoke only the selected coverage.'] : []),
+        ...(can(P.warrantyReinstate) ? ['To correct a revocation, select it, explain why and confirm reinstatement. The original expiration date still applies.'] : []),
+      ],
     },
     schedule && {
       title: 'Verify a purchased bike',
@@ -143,8 +158,8 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
       title: 'Review warranty coverage during service',
       keywords: 'inspection decision covered repair paid repair replacement',
       steps: [
-        'For a job you can work on, compare the handover date and request date with the coverage deadline. Inspect the bike before deciding.',
-        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. A replacement requires a verified bike.',
+        'Check the request date against the applicable deadline. Maintenance runs for 2 years even if the replacement and battery window has closed. Inspect the bike before deciding.',
+        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. Select the applicable warranty and document inspection findings. Maintenance alone cannot authorize a replacement.',
         'Explain charges or replacement approval in Decision and charges. The note is optional for covered repair or further review. Save the decision. The customer can read the note.',
       ],
     },

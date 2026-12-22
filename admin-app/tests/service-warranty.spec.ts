@@ -81,10 +81,9 @@ test('staff can open the warranty handover panel for a completed e-bike order', 
   await page.goto('/admin/orders?' + new URLSearchParams({ view: 'all', q: orderNumber }));
   await page.getByRole('button', { name: `View details for ${orderNumber}`, exact: true }).click();
   const order = page.getByRole('dialog', { name: orderNumber, exact: true });
-  await order.getByRole('button', { name: 'Warranty handovers', exact: true }).click();
-  await expect(order.getByRole('button', { name: 'Hide warranty handovers' })).toBeVisible();
-  await expect(order.getByRole('combobox', { name: 'Purchased bike' })
-    .or(order.getByText(/\d wheels \/ /)).first()).toBeVisible();
+  await expect(order.getByRole('heading', { name: 'Warranty information' })).toBeVisible();
+  await expect(order.getByText('Serial number', { exact: true }).first()).toBeVisible();
+  await expect(order.getByRole('button', { name: 'Record handover' })).toHaveCount(0);
   await expect(order.getByText(/Could not load handovers|No serialized bikes/)).toHaveCount(0);
 });
 

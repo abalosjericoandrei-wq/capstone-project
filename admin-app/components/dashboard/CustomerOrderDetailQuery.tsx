@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerOrderWarranty } from './CustomerOrderWarranty';
 import { useRealtimeChanges } from "@/components/realtime/useRealtimeChanges";
 import Link from "next/link";
 import {
@@ -178,6 +179,9 @@ export function CustomerOrderDetailQuery({ orderId }: { orderId: string }) {
               {address && <p className="text-muted-foreground">{address}</p>}
             </div>
           </section>
+          {completed && order.items.some(item => item.product_type === 'ebike') && (
+            <CustomerOrderWarranty orderId={orderId} userId={userId} />
+          )}
           {(order.invoiceNo || completed) && (
             <section data-chat-clearance className={section}>
               <h2 className="font-semibold">Order documents</h2>

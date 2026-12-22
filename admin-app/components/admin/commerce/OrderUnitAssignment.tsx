@@ -15,7 +15,8 @@ export function useOrderUnitAssignment(order: StaffOrder, canManage: boolean) {
   const profile = useAdminProfile();
   const items = order.items.filter(({ product_type }) => product_type === 'ebike');
   const picking = canManage && order.status === 'awaiting_confirmation' && items.length > 0;
-  const showAssigned = items.length > 0 && (order.status === 'confirmed' || order.status === 'completed');
+  // Managers see the completed units in Warranty information.
+  const showAssigned = items.length > 0 && (order.status === 'confirmed' || (!canManage && order.status === 'completed'));
   const [selected, setSelected] = useState<Record<string, string>>({});
   const query = useQuery({
     queryKey: [...adminOrdersQueryKey, profile.id, 'physical-units', profile.branch_id, profile.is_full_access, order.id, order.branch_id, order.status, picking],

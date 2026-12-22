@@ -11,13 +11,19 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   t.after(() => db.close());
   await db.exec(await readFile(new URL('./fixtures/admin-order-completion.sql', import.meta.url), 'utf8'));
   await db.exec(`
+    create role service_role;
+    alter table public.orders add column order_number text;
+    create table audit_logs(actor_id uuid, action text, table_name text, record_id text, new_data jsonb);
+    create table products(id uuid primary key, category_id uuid, subcategory_id uuid);
+    create table product_variants(id uuid primary key, product_id uuid);
+    create table product_subcategories(id uuid primary key, category_id uuid, name text);
     create table auth.users (id uuid primary key);
     create table public.users (id uuid primary key);
     alter table orders add column fulfillment text not null default 'pickup';
     alter table orders add column created_at timestamptz not null default '2024-01-01';
     alter table orders add column updated_at timestamptz not null default now();
     create table service_appointments (id uuid primary key);
-    create table order_items (id uuid primary key, order_id uuid, product_type text, product_name text, variant_id uuid, quantity integer);
+    create table order_items (id uuid primary key, order_id uuid, product_type text, product_name text, variant_id uuid, quantity integer, variant_name text);
     create table ebike_units (
       id uuid primary key, order_item_id uuid, branch_id uuid, variant_id uuid, transfer_id uuid,
       status text, serial_number text, motor_number text
@@ -61,6 +67,11 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   const financedUnit = await addUnit(homeCredit, 'HC1');
   await db.exec(await migration('20240101000199_order_fulfillment_and_handover.sql'));
 
+  await db.exec(await migration('20240101000214_automatic_original_handovers.sql'));
+  await db.query('insert into products values ($1,$1,$1)', [variant]);
+  await db.query('insert into product_variants values ($1,$1)', [variant]);
+  await db.query("insert into product_subcategories values ($1,$1,'2 Wheels')", [variant]);
+
   async function asStaff(sql, params = []) {
     await db.exec('set role authenticated');
     try {
@@ -72,7 +83,7 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   const mark = (id, status, rider = null, tracking = null) => asStaff(
     'select mark_order_fulfillment($1, $2, $3, $4)', [id, status, rider, tracking],
   );
-  const complete = (id, confirmed, units, date = '2025-01-31', reference = null) => asStaff(
+  const complete = (id, confirmed, units, date = null, reference = null) => asStaff(
     "select complete_commerce_order_with_payment($1, 10000, 'cash', null, $5, $2, $3::jsonb, $4::date)",
     [id, confirmed, JSON.stringify(units), date, reference],
   );
@@ -88,7 +99,7 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   await assert.rejects(mark(blocked, 'ready_for_pickup'), /not allowed to manage this branch/);
   await assert.rejects(finance(blocked, 'ACCOUNT', []), /not allowed to manage this branch/);
   await assert.rejects(mark(delivery, 'ready_for_pickup'), /matches the order method/);
-  const deliveryUnits = [{ unit_id: first, wheel_count: 2 }, { unit_id: second, wheel_count: 4 }];
+  const deliveryUnits = [{ unit_id: first, wheel_count: 2 }, { unit_id: second, wheel_count: 2 }];
   await assert.rejects(complete(delivery, true, deliveryUnits), /Mark the order out for delivery/);
   await mark(delivery, 'out_for_delivery', ' Alex ', ' REF-01 ');
   const dispatched = await getOrder(delivery);
@@ -110,29 +121,41 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   await mark(delivery, 'out_for_delivery', 'Alex', 'REF-01');
   await assert.rejects(asStaff("select reassign_order_physical_units($1, '[]')", [delivery]), /cannot change after/);
   await assert.rejects(complete(delivery, false, deliveryUnits), /Confirm the physical handover/);
-  await assert.rejects(complete(delivery, true, [deliveryUnits[0], deliveryUnits[0]]), /every assigned E-bike/);
+  await assert.rejects(complete(delivery, true, [deliveryUnits[0], deliveryUnits[0]]), /units changed/);
   await assert.rejects(complete(delivery, true, deliveryUnits, '2023-12-31'), /handover date/);
   await assert.rejects(asStaff("select complete_commerce_order_with_payment($1, 10000, 'cash', null, null)", [delivery]), /permission denied/);
   assert.equal((await getOrder(delivery)).status, 'confirmed');
   assert.deepEqual((await db.query('select order_id from order_payment_transactions')).rows, []);
   assert.deepEqual((await db.query('select unit_id from ebike_warranty_handovers')).rows, []);
   await db.exec("alter table order_payment_transactions add constraint test_ledger_failure check (reference is distinct from 'reject')");
-  await assert.rejects(complete(delivery, true, deliveryUnits, '2025-01-31', 'reject'), /test_ledger_failure/);
+  await assert.rejects(complete(delivery, true, deliveryUnits, null, 'reject'), /test_ledger_failure/);
   assert.deepEqual((await db.query('select unit_id from ebike_warranty_handovers')).rows, []);
   assert.equal((await getOrder(delivery)).status, 'confirmed');
 
+  await db.exec("update product_subcategories set name='Unknown'");
+  await assert.rejects(complete(delivery, true, deliveryUnits), /subcategory/);
+  await db.exec("update product_subcategories set name='2 Wheels'");
+  await db.exec("alter table ebike_warranty_handovers add constraint force_failure check (original_serial <> 'B2')");
+  await assert.rejects(complete(delivery, true, deliveryUnits), /force_failure/);
+  assert.equal((await getOrder(delivery)).status, 'confirmed');
+  assert.equal((await db.query('select * from ebike_warranty_handovers')).rows.length, 0);
+  await db.exec("alter table ebike_warranty_handovers drop constraint force_failure");
+  await assert.rejects(asStaff("select * from review_original_handovers()"), /permission denied/);
   await complete(delivery, true, deliveryUnits);
+  const warranties = await asStaff('select * from order_warranty_units($1)', [delivery]);
+  assert.equal(warranties.rows.length, 2);
+  assert.ok(warranties.rows.every(unit => unit.automatic && unit.motor && unit.deadline));
   await assert.rejects(complete(delivery, true, deliveryUnits), /Only confirmed/);
   const settled = await getOrder(delivery);
   assert.equal(settled.status, 'completed');
   assert.equal(settled.fulfillment_status, 'fulfilled');
   assert.equal(settled.handed_over_by, actor);
-  assert.equal(settled.handed_over_at.toISOString(), '2025-01-30T16:00:00.000Z');
+  assert.deepEqual(settled.handed_over_at, settled.completed_at);
   assert.deepEqual((await db.query('select amount_minor from order_payment_transactions where order_id = $1', [delivery])).rows, [{ amount_minor: 10000 }]);
   assert.deepEqual((await db.query(`
-    select original_serial, service_warranty_deadline(handover_on, wheel_count)::text as deadline
+    select original_serial, handover_on = (now() at time zone 'Asia/Manila')::date as today
     from ebike_warranty_handovers where order_id = $1 order by original_serial
-  `, [delivery])).rows, [{ original_serial: 'B1', deadline: '2025-02-07' }, { original_serial: 'B2', deadline: '2025-04-30' }]);
+  `, [delivery])).rows, [{ original_serial: 'B1', today: true }, { original_serial: 'B2', today: true }]);
 
   await mark(homeCredit, 'ready_for_pickup');
   const ready = await getOrder(homeCredit);
@@ -143,6 +166,7 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
   assert.equal(reset.fulfillment_status, 'unfulfilled');
   assert.equal(reset.ready_for_pickup_at, null);
   await db.query("update orders set status = 'confirmed' where id = $1", [homeCredit]);
+  await db.exec("update product_subcategories set name='3 Wheels'");
   const financingUnits = [{ unit_id: financedUnit, wheel_count: 3 }];
   await assert.rejects(
     asStaff("select complete_commerce_order_with_home_credit($1, 'ACCOUNT', 2000, 12, 900)", [homeCredit]),
@@ -158,6 +182,23 @@ test('fulfillment is branch-scoped and releases payment and every warranty in on
     from ebike_warranty_handovers where order_id = $1
   `, [homeCredit])).rows, [{ wheel_count: 3, today: true }]);
 
+  const extra = randomUUID();
+  await db.query("insert into order_items values ($1,$2,'ebike','X',$3,1)", [extra, counter, variant]);
+  await assert.rejects(complete(counter, true, []), /units changed/);
+  await db.query("delete from order_items where id=$1", [extra]);
+  await db.query("insert into order_items values ($1,$2,'part','X',$3,1)", [extra, counter, variant]);
   await complete(counter, true, []);
+  await addUnit(historical, 'OLD');
+  const review = async (ids = []) => (await db.query('select * from review_original_handovers($1::uuid[])', [ids])).rows;
+  assert.equal((await review()).find(row => row.serial === 'OLD').result, 'Missing completion date');
+  await db.query("update orders set completed_at = '2024-05-01' where id = $1", [historical]);
+  assert.equal((await review()).find(row => row.serial === 'OLD').result, 'Ready');
+  const preview = await db.exec(await readFile(new URL('../supabase/warranty-preview.sql', import.meta.url), 'utf8'));
+  const old = preview.flatMap(result => result.rows).find(row => row.serial === 'OLD');
+  assert.equal(old.maintenance_deadline.toISOString().slice(0,10), '2026-05-01');
+  assert.equal((await review([historical]))[0].result, 'Recorded');
+  assert.equal((await review([historical]))[0].result, 'Already recorded');
+  assert.equal((await asStaff('select * from order_warranty_units($1)', [historical])).rows[0].deadline.toISOString().slice(0,10), '2024-08-01');
+  assert.equal((await db.query('select * from audit_logs')).rows.length, 4);
   assert.equal((await getOrder(counter)).fulfillment_status, 'fulfilled');
 });

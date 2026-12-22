@@ -23,6 +23,11 @@ export const PERMISSIONS = {
   ordersManage: 'orders.manage',
   serviceAppointmentsRead: 'service_appointments.read',
   serviceAppointmentsManage: 'service_appointments.manage',
+  warrantyHistory: 'warranty.history',
+  warrantyRecommend: 'warranty.recommend',
+  warrantyReview: 'warranty.review',
+  warrantyRevoke: 'warranty.revoke',
+  warrantyReinstate: 'warranty.reinstate',
   serviceAppointmentsWork: 'service_appointments.work',
   supportChatManage: 'support.chat.manage',
 } as const;
