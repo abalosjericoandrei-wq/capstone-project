@@ -146,7 +146,11 @@ export function ProductVariantsTab({
         <Modal open placement="right" title={selected.variant ? "Edit variant" : "Add variant"} onClose={closeModal}>
           {!product ? (
             <SearchableSelect label="Product" value="" browseOnFocus placeholder="Search products"
-              options={products.map(({ id, name, slug }) => ({ value: id, label: name + " · " + slug }))}
+              options={products.map(({ id, name, slug, variantCount }) => ({
+                value: id,
+                label: name + " · " + slug,
+                secondaryText: variantCount + (variantCount === 1 ? " variant" : " variants"),
+              }))}
               onChange={(id) => setSelected({ product: products.find((item) => item.id === id) })} />
           ) : (
             <>

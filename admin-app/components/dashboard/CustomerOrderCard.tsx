@@ -2,12 +2,22 @@
 
 import { ProductImage } from '@/components/shop/ProductImage';
 import { CustomerOrderLink } from "@/components/dashboard/CustomerOrderLink";
-import { ArrowRight, Package } from 'lucide-react';
+import { Package } from 'lucide-react';
 import { OrderStatusBadge } from '@/components/commerce/OrderStatusBadge';
 import { ProductPrice } from '@/components/shop/ProductPrice';
 import { CustomerOrderReviewActions } from '@/components/dashboard/CustomerOrderReviewActions';
 import type { CustomerOrder } from '@/data/commerce/customer-orders';
-import { formatPhp } from '@/lib/commerce';
+import { formatPhp, slugify } from '@/lib/commerce';
+import { OrderHistorySummary } from './OrderHistorySummary';
+
+const orderDate = new Intl.DateTimeFormat('en-PH', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
+});
+
+function variantLabel(item: CustomerOrder['items'][number]) {
+  const name = item.variant_name.trim();
+  return slugify(name) === slugify(item.product_name) || /^default( variant)?$/i.test(name) ? '' : name;
+}
 
 export function CustomerOrderCard({
   order,
@@ -30,12 +40,83 @@ export function CustomerOrderCard({
         item.productId
           ? [{
               id: item.productId,
-              name: `${item.product_name} · ${item.variant_name}`,
+              name: showDetailsLink ? [item.product_name, variantLabel(item)].filter(Boolean).join(' · ')
+                : `${item.product_name} · ${item.variant_name}`,
               orderItemId: item.id,
             }]
           : []
       )
     : [];
+
+  if (showDetailsLink) {
+    const secondary = 'inline-flex min-h-9 items-center justify-center rounded-md border px-3 text-sm font-medium hover:bg-accent';
+    return (
+      <li className="space-y-3 rounded-xl border bg-card p-3 wrap-anywhere sm:p-4 lg:px-5">
+        <header className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-semibold sm:text-lg">
+              {needsPayment ? (
+                <CustomerOrderLink orderId={order.id} className="hover:underline">{order.order_number}</CustomerOrderLink>
+              ) : order.order_number}
+            </h2>
+            <time dateTime={order.created_at} className="text-xs text-muted-foreground">{orderDate.format(new Date(order.created_at))}</time>
+          </div>
+          <OrderStatusBadge compact status={order.status} />
+        </header>
+        {isPlaced && order.status === 'awaiting_confirmation' && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Order {order.order_number} was placed. Staff will review it before stock is reserved.
+          </p>
+        )}
+        <ul className="space-y-2 text-sm">
+          {order.items.map(item => (
+            <li key={item.id} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[4rem_minmax(0,1fr)_auto]">
+              <div className="row-span-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border bg-secondary sm:row-span-1">
+                {item.imageUrl ? (
+                  <ProductImage path={null} srcOverride={item.imageUrl} alt="" sizes="64px" className="w-full" />
+                ) : <Package className="size-5 text-muted-foreground" aria-hidden="true" />}
+              </div>
+              <div>
+                <p className="font-semibold">{item.product_name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {[variantLabel(item), 'Qty ' + item.quantity].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+              <ProductPrice priceMinor={item.unit_price_minor * item.quantity}
+                listPriceMinor={item.regular_unit_price_minor * item.quantity}
+                className="min-w-0 tabular-nums sm:max-w-60 sm:justify-end" />
+            </li>
+          ))}
+        </ul>
+        <OrderHistorySummary order={order} />
+        <footer data-chat-clearance className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              Order total <strong className="text-lg tabular-nums">{formatPhp(order.total_minor)}</strong>
+            </p>
+            {order.invoiceNo && <p className="text-xs text-muted-foreground">Invoice number: {order.invoiceNo}</p>}
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {needsPayment && (
+              <CustomerOrderLink orderId={order.id} className={secondary}>
+                {order.status === 'awaiting_payment' ? 'Complete payment' : 'View payment'}
+              </CustomerOrderLink>
+            )}
+            {order.status === 'completed' && (
+              <CustomerOrderLink orderId={order.id} receipt className={secondary}>View / Print Receipt</CustomerOrderLink>
+            )}
+            {order.order_source === 'online' && reviewItems.length > 0 && (
+              <CustomerOrderReviewActions compact orderId={order.id} orderNumber={order.order_number} items={reviewItems} />
+            )}
+            <CustomerOrderLink orderId={order.id} aria-label={`View details for order ${order.order_number}`}
+              className="inline-flex min-h-9 items-center justify-center rounded-md bg-primary-action px-3 text-sm font-medium text-primary-foreground hover:bg-primary-action-hover">
+              View details
+            </CustomerOrderLink>
+          </div>
+        </footer>
+      </li>
+    );
+  }
 
   return (
     <li className="rounded-xl border bg-card p-5 sm:p-6">
@@ -45,13 +126,7 @@ export function CustomerOrderCard({
             <Package className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            {needsPayment ? (
-              <CustomerOrderLink orderId={order.id} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
-                {order.order_number}
-              </CustomerOrderLink>
-            ) : (
-              <h2 className="font-semibold">{order.order_number}</h2>
-            )}
+            <h2 className="font-semibold">{order.order_number}</h2>
             <p className="text-sm text-muted-foreground">
               {new Date(order.created_at).toLocaleDateString('en-PH')}
             </p>
@@ -59,14 +134,6 @@ export function CustomerOrderCard({
         </div>
         <div className="flex items-center gap-2">
           <OrderStatusBadge status={order.status} />
-          {needsPayment && (
-            <CustomerOrderLink
-              orderId={order.id}
-              className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
-            >
-              {order.status === 'awaiting_payment' ? 'Complete payment' : 'View payment'}
-            </CustomerOrderLink>
-          )}
         </div>
       </div>
       {isPlaced && order.status === 'awaiting_confirmation' && (
@@ -169,17 +236,6 @@ export function CustomerOrderCard({
               />
             )}
           </section>
-      )}
-      {showDetailsLink && (
-        <div className="mt-3 flex justify-end">
-          <CustomerOrderLink
-            orderId={order.id}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label={`View details for order ${order.order_number}`}
-          >
-            View details <ArrowRight className="size-4" aria-hidden="true" />
-          </CustomerOrderLink>
-        </div>
       )}
     </li>
   );

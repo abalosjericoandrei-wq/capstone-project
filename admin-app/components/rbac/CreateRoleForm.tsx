@@ -1,7 +1,8 @@
 'use client';
 
 import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
-import { useState } from 'react';
+import { RoleActions, useRoleDrawer } from './RoleDrawer';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
@@ -31,6 +32,8 @@ const SCOPE_BASELINE: Record<RoleScope, string> = {
 };
 
 export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
+  const drawer = useRoleDrawer();
+  const formId = useId();
   const router = useRouter();
   const invalidateRoles = useInvalidateAdminRolesQuery();
   const invalidateUsers = useInvalidateAdminUsersQuery();
@@ -91,7 +94,8 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
         markSaved();
         await Promise.all([invalidateRoles(), invalidateUsers()]);
         toast.success('Role created.');
-        router.push(`/admin/roles/${result.data.id}`);
+        if (drawer) drawer.close();
+        else router.push(`/admin/roles/${result.data.id}`);
         return;
       }
 
@@ -106,7 +110,7 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
   };
 
   return (
-    <form data-admin-edit
+    <form data-admin-edit id={formId} aria-busy={isSubmitting}
       onSubmit={(event) => {
         const markSaved = prepareAdminFormSave(event.currentTarget);
         void handleSubmit((data) => onSubmit(data, markSaved))(event);
@@ -114,6 +118,7 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
       className="space-y-5"
       noValidate
     >
+      <span hidden data-admin-edit-value={JSON.stringify([scope, permissionKeys])} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           id="name"
@@ -196,17 +201,19 @@ export function CreateRoleForm({ permissions }: CreateRoleFormProps) {
         </div>
       )}
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Link prefetch={true}
-          href="/admin/roles"
-          className="inline-flex h-10 items-center justify-center rounded-md border border-input px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          Cancel
-        </Link>
-        <Button type="submit" loading={isSubmitting}>
-          Create role
-        </Button>
-      </div>
+      {drawer ? <RoleActions formId={formId} label="Create role" busy={isSubmitting} /> : (
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Link prefetch={true}
+            href="/admin/roles"
+            className="inline-flex h-10 items-center justify-center rounded-md border border-input px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            Cancel
+          </Link>
+          <Button type="submit" loading={isSubmitting}>
+            Create role
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

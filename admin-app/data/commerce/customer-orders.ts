@@ -1,3 +1,4 @@
+import { createServiceClient } from '@/data/supabase/service';
 import { getProductImageUrl } from '@/lib/commerce';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
@@ -11,6 +12,7 @@ export type CustomerOrder = Pick<
   OrderRow,
   | 'id' | 'order_number' | 'customer_name' | 'fulfillment' | 'branch_name'
   | 'delivery_zone_name' | 'payment_method' | 'pickup_card_payment_name' | 'status' | 'cancellation_reason' | 'total_minor'
+  | 'order_source' | 'payment_provider' | 'delivery_fee_minor' | 'city' | 'province'
   | 'discount_total_minor' | 'applied_coupon_code'
   | 'reservation_due_minor' | 'balance_due_minor' | 'online_due_minor'
   | 'home_credit_downpayment_due_minor' | 'created_at'
@@ -24,6 +26,8 @@ export type CustomerOrder = Pick<
       | 'discount_unit_minor' | 'discount_name_snapshot'
     > & { productId: string | null; imageUrl: string | null }
   )[];
+  payments?: PaymentTotals;
+  approvedPaymentProof?: boolean;
   invoiceNo: string | null;
   documents?: Pick<OrderDocument, 'id' | 'kind' | 'verification_status' | 'rejection_reason' | 'created_at'>[];
 };
@@ -40,6 +44,44 @@ export type CustomerOrdersPage = {
 
 const ORDER_PAGE_SIZE = 20;
 const ORDER_ITEM_BATCH_SIZE = 250;
+
+type PaymentTotals = {
+  collected: number;
+  refunded: number;
+  financed: number;
+  downpayment: number;
+  verifiedOnline: number;
+};
+
+// Payment rows are staff-only. As in printable receipts, only read IDs returned
+// by the authenticated customer's ownership-filtered query. Never send raw rows.
+async function loadPaymentTotals(orderIds: string[]) {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  const totals = new Map<string, PaymentTotals>();
+  const client = createServiceClient();
+  const pageSize = 250;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error, count } = await client.from('order_payment_transactions')
+      .select('order_id, transaction_type, amount_minor, is_downpayment, source_event', { count: 'exact' })
+      .in('order_id', orderIds).order('id').range(offset, offset + pageSize - 1);
+    if (error || count === null || (!data.length && offset < count)) return null;
+    for (const row of data) {
+      const value = totals.get(row.order_id) ?? { collected: 0, refunded: 0, financed: 0, downpayment: 0, verifiedOnline: 0 };
+      if (row.transaction_type === 'collection') {
+        value.collected += row.amount_minor;
+        if (row.is_downpayment) value.downpayment += row.amount_minor;
+        if (row.source_event === 'verified_order_payment') value.verifiedOnline += row.amount_minor;
+      } else if (row.transaction_type === 'refund') {
+        value.refunded += row.amount_minor;
+      } else if (row.transaction_type === 'financing') {
+        value.financed += row.amount_minor;
+      }
+      totals.set(row.order_id, value);
+    }
+    if (offset + data.length >= count) return totals;
+    if (data.length < pageSize) return null;
+  }
+}
 
 async function loadOrderItems(supabase: SupabaseClient, orderIds: string[]) {
   const byOrder = new Map<string, (CustomerOrder['items'][number] & { created_at: string })[]>();
@@ -95,7 +137,8 @@ export async function getCustomerOrders(
     let query = supabase
       .from('orders')
       .select(`
-        id, order_number, customer_name, fulfillment, branch_name, delivery_zone_name,
+        id, order_number, customer_name, fulfillment, branch_name, delivery_zone_name, city, province,
+        order_source, payment_provider, delivery_fee_minor,
         payment_method, pickup_card_payment_name, status, cancellation_reason, total_minor, discount_total_minor, applied_coupon_code,
         reservation_due_minor, balance_due_minor,
         online_due_minor, home_credit_downpayment_due_minor, created_at
@@ -122,7 +165,8 @@ export async function getCustomerOrders(
       ? { createdAt: lastOrder.created_at, id: lastOrder.id }
       : null;
     const orderIds = orders.map((order) => order.id);
-    const [itemsByOrder, invoicesResult, documentsResult] = await Promise.all([
+    const proofOrders = orders.filter(order => order.online_due_minor > 0 || order.home_credit_downpayment_due_minor > 0);
+    const [itemsByOrder, invoicesResult, documentsResult, totals, approvedProofs] = await Promise.all([
       loadOrderItems(supabase, orderIds),
       supabase
         .from('order_invoices')
@@ -131,6 +175,10 @@ export async function getCustomerOrders(
       orderId ? supabase.from('order_documents')
         .select('id, kind, verification_status, rejection_reason, created_at').eq('order_id', orderId)
         .order('created_at') : null,
+      orderId ? null : loadPaymentTotals(orderIds),
+      orderId || !proofOrders.length ? null : supabase.from('order_documents')
+        .select('order_id').in('order_id', proofOrders.map(order => order.id))
+        .eq('kind', 'payment_proof').eq('verification_status', 'approved'),
     ]);
     if (invoicesResult.error) throw invoicesResult.error;
     if (documentsResult?.error) throw documentsResult.error;
@@ -139,6 +187,8 @@ export async function getCustomerOrders(
       data: {
         orders: orders.map((order) => ({
           ...order,
+          payments: totals?.get(order.id),
+          approvedPaymentProof: approvedProofs?.data?.some(proof => proof.order_id === order.id),
           ...(documentsResult ? { documents: documentsResult.data } : {}),
           items: itemsByOrder.get(order.id) ?? [],
           invoiceNo: invoicesResult.data.find((invoice) => invoice.order_id === order.id)?.invoice_no ?? null,

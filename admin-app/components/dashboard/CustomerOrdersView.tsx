@@ -4,23 +4,13 @@ import { CustomerOrdersQuery } from "@/components/dashboard/CustomerOrdersQuery"
 
 export function CustomerOrdersView() {
   return (
-    <div className="space-y-6">
+    <div className="mx-auto min-w-0 max-w-7xl space-y-2">
       <SmartLink
-        href="/" prefetch={true}
-        className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary hover:underline"
+        href="/" prefetch={false}
+        className="inline-flex min-h-8 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to storefront
       </SmartLink>
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-          Your account
-        </p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Orders</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Review your submitted orders and payment amounts.
-        </p>
-      </header>
-
       <CustomerOrdersQuery />
     </div>
   );

@@ -4,12 +4,13 @@ const placeholderWords = new Set('test testing placeholder sample demo dummy lor
 
 export function featuredProductDescription(value: string) {
   const text = value.trim();
+  if (text === 'Ask our team for product details.') return '';
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
   return text.length >= 10 && words.length >= 2
     && !words.every((word) => placeholderWords.has(word) || /^(?:asdf|qwerty|jkl|abc)+$/i.test(word))
     && !/^lorem ipsum\b/i.test(text) && !/^(\p{L})\1{4,}/iu.test(text)
     ? text
-    : 'Ask our team for product details.';
+    : '';
 }
 
 export function isSrpLabel(label: string) {

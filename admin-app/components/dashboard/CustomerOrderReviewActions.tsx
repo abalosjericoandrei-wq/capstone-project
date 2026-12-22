@@ -21,10 +21,12 @@ type ReviewableOrderItem = {
 export function CustomerOrderReviewActions({
   orderId,
   orderNumber,
+  compact = false,
   items,
 }: {
   orderId: string;
   orderNumber: string;
+  compact?: boolean;
   items: ReviewableOrderItem[];
 }) {
   const { user } = useAuth();
@@ -78,11 +80,13 @@ export function CustomerOrderReviewActions({
           {reviewsQuery.error.message}
         </p>
       )}
-      {availableItems.map((item) => (
+      {(!compact || (canReview && reviewsQuery.data?.authenticated && !reviewsQuery.isError)) && availableItems.map((item) => (
         <Button
           key={item.orderItemId}
           type="button"
           size="sm"
+          variant={compact ? "outline" : "default"}
+          className={compact ? "h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere" : undefined}
           onClick={() => setSelectedItem(item)}
         >
           {items.length === 1 ? 'Write a review' : `Review ${item.name}`}

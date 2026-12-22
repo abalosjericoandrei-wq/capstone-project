@@ -1,174 +1,235 @@
-import type { HelpTopic } from './customer-help-topics';
+import { hasPermission, PERMISSIONS as P, type PermissionKey } from '@/lib/permissions';
+import type { UserProfile } from '@/types/database';
+import type { HelpGuide, HelpTopic } from './customer-help-topics';
 
-export const adminHelpTopics = [
-  {
-    id: 'online-orders',
-    label: 'Sales & Online Orders',
-    guides: [
-      {
-        title: 'Review and confirm an online order',
-        keywords: 'verify identity id payment proof phone confirm stock cancel',
-        steps: [
-          'Open Orders (/admin/orders), find the online order, and click View details.',
-          'Review the required ID images and payment proof. If the order needs manual phone verification, check the number with the customer before clicking Mark phone as manually verified.',
-          'When the order is awaiting confirmation and the checks are complete, click Confirm and reserve stock. For an eligible cancellation, click Cancel order, then Yes, cancel order.',
-        ],
-      },
-      {
-        title: 'Complete a sale and generate customer documents',
-        keywords: 'receipt print complete payment home credit financing',
-        steps: [
-          'Open View details on a confirmed order. Use Complete sale and record payment to enter the payment collected, then click Complete sale.',
-          'For Home Credit, use Complete Home Credit sale. Enter the account and financing details, then click Complete sale.',
-          'On a completed order, choose Print Receipt. Customers can view or print the receipt from their order history.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'walk-in-and-chat',
-    label: 'Walk-In Sales & Customer Chats',
-    guides: [
-      {
-        title: 'Record a walk-in or Home Credit sale',
-        keywords: 'counter sale cash tendered customer installment downpayment',
-        steps: [
-          'In Orders, click Create walk-in sale to open /admin/orders/new. Choose the branch, fill in the customer details, and add the products being sold.',
-          'Under Payment method, choose Cash, Online payment, or Home Credit. Enter cash tendered, the online payment provider and reference, or the Home Credit account and financing details as prompted.',
-          'Review the cart and totals, then click Complete sale. If the result is uncertain, check Orders before trying again.',
-        ],
-      },
-      {
-        title: 'Reply to a customer chat',
-        keywords: 'support inbox reply message resolved reopen',
-        steps: [
-          'Open Customer chats (/admin/chats). Use the Open, Resolved, or All filter to find the conversation.',
-          'Type a reply and click Send message. Use Resolve chat when the issue is handled, or Reopen chat if more help is needed.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'appointments',
-    label: 'Service Appointments & Technician Tasks',
-    guides: [
-      {
-        title: 'Schedule an appointment or review a cancellation',
-        keywords: 'service request assign technician date slot confirmed booking',
-        steps: [
-          'Open Service appointments (/admin/appointments) and expand the appointment. Choose the scheduled date and time, assign a technician, and click Save changes.',
-          'If the customer requested cancellation, read the reason and choose Approve cancellation or Reject request.',
-          'To make a booking directly, choose Create Appointment, fill in the details, and click Create confirmed appointment.',
-        ],
-      },
-      {
-        title: 'Add a branch closure',
-        keywords: 'branch schedule blocked time holiday closure',
-        steps: [
-          'In Service appointments, choose Branch Schedule and select the branch.',
-          'Enter the closure start and end and click Add closure. Reschedule any overlapping confirmed appointments before blocking the time.',
-        ],
-      },
-      {
-        title: 'Work through an assigned technician task',
-        keywords: 'my tasks repair branch visit home service no show',
-        steps: [
-          'Open My tasks (/admin/my-tasks) and find an appointment assigned to you.',
-          'Click Start service when work begins. For a branch visit, click Mark ready for pickup when the work is done. For home service, click Finish repair.',
-          'Use Mark as no-show when the customer misses the appointment and that action is available.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'warranty-returns',
-    label: 'Warranty Reviews, Exchanges & Returns',
-    guides: [
-      {
-        title: 'Record the original e-bike handover',
-        keywords: 'completed order warranty handovers original purchase wheel count serial deadline',
-        steps: [
-          'In Orders (/admin/orders), open View details on the completed sale and expand Warranty handovers.',
-          'Select the Purchased bike and verify its serial. Set Verified wheel count and the Actual handover date to the day the customer received the bike. Click Record handover.',
-          'The standard reporting window runs from handover. It is 7 days for two-wheel units and 3 calendar months for three- or four-wheel units.',
-        ],
-      },
-      {
-        title: 'Review warranty coverage during service',
-        keywords: 'inspection technician branch home service verify purchased bike decision covered repair paid repair',
-        steps: [
-          'Customers book a regular service appointment. Follow the usual inspection for a Branch visit or Home service. In Service appointments (/admin/appointments), staff with appointment management access can click Start warranty review when the appointment is In service, Ready for pickup, or Completed.',
-          'Use Verify purchased bike to enter the Original serial number and click Save. Review the original purchase, handover, and request timing. The timing is based on when the appointment was requested. Consider the inspection findings and policy before deciding coverage.',
-          'Click Record decision, select a Warranty decision, and explain the finding and any charges in Decision and charges. Click Save. The customer can read this note. Verify the purchased bike before selecting Replacement approved.',
-        ],
-      },
-      {
-        title: 'Receive the original bike and hand over a replacement',
-        keywords: 'replacement approved warranty exchange receive original unit reserve replacement serial release reservation stock handover',
-        steps: [
-          'Staff need appointment and inventory management access for the appointment branch. After approving a replacement, use Warranty exchange to confirm the original serial and enter Returned condition. Click Receive original unit when the bike is physically returned. Keep it separate from sellable stock while it is at the branch.',
-          'Choose an Available replacement serial for the same variant at the appointment branch and click Reserve replacement. If none is available, keep the return on record while waiting for eligible stock. Reserve only the bike you plan to hand over.',
-          'Once the customer receives that bike, set Actual replacement handover date and click Complete handover, then confirm. Use Release reservation if you need to free up the reserved unit before handover.',
-          'The customer can use Download exchange record from their appointment details. The original sale and documents retain their original serial. The exchange records both serials and leaves the original warranty dates in place. Confirm any replacement coverage separately.',
-        ],
-      },
-      {
-        title: 'Track a returned bike in Non-sellable stock',
-        keywords: 'damaged defective condition quarantine stock reason disposition repair supplier write off',
-        steps: [
-          'With inventory management access, open Products & stock (/admin/products) and choose Non-sellable stock. The returned bike appears after Receive original unit, even while waiting for a replacement.',
-          'Find the bike by checking the serial and branch. Use the service reference to find the appointment. Click Update return and choose a Return reason and Disposition, such as Held at branch, Sent for repair, Returned to supplier, or Written off.',
-          'Use Staff note (optional) if needed and click Save return update. Each update records who made it and when. These updates leave the returned bike outside sellable stock.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'admin-operations',
-    label: 'Admin Catalog, Stock, Reports & Settings',
-    guides: [
-      {
-        title: 'Manage catalog categories, products, and variants',
-        keywords: 'products stock catalogue create edit sku discounts reviews',
-        steps: [
-          'Open Products & stock (/admin/products), then Product Catalog. In Product catalog actions, choose Manage main categories, Manage subcategories, or Create product.',
-          'Use Edit product for an existing item. Open Variants and choose Add variant to create a sellable option, then fill in the SKU, pricing, and other details.',
-        ],
-      },
-      {
-        title: 'Receive or transfer stock',
-        keywords: 'inventory serial motor number purchase supplier branch transfer',
-        steps: [
-          'In Products & stock, open Stock and choose Receive Stock. Enter the branch, receipt details, and products. Include the serial and motor numbers for each new e-bike unit, then click Record receipt.',
-          'For a transfer, choose the source and destination, specify the quantities or serials, and click Dispatch transfer. At the destination, find the shipment and click Receive.',
-          'Use Inventory valuation (/admin/inventory) to review stock value.',
-        ],
-      },
-      {
-        title: 'Manage locations and export a sales report',
-        keywords: 'branches delivery zones shipping fee export csv reports',
-        steps: [
-          'Open Branches (/admin/branches) and use Add branch or Save branch. In Delivery zones (/admin/delivery-zones), choose Add delivery zone, then Add zone or Save zone.',
-          'Open Sales report (/admin/reports), choose your filters, then use Export CSV. Narrow the date range if the export is incomplete.',
-        ],
-      },
-      {
-        title: 'Manage user access and review audit logs',
-        keywords: 'roles rbac permissions access users security admin audit',
-        steps: [
-          'In Roles (/admin/roles), choose New role, set the role details and permissions, then click Create role. For an existing role, use Save permissions when editing is allowed.',
-          'Open Users (/admin/users) to assign a role or branch where your permissions allow it.',
-          'In Audit Logs (/admin/audit-logs), use the filters and open an entry to see changes. Delete selected and Clear all logs require full access.',
-        ],
-      },
-      {
-        title: 'Change the checkout phone verification setting',
-        keywords: 'sms otp system settings checkout business documents policies payment accounts',
-        steps: [
-          'With full access, open Settings (/admin/settings), choose Checkout, and find Phone verification.',
-          'Set Require phone verification at checkout, then click Save checkout setting. If it is off, staff verify the number before confirming online orders.',
-        ],
-      },
-    ],
-  },
-] as const satisfies readonly HelpTopic[];
+// Called by the server page. Only permitted instructions go into the client props.
+export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'is_full_access' | 'branch_id'>): HelpTopic[] {
+  const full = profile.is_full_access;
+  const can = (...keys: PermissionKey[]) => full || keys.every(key => hasPermission(profile, key));
+  const branch = full || Boolean(profile.branch_id);
+  const orders = branch && can(P.ordersRead);
+  const sales = orders && can(P.ordersManage);
+  const appointments = branch && can(P.serviceAppointmentsRead);
+  const schedule = appointments && can(P.serviceAppointmentsManage);
+  const work = can(P.serviceAppointmentsRead, P.serviceAppointmentsWork);
+  const products = can(P.productsRead);
+  const catalog = products && can(P.productsManage);
+  const stock = branch && catalog;
+  const topics: HelpTopic[] = [];
+
+  function group(id: string, label: string, entries: (HelpGuide | false)[]) {
+    const guides = entries.filter((entry): entry is HelpGuide => entry !== false);
+    if (guides.length) topics.push({ id, label, guides });
+  }
+
+  group('orders', 'Orders & sales', [
+    orders && {
+      title: 'Find an order and print a receipt',
+      keywords: 'search customer phone status payment history',
+      steps: [
+        'Open Orders. Select a status or All, search by order number or phone, and narrow the results by branch or date.',
+        'Choose View details in the table to check the items, payment and fulfillment. For a completed sale, choose Print Receipt.',
+      ],
+    },
+    sales && {
+      title: 'Review and confirm an online order',
+      keywords: 'verify identity payment proof selfie phone document cancel',
+      steps: [
+        'In Orders, open Pending and choose View details. Check the required ID and payment proof for orders awaiting confirmation. Use the selfie for comparison.',
+        'If manual verification is pending, confirm the number by call or SMS before choosing Mark as verified.',
+        'Assign the physical e-bike units and check the serial and motor numbers. When all required checks pass, choose Confirm and reserve stock.',
+        'For an eligible cancellation, choose Cancel order and confirm the cancellation.',
+      ],
+    },
+    sales && {
+      title: 'Complete a pickup or delivery',
+      keywords: 'release payment deposit settlement home credit financing warranty',
+      steps: [
+        'In Confirmed, open View details. Choose Mark Ready for Pickup or Mark Out for Delivery as appropriate. For an immediate counter handover, use Release & Complete Now.',
+        'For a staged order, open For Pickup / Delivery. Choose Complete Release & Settle Sale or Enter Home Credit & Release Unit for financing.',
+        'Verify the amount collected or enter the financing details. For each e-bike, check the serial and wheel count. Confirm the release only when the customer receives the goods.',
+      ],
+    },
+    sales && {
+      title: 'Record a walk-in or Home Credit sale',
+      keywords: 'counter cash installment down payment',
+      steps: [
+        'In Orders, choose Create walk-in sale. Check the branch, enter customer details and add the products.',
+        'Select the payment method. Enter the cash tendered, online payment reference or Home Credit details as prompted.',
+        'Check the cart and totals before choosing Complete sale. If the result is uncertain, check Orders before retrying.',
+      ],
+    },
+    orders && {
+      title: 'Review customer release photos',
+      keywords: 'gallery handover',
+      steps: [
+        'Open Customer releases and locate the customer or sale in your accessible branches.',
+        'Check the release photo and order details. The gallery is separate from payment and order completion.',
+      ],
+    },
+    full && {
+      title: 'Publish a customer release photo',
+      keywords: 'gallery approval',
+      steps: ['In Customer releases, review the photo and customer consent before publishing.', 'For a new approved photo, select Approve & Publish Immediately before uploading.'],
+    },
+    orders && {
+      title: 'Filter and export a sales report',
+      keywords: 'csv ledger print profit',
+      steps: ['Open Sales report and expand Filters. Choose a date range, branch and sales agent.', 'Check the ledger and use the download or print button. Narrow the date range if the export is incomplete.'],
+    },
+    sales && {
+      title: 'Enter a missing sale-time cost',
+      keywords: 'gross profit incomplete cost data',
+      steps: ['In Sales report, find a completed order with incomplete cost data in the ledger and choose Enter cost.', 'Enter the historical unit costs for missing lines, check the totals and choose Save cost. Refunds can still prevent a profit calculation.'],
+    },
+  ]);
+
+  group('chats', 'Customer chats', [
+    can(P.supportChatManage) && {
+      title: 'Reply to a customer chat',
+      keywords: 'support inbox message resolved reopen',
+      steps: ['Open Customer chats and find the conversation using the status filters.', 'Type a reply and choose Send message. Use Resolve chat when finished or Reopen chat if more help is needed.'],
+    },
+  ]);
+
+  group('appointments', 'Service appointments', [
+    appointments && {
+      title: 'Find a service appointment',
+      keywords: 'calendar schedule customer bike',
+      steps: ['Open Service appointments. Filter the table by status or search by reference, customer, phone or bike.', 'Open the appointment details to check the branch, scheduled time and technician. Use Schedule for a weekly view.'],
+    },
+    schedule && {
+      title: 'Schedule an appointment or review a cancellation',
+      keywords: 'request assign technician slot booking',
+      steps: [
+        'Open a pending appointment in the details drawer. Check the branch, choose a date and time, assign an available technician and choose Confirm & Assign Technician.',
+        'To reschedule, check the new slot and choose Save new schedule. For a cancellation request, review the reason before choosing Approve cancellation or Reject request.',
+        'To book directly, choose Create Appointment and complete the customer, service and scheduling fields. Choose Create confirmed appointment.',
+      ],
+    },
+    schedule && {
+      title: 'Add a branch closure',
+      keywords: 'settings weekly hours holiday blocked time',
+      steps: ['Follow Branch hours & closures from Service appointments and select the branch. Check Weekly hours for recurring availability.', 'Reschedule overlapping bookings before using Add closure to block the start and end times.'],
+    },
+    work && {
+      title: 'Work through an assigned technician task',
+      keywords: 'my tasks on-call repair branch visit home service no show',
+      steps: [
+        'Find your assigned appointment in My tasks or Service appointments. Check the branch and time. Choose Start service when work begins or Mark as no-show for a missed visit when available.',
+        'Inspect the bike. If prompted, choose Inspect & record decision and save the warranty decision before finishing.',
+        'Enter the work summary. Choose Mark ready for pickup for a branch visit or Finish repair for home service. Both move to Ready for Pickup for staff settlement and handover.',
+      ],
+    },
+    schedule && {
+      title: 'Settle a service and confirm handover',
+      keywords: 'fees ready for pickup home service payment release completed',
+      steps: ['In Service appointments, open Ready for Pickup and review the work summary and warranty decision.', 'Choose the settlement outcome and enter the applicable charges. Confirm the physical handover before selecting Record Payment & Release Unit or Record Settlement & Confirm Handover for home service.'],
+    },
+  ]);
+
+  group('warranty', 'Warranty & returns', [
+    sales && {
+      title: 'Record the original e-bike handover',
+      keywords: 'completed order wheel count serial deadline',
+      steps: ['For a missing handover, open the completed order and expand Warranty handovers. Verify the purchased bike and serial.', 'Set the verified wheel count and actual handover date, then choose Record handover. The reporting window is 7 days for two wheels and 3 calendar months for three or four wheels.'],
+    },
+    schedule && {
+      title: 'Verify a purchased bike',
+      keywords: 'link different serial original purchase',
+      steps: ['Check Warranty Status in the appointment drawer. Compare the matched unit and original order with the bike.', 'Use Verify purchased bike for an unmatched unit or Link different serial to correct a match. Enter the original serial number and save.'],
+    },
+    (schedule || work) && {
+      title: 'Review warranty coverage during service',
+      keywords: 'inspection decision covered repair paid repair replacement',
+      steps: [
+        'For a job you can work on, compare the handover date and request date with the coverage deadline. Inspect the bike before deciding.',
+        'During In Progress or Ready for Pickup, choose Record decision or Edit decision. A replacement requires a verified bike.',
+        'Explain charges or replacement approval in Decision and charges. The note is optional for covered repair or further review. Save the decision. The customer can read the note.',
+      ],
+    },
+    schedule && can(P.productsManage) && {
+      title: 'Receive the original bike and hand over a replacement',
+      keywords: 'exchange stock serial reservation',
+      steps: [
+        'After replacement approval, open Warranty exchange. Verify the original serial and enter Returned condition. Choose Receive original unit only when it is returned. Keep it outside sellable stock.',
+        'Choose an available serial of the same variant at the appointment branch and select Reserve replacement. If none is available, keep the return on record. Use Release reservation to free a reserved unit before handover.',
+        'After delivery, enter the actual replacement handover date and confirm Complete handover. The exchange records both serials and retains the original warranty dates. Customers can choose Download exchange record in their appointment details.',
+      ],
+    },
+    stock && {
+      title: 'Track a returned bike in Non-sellable stocks',
+      keywords: 'damaged defective quarantine disposition supplier repair write off',
+      steps: ['In Products & stock, choose Non-sellable stocks. Search by serial and filter by branch or status. Choose View details to check the linked appointment reference.', 'Choose Update return, set the reason and disposition, add an optional staff note and choose Save return update. The unit stays outside sellable stock.'],
+    },
+  ]);
+
+  group('products', 'Products & stock', [
+    products && {
+      title: 'Find a product or variant',
+      keywords: 'catalog SKU category',
+      steps: ['Use the Product Catalog search and category filter. The table lists the slug, subcategory, variant count and status.', 'Open Variants to check the SKU, selling price and availability status.'],
+    },
+    catalog && {
+      title: 'Manage catalog categories, products, and variants',
+      keywords: 'create edit SKU price image',
+      steps: ['In Product Catalog, use Manage main categories or Manage subcategories. Choose Create product or select Edit in the product row to open the drawer.', 'In Variants, choose Add variant, select the product and enter its SKU and pricing. Use Edit variant to change an existing option.'],
+    },
+    catalog && {
+      title: 'Set up a product discount',
+      keywords: 'coupon code automatic redemption',
+      steps: ['In Discounts, search by name or coupon code and check the status and redemption count.', 'Choose Add discount or Edit. Check the value, eligible products, dates and any coupon restrictions before saving.'],
+    },
+    products && can(P.productReviewsModerate) && {
+      title: 'Moderate product reviews',
+      keywords: 'published rejected',
+      steps: ['Open Reviews and select Moderation. Read the rating and customer comment.', 'Publish or reject the review. Check Published or Rejected to review earlier decisions.'],
+    },
+    stock && {
+      title: 'Receive or transfer stock',
+      keywords: 'inventory serial motor number supplier branch receipt',
+      steps: [
+        'In Products & stock, open Stocks and select Branch inventory. Choose Receive Stock, check the branch and enter receipt details, quantities and supplier unit prices.',
+        'Include serial and motor numbers for new e-bike units, then choose Record receipt.',
+        'To move stock, choose Transfer in the source row, enter the destination and quantities or serials, then choose Dispatch transfer. At the destination, open Branch transfers and confirm receipt when the stock arrives.',
+        'Use Inventory valuation to review stock value.',
+      ],
+    },
+  ]);
+
+  group('admin', 'Administration', [
+    branch && can(P.branchesRead, P.branchesManage) && {
+      title: 'Manage branch locations',
+      keywords: 'map address',
+      steps: [full ? 'Open Branches and choose Add branch or edit an existing location.' : 'Open Branches and edit your assigned location.', 'Check the address and map preview in the drawer before saving.'],
+    },
+    can(P.deliveryZonesRead, P.deliveryZonesManage) && {
+      title: 'Update delivery rates and gateways',
+      keywords: 'shipping fee Cavite coordinates',
+      steps: ['In Delivery zones, check the fees for each product type and choose Save delivery rates after editing.', 'Use Add gateway or Edit to set the coordinates. Verify a non-expressway crossing before activating a gateway.'],
+    },
+    can(P.rolesRead, P.rolesManage) && {
+      title: 'Manage roles and permissions',
+      keywords: 'RBAC access',
+      steps: ['In Roles, choose New role, enter the role information and select permissions. Choose Create role.', 'Use Edit for an existing role. Review the affected users before choosing Save changes. System roles have restrictions.'],
+    },
+    can(P.usersRead, P.usersManage) && {
+      title: 'Assign user access',
+      keywords: 'role branch staff',
+      steps: ['Open Users and find the account. Check its current role before changing access.', 'Assign a branch where required. On-call technicians work across branches on assigned appointments.'],
+    },
+    can(P.auditLogsRead) && {
+      title: 'Review audit logs',
+      keywords: 'security history',
+      steps: ['Open Audit Logs and filter the entries.', 'Open a matching entry to review the recorded changes.',
+        ...(full ? ['Delete selected removes only the checked entries. Clear all logs removes the entire log. Check the scope before confirming.'] : []),
+      ],
+    },
+    full && {
+      title: 'Change the checkout phone verification setting',
+      keywords: 'sms otp settings',
+      steps: ['In Settings, choose Checkout and find Phone verification.', 'Set Require phone verification at checkout, then choose Save checkout setting. If disabled, staff verify the number before confirming online orders.'],
+    },
+  ]);
+  return topics;
+}

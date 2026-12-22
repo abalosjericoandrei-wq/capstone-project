@@ -1,22 +1,19 @@
 const PRODUCT_CARDS = ['first', 'second', 'third'] as const;
-const FILTERS = ['search', 'branch', 'stock', 'sort'] as const;
+const FILTERS = ['search', 'branch', 'stock'] as const;
 
 export function ShopCatalogSkeleton({ showHero = true, showFilters = true }: { showHero?: boolean; showFilters?: boolean }) {
   return (
     <div
-      className={showHero ? 'mx-auto max-w-7xl space-y-8' : 'space-y-8'}
+      id={showHero ? "shop-catalog" : undefined}
+      className={showHero ? 'mx-auto max-w-7xl space-y-4' : 'space-y-4'}
       role="status"
       aria-label="Loading shop catalog"
       aria-busy="true"
     >
       {showHero && (
-        <header className="space-y-3 rounded-2xl bg-[#264653] px-5 py-12 sm:px-10 md:py-16">
-          <div className="h-3 w-48 animate-pulse rounded bg-white/30" />
-          <div className="h-10 w-3/4 max-w-2xl animate-pulse rounded bg-white/30 sm:h-14" />
-          <div className="space-y-2">
-            <div className="h-4 w-full max-w-2xl animate-pulse rounded bg-white/20" />
-            <div className="h-4 w-4/5 max-w-xl animate-pulse rounded bg-white/20" />
-          </div>
+        <header className="space-y-2">
+          <div className="h-10 w-3/4 max-w-md animate-pulse rounded bg-muted" />
+          <div className="h-5 w-full max-w-2xl animate-pulse rounded bg-muted" />
         </header>
       )}
 
@@ -41,7 +38,7 @@ export function ShopCatalogSkeleton({ showHero = true, showFilters = true }: { s
             </div>
             <div className="h-5 w-16 animate-pulse rounded bg-muted" />
           </div>}
-          <div className="grid gap-4 min-[321px]:max-[768px]:grid-cols-2 min-[321px]:max-[768px]:gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
             {PRODUCT_CARDS.map((card) => (
               <article key={card} className="overflow-hidden rounded-xl border bg-card min-[321px]:max-[768px]:rounded-lg">
                 <div className="aspect-[4/3] animate-pulse bg-muted" />

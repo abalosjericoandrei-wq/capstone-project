@@ -2,55 +2,46 @@
 
 import dynamic from 'next/dynamic';
 
-import { useRef, useState } from "react";
-import { MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Plus, Search } from "lucide-react";
 import { CatalogThumbnail } from "@/components/admin/commerce/CatalogThumbnail";
 import { ProductCategoryManager } from "@/components/admin/commerce/ProductCategoryManager";
 import { ProductSubcategoryManager } from "@/components/admin/commerce/ProductSubcategoryManager";
 import { Button } from "@/components/ui/Button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/DropdownMenu";
+import { AdminTable, AdminTableRow, TableAction } from "../AdminTable";
+import { ProductStatus, productPageSize } from "./ProductTable";
+import { TablePagination } from "@/components/ui/TablePagination";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
-import type { AdminCatalogProduct, AdminCatalogVariant } from "@/data/commerce/admin-queries";
+import type { AdminCatalogProduct } from "@/data/commerce/admin-queries";
 import type { Database } from "@/types/database";
 
 type Category = Database["public"]["Tables"]["product_categories"]["Row"];
 type Subcategory = Database["public"]["Tables"]["product_subcategories"]["Row"];
 
-type CatalogModal = { kind: "product"; product: AdminCatalogProduct } | null;
-
 const ProductEditor = dynamic(() => import('./ProductEditor').then((module) => module.ProductEditor));
 
 export function ProductCatalogTab({
   products,
-  variants,
   categories,
   subcategories,
   canManageProducts,
   onCreateProduct,
 }: {
   products: AdminCatalogProduct[];
-  variants: AdminCatalogVariant[];
   categories: Category[];
   subcategories: Subcategory[];
   canManageProducts: boolean;
   onCreateProduct: () => void;
 }) {
-  const [modal, setModal] = useState<CatalogModal>(null);
+  const [editing, setEditing] = useState<AdminCatalogProduct | null>(null);
+  const [page, setPage] = useState(1);
   const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [subcategoryManagerOpen, setSubcategoryManagerOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const closeModal = () => setModal(null);
-  const catalogActionsRef = useRef<HTMLButtonElement>(null);
-  const openAfterMenu = useRef<(() => void) | null>(null);
+  const closeModal = () => setEditing(null);
   const categoryById = new Map(
     categories.map((category) => [category.id, category]),
   );
@@ -73,200 +64,86 @@ export function ProductCatalogTab({
     return matchesCategory && matchesSearch;
   });
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Product catalog</h2>
-        {canManageProducts && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              <ProductCategoryManager
-                categories={categories}
-                open={categoryManagerOpen}
-                onOpenChange={setCategoryManagerOpen}
-              />
-              <ProductSubcategoryManager
-                categories={categories}
-                subcategories={subcategories}
-                open={subcategoryManagerOpen}
-                onOpenChange={setSubcategoryManagerOpen}
-              />
-              <Button type="button" size="sm" className="hidden sm:inline-flex" onClick={onCreateProduct}>
-                <Plus className="mr-1 size-4" aria-hidden="true" />
-                Create product
-              </Button>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  className="h-11 w-11 sm:hidden"
-                  ref={catalogActionsRef}
-                  aria-label="Product catalog actions"
-                >
-                  <MoreVertical className="size-5" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-56"
-                onCloseAutoFocus={(event) => {
-                  const openDialog = openAfterMenu.current;
-                  openAfterMenu.current = null;
-                  if (!openDialog) return;
-                  event.preventDefault();
-                  catalogActionsRef.current?.focus();
-                  openDialog();
-                }}
-              >
-                <DropdownMenuItem
-                  className="min-h-11 cursor-pointer"
-                  onSelect={() => { openAfterMenu.current = () => setCategoryManagerOpen(true); }}
-                >
-                  Manage main categories
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="min-h-11 cursor-pointer"
-                  onSelect={() => { openAfterMenu.current = () => setSubcategoryManagerOpen(true); }}
-                >
-                  Manage subcategories
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="min-h-11 cursor-pointer"
-                  onSelect={() => { openAfterMenu.current = onCreateProduct; }}
-                >
-                  <Plus className="mr-2 size-4" aria-hidden="true" />
-                  Create product
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>
-        )}
-      </div>
+  const total = filteredProducts.length;
+  const current = Math.min(page, Math.max(1, Math.ceil(total / productPageSize)));
+  const start = (current - 1) * productPageSize;
 
-      {!products.length ? (
-        <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
-          No products have been added yet.
-        </p>
-      ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.4fr)]">
-            <Input
-              label="Search products"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, slug, or subcategory"
-              leadingIcon={<Search className="size-4" aria-hidden="true" />}
-            />
-            <Select
-              label="Category"
-              value={categoryFilter}
-              onValueChange={(value) => setCategoryFilter(value)}
-            >
-              <option value="all">All categories</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Product catalog</h2>
+        {canManageProducts && (
+          <div className="flex flex-wrap gap-2">
+            <ProductCategoryManager categories={categories}
+              open={categoryManagerOpen} onOpenChange={setCategoryManagerOpen} />
+            <ProductSubcategoryManager categories={categories} subcategories={subcategories}
+              open={subcategoryManagerOpen} onOpenChange={setSubcategoryManagerOpen} />
+            <Button type="button" size="sm" onClick={onCreateProduct}>
+              <Plus className="mr-1 size-4" aria-hidden="true" />
+              Create product
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            Showing {filteredProducts.length} of {products.length} products
-          </p>
-          {filteredProducts.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredProducts.map((product) => {
-                const variantCount = variants.filter(
-                  (variant) => variant.product_id === product.id,
-                ).length;
-                const categoryName =
-                  categoryById.get(product.category_id)?.name ??
-                  "Uncategorized";
-                return (
-                  <article
-                    key={product.id}
-                    className="rounded-xl border bg-card p-4 sm:p-5"
-                  >
-                    <header className="flex items-start justify-between gap-3">
-                      <CatalogThumbnail src={product.imageUrl} size={64} />
-                      <div className="min-w-0 flex-1 wrap-anywhere">
-                        <h3 className="font-semibold">{product.name}</h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          /{product.slug} · {categoryName} ·{" "}
-                          {product.active ? "Active" : "Inactive"}
-                          {product.is_demo && " · sample"}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {product.subcategory_id
-                            ? (subcategoryById.get(product.subcategory_id)
-                                ?.name ?? "No subcategory")
-                            : "No subcategory"}
-                        </p>
-                        <p className="mt-2 text-sm font-medium text-muted-foreground">
-                          {variantCount}{" "}
-                          {variantCount === 1 ? "variant" : "variants"}
-                        </p>
-                      </div>
-                      {canManageProducts && (
-                        <details className="relative shrink-0">
-                          <summary
-                            aria-label={`Actions for ${product.name}`}
-                            className="flex min-h-11 min-w-11 list-none cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
-                          >
-                            <MoreVertical
-                              className="size-5"
-                              aria-hidden="true"
-                            />
-                          </summary>
-                          <div className="absolute right-0 top-full z-20 mt-2 w-35 p-1 text-sm rounded-lg border bg-card shadow-lg">
-                            <button
-                              type="button"
-                              className="flex min-h-11 min-w-11 w-full items-center gap-2 rounded-md px-3 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              onClick={(event) => {
-                                const menu = event.currentTarget.closest("details");
-                                menu?.querySelector("summary")?.focus();
-                                menu?.removeAttribute("open");
-                                setModal({ kind: "product", product });
-                              }}
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                              Edit product
-                            </button>
-                          </div>
-                        </details>
-                      )}
-                    </header>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-              No products match this search and category.
-            </p>
-          )}
-        </div>
+        )}
+      </header>
+      <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[1fr_minmax(12rem,30%)] sm:p-4">
+        <Input label="Search products" type="search" value={search}
+          onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+          placeholder="Name, slug, or subcategory"
+          leadingIcon={<Search className="size-4" aria-hidden="true" />} />
+        <Select label="Category" value={categoryFilter}
+          onValueChange={(value) => { setCategoryFilter(value); setPage(1); }}>
+          <option value="all">All categories</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>{category.name}</option>
+          ))}
+        </Select>
+      </div>
+      <AdminTable label="Product catalog"
+        columns={["Product", "Category", "Variants", "Status", ...(canManageProducts ? ["Actions"] : [])]}
+        empty={!products.length ? "No products have been added yet."
+          : !total ? "No products match this search and category." : undefined}>
+        {filteredProducts.slice(start, start + productPageSize).map((product) => (
+          <AdminTableRow key={product.id}>
+            <td className="col-span-full">
+              <div className="flex items-center gap-3">
+                <CatalogThumbnail src={product.imageUrl} size={40} />
+                <div className="min-w-0 wrap-anywhere">
+                  {product.name}
+                  <p className="text-xs text-muted-foreground">/{product.slug}{product.is_demo && " (sample)"}</p>
+                </div>
+              </div>
+            </td>
+            <td>
+              {categoryById.get(product.category_id)?.name ?? "Uncategorized"}
+              <p className="text-xs text-muted-foreground">
+                {(product.subcategory_id && subcategoryById.get(product.subcategory_id)?.name) ?? "No subcategory"}
+              </p>
+            </td>
+            <td className="tabular-nums">
+              {product.variantCount}
+              <span className="lg:hidden">{product.variantCount === 1 ? " variant" : " variants"}</span>
+            </td>
+            <td>
+              <ProductStatus positive={product.active}>{product.active ? "Active" : "Inactive"}</ProductStatus>
+            </td>
+            {canManageProducts && (
+              <td className="text-right sm:max-lg:col-span-full">
+                <TableAction aria-label={"Edit " + product.name} aria-haspopup="dialog" onClick={() => setEditing(product)}>
+                  <Pencil className="mr-2 size-4" aria-hidden="true" />Edit
+                </TableAction>
+              </td>
+            )}
+          </AdminTableRow>
+        ))}
+      </AdminTable>
+      {total > 0 && (
+        <TablePagination page={current} pageSize={productPageSize} total={total} itemName="product" onPageChange={setPage} />
       )}
-      <Modal
-        open={modal !== null}
-        title="Edit product"
-        size="wide"
-        onClose={closeModal}
-      >
-        {modal?.kind === "product" ? (
-          <ProductEditor
-            key={modal.product.id}
-            product={modal.product}
-            categories={categories}
-            subcategories={subcategories}
-            onCancel={closeModal}
-            onSaved={closeModal}
-          />
-        ) : null}
+      <Modal open={editing !== null} title="Edit product" placement="right" onClose={closeModal}>
+        {editing && (
+          <ProductEditor key={editing.id} product={editing} categories={categories}
+            subcategories={subcategories} onCancel={closeModal} onSaved={closeModal} />
+        )}
       </Modal>
     </div>
   );

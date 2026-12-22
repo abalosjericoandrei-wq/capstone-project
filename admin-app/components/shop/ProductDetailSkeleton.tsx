@@ -6,9 +6,7 @@ export function ProductDetailSkeleton() {
       aria-label="Loading product details"
       aria-busy="true"
     >
-      <div className="rounded-xl border bg-card p-3">
-        <div className="aspect-[4/3] animate-pulse rounded-lg bg-muted" />
-      </div>
+      <div className="aspect-[4/3] animate-pulse rounded-xl bg-muted" />
       <div className="space-y-5">
         <header className="space-y-3">
           <div className="h-4 w-40 animate-pulse rounded bg-muted" />

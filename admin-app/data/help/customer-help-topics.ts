@@ -20,8 +20,9 @@ export const customerHelpTopics = [
         keywords: 'shop search filters variant color model stock',
         steps: [
           'Open Shop and select a product. Choose a Store branch, then choose an available Variant.',
-          'Click Add to cart. Open the shopping cart to review your items or use the Increase quantity and Decrease quantity controls to change quantities.',
-          'Maximum available quantity in cart means the branch cannot supply another unit. If you choose a different branch for the same variant, Move to this branch and add one moves the whole cart line when the new branch can supply it.',
+          'Choose Add to Cart. Open the shopping cart to review your items or use the Increase quantity and Decrease quantity controls to change quantities.',
+          'If you see Maximum available quantity in cart, the branch has no more of that variant to add.',
+          'Each order comes from one branch. If you switch branches, choose Keep current cart to keep your items or Replace cart to start over with the new item.',
         ],
       },
     ],
@@ -35,18 +36,26 @@ export const customerHelpTopics = [
         keywords: 'shipping address fee branch fulfillment cash',
         steps: [
           'Open your cart and click Continue to checkout. Sign in if prompted.',
-          'Choose Pick up at store and select a Pickup branch, or choose Delivery and select a Delivery zone. For delivery, fill in your address and check the delivery fee in the order summary.',
-          'For pickup orders with an e-bike reservation fee, Online payment collects the reservation amount and the balance is due at the store. Cash is unavailable for those orders. When no pickup reservation applies, Online payment collects the full total.',
+          'Choose Pick up at store and check the Pickup branch. For Delivery, enter your address, confirm the location on the map and check the delivery fee.',
+          'Choose an available payment method. For online delivery payments, pay the full amount.',
           'Review the checkout policies, give the required consent, and click Place order when the required details are complete.',
         ],
       },
       {
-        title: 'How does Home Credit work?',
-        keywords: 'installment financing downpayment payment account pickup',
+        title: 'Can I pay a reservation fee instead of the full price?',
+        keywords: 'pickup deposit online cash card remaining balance',
         steps: [
-          'Choose Pick up at store and select Home Credit (store pickup) under Payment method.',
-          'Complete the installment application at the store. If your order shows a Home Credit downpayment due online, choose a payment platform and Payment account at checkout.',
-          'After placing the order, follow the payment instructions and submit proof within one hour if a downpayment is due.',
+          'For eligible e-bike pickups, select an online payment method. Under Amount to pay online, choose Pay reservation fee or Pay in full.',
+          'If you pay only the reservation fee, settle the remaining balance at the store. Cash is unavailable at checkout for pickups with a reservation fee.',
+          'If you select a store card option, pay at the pickup branch using its card terminal.',
+        ],
+      },
+      {
+        title: 'How does Home Credit work?',
+        keywords: 'installment financing downpayment pickup',
+        steps: [
+          'For an e-bike order, choose Pick up at store and select Home Credit (store pickup) under Payment method.',
+          'Complete the application and pay any downpayment in person at your pickup branch.',
         ],
       },
     ],
@@ -59,17 +68,18 @@ export const customerHelpTopics = [
         title: 'How do I verify my phone number?',
         keywords: 'sms otp text message mobile resend cooldown',
         steps: [
-          'Enter your Philippine mobile number under Contact number and click Send verification code if SMS verification is required.',
-          'Enter the 6-digit verification code and click Verify number. The code expires after five minutes. Wait at least 60 seconds before selecting Send another code. You can request up to three codes in 15 minutes.',
+          'Enter your Philippine mobile number under Contact number and choose Verify if prompted. Check the number and select Send Code.',
+          'Enter the six-digit code and select Verify Code. If it does not arrive, wait for the countdown and choose Resend code.',
           'When SMS verification is turned off, staff verify your number before they confirm your order.',
         ],
       },
       {
         title: 'When do I need to upload a valid ID?',
-        keywords: 'identification documents e-bike file photo',
+        keywords: 'identification documents e-bike file photo selfie camera',
         steps: [
           'For an e-bike order, open Valid ID document(s) at checkout. Add at least one and up to five clear ID images.',
-          'Use JPG, PNG, or WebP files. Staff will review the documents before confirming the order.',
+          'Use JPG, PNG or WebP images up to 5 MB each. Make sure the name and portrait are clear.',
+          'Choose Start selfie camera and allow camera access. Position your face inside the oval and capture a live selfie. Staff review the images before confirming the order.',
         ],
       },
     ],
@@ -84,16 +94,24 @@ export const customerHelpTopics = [
         steps: [
           'After you place an order that requires online payment, follow the instructions on the payment page. You can return to it through Complete payment in Orders.',
           'Pay the exact amount shown. Upload a JPG, PNG, or WebP image up to 5 MB and add a Payment reference (optional) if you have one.',
-          'Click Submit payment proof within one hour of placing the order. The payment page displays the time remaining.',
+          'Choose Upload proof within one hour of placing the order. Check the countdown on the payment page. If your proof is rejected, follow the instructions and choose Replace proof when available.',
         ],
       },
       {
         title: 'Where are my orders and receipts?',
         keywords: 'order history tracking status invoice print older orders',
         steps: [
-          'Open Orders and choose Load older orders if the order is further back in your history.',
+          'Sign in and open Orders. Choose View details to check an order or Load older orders to see more of your history.',
           'Awaiting payment means proof is still due. Awaiting confirmation means staff still need to confirm your order. Other badges include Confirmed, Completed, Cancelled, and Expired.',
           'On a completed order, choose View / Print Receipt.',
+        ],
+      },
+      {
+        title: 'What if I need to cancel an order?',
+        keywords: 'order cancellation refund deposit reservation downpayment',
+        steps: [
+          'Sign in and open Orders. Check View details for the order number and current status. Contact the store through Chat with us to ask about cancellation.',
+          'If the order is cancelled after you paid a reservation fee or downpayment, contact the assigned branch or store directly about your refund.',
         ],
       },
     ],
@@ -106,10 +124,10 @@ export const customerHelpTopics = [
         title: 'How do I book a service appointment?',
         keywords: 'repair maintenance technician slots service hours closures',
         steps: [
-          'Open Appointments and choose Book service. Select a Service branch and Service type, then choose Branch visit or Home service.',
+          'Sign in, open Appointments and choose Book service. Select a Service branch and Service type, then choose Branch visit or Home service.',
           'Choose a date and time. The available slots reflect branch hours and closures. For Home service, enter the requested address.',
           'Enter your Contact number, Product / E-bike name, and Serial number if you have it. If you see Use a purchased or previously serviced bike, select your bike to fill in its details.',
-          'Describe the issue and click Send appointment request. Staff will confirm the schedule and any home-service availability or travel charge.',
+          'Describe the issue under What needs attention? and choose Send appointment request. Staff will confirm the schedule and any home-service availability or travel charge.',
         ],
       },
       {
@@ -131,7 +149,7 @@ export const customerHelpTopics = [
         ],
       },
       {
-        title: 'How do I request a cancellation?',
+        title: 'How do I request an appointment cancellation?',
         keywords: 'cancel booking appointment subject reason',
         steps: [
           'In Appointments, find the eligible appointment and look for Request cancellation.',
@@ -148,7 +166,7 @@ export const customerHelpTopics = [
         title: 'How do I start or recover a support chat?',
         keywords: 'live help contact message email verification guest browser',
         steps: [
-          'Click Chat with us to open /chat. If you are signed in, use your account conversation.',
+          'Choose Chat with us under Need more help? to open support chat. If you are signed in, use your account conversation.',
           'As a guest, enter your name, choose Email or Phone, and click Start chat.',
           'For Email, enter the six-digit Recovery code and choose Verify and continue. Use the same email to recover the conversation on another device. The code expires after ten minutes.',
           'For Phone, return to Chat with us in the same browser. Phone guest chats stay in the browser where they were started.',

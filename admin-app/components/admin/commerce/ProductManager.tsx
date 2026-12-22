@@ -148,7 +148,6 @@ export function ProductManager({
         {selectedTab === "catalog" && (
           <ProductCatalogTab
             products={products}
-            variants={variants}
             categories={categories}
             subcategories={subcategories}
             canManageProducts={canManageProducts}
@@ -235,7 +234,7 @@ export function ProductManager({
       <Modal
         open={createModalOpen}
         title="Create product"
-        size="wide"
+        placement="right"
         onClose={() => setCreateModalOpen(false)}
       >
         {createModalOpen && (

@@ -107,6 +107,12 @@ html {
   background: var(--background);
 }
 
+@media (width < 360px) {
+  html:has(#storefront-content) {
+    min-width: 0;
+  }
+}
+
 html body[data-scroll-locked] {
   margin-right: 0 !important;
   padding-right: 0 !important;

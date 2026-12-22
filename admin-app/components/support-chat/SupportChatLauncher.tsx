@@ -101,7 +101,7 @@ export function SupportChatLauncher() {
   return createPortal(
     <div
       ref={launcherRef}
-      className={`fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:right-6 lg:bottom-6 ${overFooter && !open ? 'invisible focus-within:visible' : ''}`}
+      className={`fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 lg:right-6 [@media(width>768px)]:bottom-6 ${overFooter && !open ? 'invisible focus-within:visible' : ''}`}
     >
       <DropdownMenu open={open} onOpenChange={toggleChannels} modal={false}>
         <DropdownMenuTrigger asChild>

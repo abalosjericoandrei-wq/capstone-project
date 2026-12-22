@@ -9,7 +9,7 @@ export function AdminDeliveryZonesView() {
   const profile = useVerifiedAdminProfile();
   if (!profile || !(hasPermission(profile, PERMISSIONS.deliveryZonesRead))) return null;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <header>
         <AdminPageHeader eyebrow="Locations & Delivery" title="Delivery zones" subtitle="Manage delivery rates and Cavite border crossings used to calculate checkout fees." />
       </header>

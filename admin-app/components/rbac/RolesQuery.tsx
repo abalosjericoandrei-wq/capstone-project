@@ -1,6 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import { useRef, useState, type MouseEvent } from 'react';
+import { RoleDrawer } from './RoleDrawer';
+import { RoleDetailView } from './RoleDetailView';
+import { NewRoleQuery } from './NewRoleQuery';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { EmptyState } from '@/components/layout/EmptyState';
 import { RolesLoadingSkeleton } from '@/components/rbac/RolesLoadingSkeleton';
@@ -18,6 +21,12 @@ export function RolesQuery({
   userId: string;
   canManage: boolean;
 }) {
+  const [selection, setSelection] = useState<{ id?: string; title: string }>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  function open(event: MouseEvent<HTMLButtonElement>, title: string, id?: string) {
+    trigger.current = event.currentTarget;
+    setSelection({ title, id });
+  }
   const query = useAdminRolesQuery(userId, canManage);
 
   if (!query.data && query.isPending) {
@@ -46,13 +55,12 @@ export function RolesQuery({
     <div className="space-y-6">
       {query.data.canManage && (
         <div className="flex justify-end">
-          <Link prefetch={true}
-            href="/admin/roles/new"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          <button type="button" aria-haspopup="dialog" onClick={event => open(event, "New role")}
+            className="cursor-pointer inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             New role
-          </Link>
+          </button>
         </div>
       )}
 
@@ -76,8 +84,17 @@ export function RolesQuery({
       ) : (
         <RolesTable
           roles={query.data.roles}
+          onOpen={open}
           canManage={query.data.canManage}
         />
+      )}
+      {selection && (selection.id || (canManage && query.data.canManage)) && (
+        <RoleDrawer title={selection.title} onClose={() => {
+          setSelection(undefined);
+          requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+        }}>
+          {selection.id ? <RoleDetailView roleId={selection.id} /> : <NewRoleQuery userId={userId} />}
+        </RoleDrawer>
       )}
     </div>
   );

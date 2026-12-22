@@ -1,6 +1,8 @@
 "use client";
 
 import type { ShopCatalogPage } from "@/data/commerce/catalog";
+import { Modal } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
@@ -16,22 +18,9 @@ import { ShopCatalogSkeleton } from "@/components/shop/ShopCatalogSkeleton";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { useShopFilters } from "@/components/shop/ShopFiltersContext";
 import { Button } from "@/components/ui/Button";
-import {
-  ShopFiltersPanel,
-  type ShopSort,
-} from "@/components/shop/ShopFiltersPanel";
+import { CategoryOptions, ShopFiltersPanel } from "@/components/shop/ShopFiltersPanel";
 
-const stickyControlsClassName =
-  "sticky top-[var(--catalog-header-height,93px)] group-data-[near-page-end]/catalog:invisible group-data-[near-page-end]/catalog:pointer-events-none group-data-[near-page-end]/catalog:opacity-0 transition-[opacity,visibility] duration-200 motion-reduce:transition-none";
-
-type CatalogParam =
-  | "q"
-  | "category"
-  | "subcategory"
-  | "branch"
-  | "inStock"
-  | "sort"
-  | "page";
+type CatalogParam = "q" | "category" | "subcategory" | "branch" | "inStock" | "sort" | "page";
 
 function updateCatalogUrl(
   changes: Partial<Record<CatalogParam, string | null>>,
@@ -48,42 +37,6 @@ function updateCatalogUrl(
   else window.history.pushState(null, "", url);
 }
 
-function CategoryPills({
-  label,
-  options,
-  selected,
-  onSelect,
-  className = "",
-}: {
-  label: string;
-  options: [string | null, string][];
-  selected: string | null;
-  onSelect: (id: string | null) => void;
-  className?: string;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={`flex max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap p-1 `}
-    >
-      {options.map(([id, name]) => (
-        <Button
-          key={id ?? "all"}
-          type="button"
-          size="none"
-          variant={selected === id ? "default" : "outline"}
-          aria-pressed={selected === id}
-          className={`shrink-0 rounded-md ${className}`}
-          onClick={() => onSelect(id)}
-        >
-          {name}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
 export function ShopProductBrowser({
   branches,
   initialData,
@@ -91,11 +44,12 @@ export function ShopProductBrowser({
   branches: { id: string; name: string }[];
   initialData?: ShopCatalogPage;
 }) {
-  const {
-    open: filtersOpen,
-    popoverRoot: filterPopoverRoot,
-    close: closeFilters,
-  } = useShopFilters();
+  const { open, popoverRoot, close } = useShopFilters();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  function closeFilters() {
+    setSheetOpen(false);
+    close();
+  }
   const params = useSearchParams();
   const committedSearch = params.get("q")?.trim().slice(0, 120) ?? "";
   const [draft, setDraft] = useState({
@@ -155,43 +109,6 @@ export function ShopProductBrowser({
   );
   const catalogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const header = document.getElementById("storefront-header");
-    const catalog = catalogRef.current;
-    if (!header || !catalog) return;
-
-    const updateHeaderHeight = () => {
-      catalog.style.setProperty(
-        "--catalog-header-height",
-        `${header.getBoundingClientRect().height}px`,
-      );
-    };
-    const updatePageEnd = () => {
-      const lastScrollPosition =
-        document.documentElement.scrollHeight - window.innerHeight;
-      catalog.toggleAttribute(
-        "data-near-page-end",
-        lastScrollPosition > 0 && lastScrollPosition - window.scrollY <= 32,
-      );
-    };
-
-    updateHeaderHeight();
-    updatePageEnd();
-    const observer = new ResizeObserver(() => {
-      updateHeaderHeight();
-      updatePageEnd();
-    });
-    observer.observe(header, { box: "border-box" });
-    observer.observe(document.body);
-    window.addEventListener("scroll", updatePageEnd, { passive: true });
-    window.addEventListener("resize", updatePageEnd);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("scroll", updatePageEnd);
-      window.removeEventListener("resize", updatePageEnd);
-    };
-  }, []);
-
   const resultsHeadingRef = useRef<HTMLDivElement>(null);
   const facets = query.data?.facets ?? initialData?.facets ?? [];
   const categories = [
@@ -222,7 +139,7 @@ export function ShopProductBrowser({
   function applyFilter(changes: Partial<Record<CatalogParam, string | null>>) {
     catalogRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     updateCatalogUrl(changes);
-    closeFilters();
+    if (sheetOpen || open) return;
     resultsHeadingRef.current?.focus({ preventScroll: true });
   }
 
@@ -230,7 +147,7 @@ export function ShopProductBrowser({
     setDraft({ urlSearch: committedSearch, value: "" });
     applyFilter({
       q: null,
-      category: "all",
+      category: null,
       subcategory: null,
       branch: null,
       inStock: null,
@@ -251,78 +168,44 @@ export function ShopProductBrowser({
     inStockOnly: filters.inStock,
     onInStockChange: (value: boolean) =>
       applyFilter({ inStock: value ? "1" : null }),
-    sort: filters.sort,
-    onSortChange: (value: ShopSort) =>
-      applyFilter({ sort: value === "featured" ? null : value }),
+    onClear: clearFilters,
     search: draft.value,
     onSearchChange: (value: string) =>
       setDraft({ urlSearch: committedSearch, value: value.slice(0, 120) }),
   };
+  const catalogQuery = Object.fromEntries(
+    [...params].filter(([key]) => ["q", "category", "subcategory", "sort", "page", "inStock"].includes(key)),
+  );
   const selectedCategory = categories.find(([id]) => id === filters.category);
 
   return (
-    <div
-      ref={catalogRef}
-      className="group/catalog scroll-mt-[var(--catalog-header-height,93px)]"
-    >
-      <div className="flex flex-col items-start lg:flex-row lg:gap-8">
-        <div className="hidden lg:block lg:w-60 lg:shrink-0 lg:self-stretch">
-          <ShopFiltersPanel
-            idPrefix="shop-desktop"
-            {...filterPanelProps}
-            className={`h-fit ${stickyControlsClassName}`}
-          />
-        </div>
-
-        <section aria-label="Products" className="w-full min-w-0 lg:flex-1">
-          <div
-            className={`z-20 space-y-1 bg-background py-2 ${stickyControlsClassName}`}
-          >
-            <div
-              ref={resultsHeadingRef}
-              tabIndex={-1}
-              aria-labelledby="catalog-products-heading"
-              className="flex items-end justify-between gap-3 focus:outline-none"
-            >
-              <div>
-                <h2
-                  id="catalog-products-heading"
-                  className="text-xl font-semibold tracking-tight"
-                >
-                  Products
-                </h2>
-              </div>
-              <p className="text-xs text-muted-foreground" aria-live="polite">
-                {loading
-                  ? "Loading products..."
-                  : query.data && `${total} ${total === 1 ? "item" : "items"}`}
-              </p>
-            </div>
-            <div className="space-y-2">
-              <CategoryPills
-                className="px-3 rounded-xl"
-                label="Categories"
-                options={[...categories, [null, "All"]]}
-                selected={filters.category}
-                onSelect={(category) =>
-                  applyFilter({
-                    category: category ?? "all",
-                    subcategory: null,
-                  })
-                }
-              />
-              {selectedCategory && subcategories.length > 0 && (
-                <CategoryPills
-                  className="text-xs px-4 rounded-full"
-                  label={selectedCategory[1] + " subcategories"}
-                  options={[
-                    [null, "All " + selectedCategory[1]],
-                    ...subcategories,
-                  ]}
-                  selected={filters.subcategory}
-                  onSelect={(subcategory) => applyFilter({ subcategory })}
-                />
-              )}
+    <div ref={catalogRef} className="min-w-0 scroll-mt-28 space-y-4">
+      <CategoryOptions tabs label="Categories" options={[...categories, [null, "All"]]}
+        selected={filters.category}
+        onSelect={(category) => applyFilter({ category: category ?? "all", subcategory: null })} />
+      <div className="grid grid-cols-1 items-start lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
+        <ShopFiltersPanel idPrefix="shop-desktop" {...filterPanelProps} />
+        <section aria-label="Products" className="min-w-0 space-y-3">
+          {selectedCategory && subcategories.length > 0 && (
+            <CategoryOptions label={selectedCategory[1] + " subcategories"}
+              options={[[null, "All " + selectedCategory[1]], ...subcategories]}
+              selected={filters.subcategory}
+              onSelect={(subcategory) => applyFilter({ subcategory })} />
+          )}
+          <div ref={resultsHeadingRef} tabIndex={-1}
+            className="flex scroll-mt-28 flex-wrap items-center justify-between gap-2 focus:outline-none">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {loading ? "Loading…" : query.data && `${total} ${total === 1 ? "product" : "products"}`}
+            </p>
+            <div className="ml-auto flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-10 lg:hidden"
+                aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>Filters</Button>
+              <Select aria-label="Sort" className="h-10 py-1 text-sm" value={filters.sort}
+                onValueChange={(value) => applyFilter({ sort: value === "featured" ? null : value })}>
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low to high</option>
+                <option value="price-desc">Price: High to low</option>
+              </Select>
             </div>
           </div>
           {query.isError && (
@@ -347,12 +230,13 @@ export function ShopProductBrowser({
           {loading ? (
             <ShopCatalogSkeleton showHero={false} showFilters={false} />
           ) : products.length ? (
-            <div className="grid gap-4 min-[321px]:max-[768px]:grid-cols-2 min-[321px]:max-[768px]:gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {products.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   compactOnNarrow
+                  catalogQuery={catalogQuery}
                   stockBranchName={selectedBranch?.name}
                   stockBranchId={selectedBranch?.id}
                 />
@@ -387,37 +271,25 @@ export function ShopProductBrowser({
           aria-label="Catalog pages"
           className="mt-6 flex flex-wrap items-center justify-between gap-2 lg:ml-68"
         >
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={filters.page === 1}
-            onClick={() => goToPage(filters.page - 1)}
-          >
+          <Button variant="outline" disabled={filters.page === 1} onClick={() => goToPage(filters.page - 1)}>
             Previous
           </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {filters.page} of {pageCount}
-          </span>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={filters.page >= pageCount}
-            onClick={() => goToPage(filters.page + 1)}
-          >
+          <span className="text-sm text-muted-foreground">Page {filters.page} of {pageCount}</span>
+          <Button variant="outline" disabled={filters.page >= pageCount} onClick={() => goToPage(filters.page + 1)}>
             Next
           </Button>
         </nav>
       )}
-      {filtersOpen &&
-        filterPopoverRoot &&
-        createPortal(
-          <ShopFiltersPanel
-            idPrefix="shop-mobile"
-            {...filterPanelProps}
-            className="max-h-[calc(100dvh-6rem)] overflow-y-auto shadow-xl"
-          />,
-          filterPopoverRoot,
-        )}
+      {(sheetOpen || open) && popoverRoot && createPortal(
+        <Modal open placement="bottom" title="Filters" onClose={closeFilters}
+          footer={<div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="link" onClick={clearFilters}>Clear filters</Button>
+            <Button type="button" onClick={closeFilters}>View products</Button>
+          </div>}>
+          <ShopFiltersPanel idPrefix="shop-mobile" {...filterPanelProps} />
+        </Modal>,
+        popoverRoot,
+      )}
     </div>
   );
 }
