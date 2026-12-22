@@ -15,7 +15,9 @@ const common = contact.extend({
   barangay:z.string().max(100),city:z.string().max(100),province:z.string().max(100),
   date, finished: date.or(z.literal('')),
 });
+const identifier = z.string().trim().max(100).regex(/^[A-Za-z0-9._/-]*$/);
 const item = z.object({
+  units: z.array(z.object({ serial:identifier, motor:identifier, handover:z.iso.date().or(z.literal('')) })).max(99).optional(),
   variant: z.string().uuid(), quantity: z.string().regex(/^[1-9]\d?$/),
   price: money, discount: money, cost: money.or(z.literal('')), serial: z.string().max(500),
 });
@@ -34,7 +36,7 @@ export function saleAmounts(items: Line[]) {
   return { total, cost: incomplete ? null : cost };
 }
 const order = common.extend({
-  kind: z.literal('order'), mode:z.enum(['pickup','delivery']), status: z.enum(['completed','cancelled']),
+  receipt:z.boolean().optional(), kind: z.literal('order'), mode:z.enum(['pickup','delivery']), status: z.enum(['completed','cancelled']),
   method: z.enum(['cash','online','home_credit']), provider: z.enum(['','gcash','bank_transfer','card']),
   paid: money, paidDate: date.or(z.literal('')), deposit: money, depositDate: date.or(z.literal('')),
   depositMethod: z.enum(['cash','other','']), financeDate: date.or(z.literal('')),
@@ -50,7 +52,7 @@ const service = common.extend({
   labor: money, partsCost: money, outcome: z.enum(['paid','unpaid','unknown','warranty_covered','no_charge']),
   method: z.enum(['','cash','online','home_credit','other']),
 });
-export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revision:z.number().int().positive()}),order,service])
+export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revision:z.number().int().positive(),receipt:z.boolean().optional(),items:z.array(item).max(99).optional()}),order,service])
   .superRefine((v,ctx) => {
     if ('id' in v) return;
     const fail = (message:string) => ctx.addIssue({code:'custom',message});
@@ -92,7 +94,7 @@ export const legacyInput = z.union([contact.extend({id:z.string().uuid(),revisio
 
 const option = z.object({id:z.string().uuid(),name:z.string()});
 export const optionsSchema = z.object({
-  cutoff:z.string().nullable(),branches:z.array(option),variants:z.array(option),
+  cutoff:z.string().nullable(),branches:z.array(option),variants:z.array(option.extend({ebike:z.boolean()})),
   staff:z.array(option.extend({branch:z.string().nullable(),technician:z.boolean(),onCall:z.boolean().default(false)})),
   customers:z.array(z.object({id:z.string().nullable(),offline:z.string().nullable(),name:z.string(),phone:z.string(),address:z.string()})),
 });

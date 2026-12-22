@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import { saveLegacy } from '@/data/actions/legacy';
 import { legacyInput, type Entry, type Options, type Line } from '@/lib/validations/legacy';
 import { addCalendarDays } from '@/lib/reports/order-sales-dates';
+import { UnitFields, identification } from './UnitFields';
 import { TransactionFields, emptyLine } from './TransactionFields';
 
 export function EntryForm({ options, kind, edit, close, saved }: {
@@ -28,7 +29,9 @@ export function EntryForm({ options, kind, edit, close, saved }: {
     make:'',model:'',serial:'',issue:'',serviceType:'',diagnosis:'',work:'',parts:'',
     labor:'',partsCost:'',outcome:'',
   });
-  const [items,setItems] = useState<Line[]>([emptyLine]);
+  const prior = original?.kind==='order' ? original : undefined;
+  const [items,setItems] = useState<Line[]>(prior?.items ?? [emptyLine]);
+  const [receipt,setReceipt] = useState(prior ? Boolean(prior.receipt) : true);
   const [selected,setSelected] = useState('');
   const [busy,setBusy] = useState(false);
   const pending = useRef(false);
@@ -58,9 +61,11 @@ export function EntryForm({ options, kind, edit, close, saved }: {
   async function submit(event:FormEvent) {
     event.preventDefault();
     if (pending.current) return;
+    const sale = {receipt,items:items.map(line=>options.variants.find(v=>v.id===line.variant)?.ebike
+      ? {...line,units:identification(line)} : line)};
     const input = legacyInput.safeParse(edit
-      ? {...values,id:edit.id,revision:edit.revision,confirmed:'yes'}
-      : {...values,kind,items,confirmed:'yes'});
+      ? {...values,...(prior?.status==='completed'?sale:{}),id:edit.id,revision:edit.revision,confirmed:'yes'}
+      : {...values,kind,...sale,confirmed:'yes'});
     if (!input.success) {
       const issue = input.error.issues[0];
       setError(issue.path.length ? 'Check the field '+issue.path.join(' / ') : issue.message);
@@ -94,6 +99,7 @@ export function EntryForm({ options, kind, edit, close, saved }: {
   return (
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
+        {!service && <h3 className="font-semibold sm:col-span-2">Order information</h3>}
         {!edit && <>
           <Input label="Original receipt or reference" required maxLength={80} value={values.reference}
             onChange={e=>set('reference',e.target.value)} />
@@ -123,6 +129,15 @@ export function EntryForm({ options, kind, edit, close, saved }: {
               <option value="pickup">Pickup</option><option value="delivery">Delivery</option>
             </>}
           </Select>
+        </>}
+        {!service && (prior?.status ?? values.status)==='completed' && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={receipt} disabled={prior?.receipt} onChange={e=>setReceipt(e.target.checked)} />
+            Use {prior?.reference ?? 'this reference'} as the original sales receipt number
+          </label>
+        )}
+        {!service && <h3 className="font-semibold sm:col-span-2">Customer information</h3>}
+        {!edit && <>
           <Select label="Customer" containerClassName="sm:col-span-2" value={selected} onValueChange={v=>{
             setSelected(v);
             const c = v ? options.customers[Number(v)] : undefined;
@@ -139,13 +154,22 @@ export function EntryForm({ options, kind, edit, close, saved }: {
           Object.entries({barangay:'Barangay',city:'City',province:'Province'}).map(([key,label])=>
             <Input key={key} label={label} required maxLength={100} value={values[key]} onChange={e=>set(key,e.target.value)} />)}
         {!edit && <TransactionFields service={service} values={values} set={set} items={items} setItems={setItems} options={options} max={max} />}
+        {prior?.status==='completed' && items.map((line,index)=>{
+          const variant=options.variants.find(v=>v.id===line.variant);
+          return variant?.ebike && <section className="space-y-2 border-t pt-3 sm:col-span-2" key={line.variant}>
+            <h3 className="font-semibold">{variant.name}</h3>
+            <UnitFields line={line} original={prior.items[index]} min={prior.date.slice(0,10)}
+              onChange={units=>setItems(items.map((item,i)=>i===index?{...item,units}:item))} />
+          </section>;
+        })}
+        {!service && <h3 className="font-semibold sm:col-span-2">Additional historical information</h3>}
         <Input label={service?'Technician notes':'Transaction notes'} containerClassName="sm:col-span-2"
           maxLength={2000} value={values.notes} onChange={e=>set('notes',e.target.value)} />
       </fieldset>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={close}>Cancel</Button>
-        <Button type="submit" disabled={busy}>{busy?'Saving?':edit?'Save correction':'Save historical record'}</Button>
+        <Button type="submit" disabled={busy}>{busy?'Saving…':edit?'Save correction':'Save historical record'}</Button>
       </div>
     </form>
   );

@@ -50,7 +50,7 @@ export function useStaffServiceAppointmentsQuery(
     queryKey: [...staffServiceAppointmentsQueryKey, userId, branch_id, is_full_access, filters],
     enabled,
     placeholderData: keepPreviousData,
-    refetchInterval: !liveConnected && !['completed', 'cancelled', 'cancelled_group', 'no_show'].includes(filters.status) ? 60_000 : false,
+    refetchInterval: !liveConnected && !['completed', 'cancelled', 'no_show'].includes(filters.status) ? 60_000 : false,
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const result = await getStaffServiceAppointmentsAction(filters);

@@ -1,4 +1,4 @@
-import { ACTIVE_TASK_STATUSES } from '@/lib/technician-task-order';
+import { ACTIVE_TASK_STATUSES, manilaDayStart } from '@/lib/technician-task-order';
 import type { createClient } from '@/data/supabase/server';
 import type { Database } from '@/types/database';
 import type { AppointmentQueueFilters, ServiceAppointmentFilters } from '@/lib/validations/service-appointments';
@@ -149,24 +149,21 @@ export async function getStaffServiceAppointments(
       query = query.order('created_at', { ascending: filters.view === 'upcoming' });
     }
     query = query.order('id');
-    const now = new Date();
-    const nowIso = now.toISOString();
+    const midnight = new Date(manilaDayStart(Date.now()));
     const conditions: string[] = [];
     if (filters.view === 'attention') {
       query = query.eq('pending_cancellations.status', 'pending');
       conditions.push(
         'status.eq.requested',
-        'and(status.eq.confirmed,scheduled_at.lt.' + nowIso + ')',
+        'and(status.eq.confirmed,scheduled_at.lt.' + midnight.toISOString() + ')',
         ...(canManage ? ['pending_cancellations.not.is.null'] : []),
       );
     } else if (filters.view === 'today') {
-      const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' }).format(now);
-      const midnight = new Date(date + 'T00:00:00+08:00');
       const tomorrow = new Date(midnight.getTime() + 86_400_000).toISOString();
       query = query.gte('updated_at', midnight.toISOString()).lt('updated_at', tomorrow);
     }
     if (filters.view === 'upcoming') query = query.eq('status', 'confirmed');
-    else if (filters.status === 'cancelled_group') query = query.in('status', ['cancelled', 'no_show']);
+    else if (filters.status === 'missed') query = query.eq('status', 'confirmed').lt('scheduled_at', midnight.toISOString());
     else if (filters.status) query = query.eq('status', filters.status);
     if (filters.branchId) query = query.eq('branch_id', filters.branchId);
     const searchCondition = appointmentSearchCondition(filters.search);

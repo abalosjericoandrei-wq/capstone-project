@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   warrantyReview: 'warranty.review',
   warrantyRevoke: 'warranty.revoke',
   warrantyReinstate: 'warranty.reinstate',
+  serviceAppointmentsNoShow: 'service_appointments.no_show',
   serviceAppointmentsWork: 'service_appointments.work',
   supportChatManage: 'support.chat.manage',
 } as const;

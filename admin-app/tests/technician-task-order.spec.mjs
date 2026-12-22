@@ -1,6 +1,6 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareTechnicianTasks, isPastConfirmedTask, technicianTaskStage } from '../lib/technician-task-order.ts';
+import { attendanceIndicator, compareTechnicianTasks, isPastConfirmedTask, technicianTaskStage } from '../lib/technician-task-order.ts';
 
 function task(id, status, day, updatedDay = day) {
   return {
@@ -24,11 +24,20 @@ test('in-service work comes first, confirmed slots sort chronologically, and rec
   ]);
 });
 
-test('only confirmed appointments with passed scheduled slots are flagged', () => {
+test('missed visits start at the next Manila midnight and exclude work already started', () => {
   const confirmed = task('confirmed', 'confirmed', 25);
   const start = Date.parse(confirmed.scheduled_at);
   assert.equal(isPastConfirmedTask(confirmed, start), false);
-  assert.equal(isPastConfirmedTask(confirmed, start + 1), true);
+  const midnight = Date.parse('2026-11-25T16:00:00Z');
+  assert.equal(isPastConfirmedTask(confirmed, start - 1), false);
+  assert.equal(isPastConfirmedTask(confirmed, start + 1), false);
+  assert.equal(attendanceIndicator(confirmed, midnight - 1), null);
+  assert.equal(attendanceIndicator(confirmed, midnight), 'Missed appointment');
+  assert.equal(attendanceIndicator({...confirmed, status:'requested'}, midnight), 'Past requested date');
+  for (const status of ['in_service','ready_for_pickup','completed','cancelled','no_show']) {
+    assert.equal(attendanceIndicator({...confirmed, status}, midnight), null);
+  }
+  assert.equal(attendanceIndicator({...confirmed,scheduled_at:'2026-11-27T01:00:00Z'}, midnight), null);
   assert.equal(isPastConfirmedTask({ ...confirmed, scheduled_at: null }, start + 1), false);
   assert.equal(isPastConfirmedTask({ ...confirmed, status: 'in_service' }, start + 1), false);
 });

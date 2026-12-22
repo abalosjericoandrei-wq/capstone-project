@@ -174,7 +174,8 @@ export type StaffAppointmentView = (typeof STAFF_APPOINTMENT_VIEWS)[number];
 
 export const serviceAppointmentFiltersSchema = z.object({
   view: z.preprocess((view) => view === 'all' ? 'history' : view, z.enum(STAFF_APPOINTMENT_VIEWS).optional()),
-  status: z.union([z.enum(SERVICE_APPOINTMENT_STATUSES), z.literal('cancelled_group'), z.literal('')]).catch(''),
+  status: z.preprocess(value => value === 'cancelled_group' ? 'cancelled' : value,
+    z.union([z.enum(SERVICE_APPOINTMENT_STATUSES), z.literal('missed'), z.literal('')]).catch('')),
   branchId: z.union([z.string().uuid(), z.literal('')]).catch(''),
   date: z.union([z.iso.date(), z.literal('')]).catch(''),
   search: z.string().trim().max(100).catch(''),

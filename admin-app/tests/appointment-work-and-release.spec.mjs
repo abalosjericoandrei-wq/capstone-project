@@ -13,7 +13,7 @@ test('migration enforces pickup and release gates and permits pending warranty r
       select nullif(current_setting('test.uid', true), '')::uuid
     $$;
     create function public.current_user_has_permission(text) returns boolean language sql as $$
-      select $1 = current_setting('test.permission', true)
+      select $1 = any(string_to_array(current_setting('test.permission', true), ','))
     $$;
     create function public.current_user_can_access_branch(uuid) returns boolean language sql as $$
       select coalesce($1::text = current_setting('test.branch', true), false)
@@ -151,6 +151,12 @@ test('migration enforces pickup and release gates and permits pending warranty r
   await db.query("insert into roles values ($1, 'staff', true)", [branch]);
   await db.query('update users set branch_id = $1, role_id = $1 where id = $2', [branch, tech]);
   const schema = await readFile(new URL('../supabase/migrations/20240101000040_service_appointments.sql', import.meta.url), 'utf8');
+  const [missed, late, today, rescheduled] = Array.from({length:4}, () => crypto.randomUUID());
+  await db.query(`insert into service_appointments(id,branch_id,assigned_technician_id,status,scheduled_at,service_mode,appointment_number)
+    select visit,$1,$2,'confirmed',date_trunc('day',now(),'Asia/Manila') -
+      case when visit=$3 then interval '0' else interval '1 minute' end,'branch_visit',
+      case when visit=$4 then 'SVC-000016' else 'Fixture' end
+      from unnest($5::uuid[]) visit`,[branch,tech,today,late,[missed,late,today,rescheduled]]);
   const validatorStart = schema.indexOf('create or replace function public.validate_service_appointment()');
   const validatorEnd = schema.indexOf('create trigger service_appointments_updated_at', validatorStart);
   assert.ok(validatorStart >= 0 && validatorEnd > validatorStart);
@@ -189,6 +195,49 @@ test('migration enforces pickup and release gates and permits pending warranty r
   const functionsStart = onCall.indexOf('do $$');
   await db.exec(onCall.slice(functionsStart, onCall.indexOf('do $$', functionsStart + 1)));
   await db.exec(await readFile(new URL('../supabase/migrations/20240101000218_on_call_warranty_gate.sql', import.meta.url), 'utf8'));
+  await db.exec(`
+    create table permissions(key text,name text,description text,group_name text,surface text,sort_order int);
+    create table service_appointment_cancellation_requests(appointment_id uuid,status text);
+  `);
+  await db.exec(await readFile(new URL('../supabase/migrations/20240101000220_missed_appointments.sql', import.meta.url),'utf8'));
+  const mark = id => db.query("update service_appointments set status='no_show' where id=$1",[id]);
+  const counts = async () => (await db.query("select admin_appointment_queue_counts(null,'Fixture',null) as c")).rows[0].c;
+  assert.equal((await counts()).missed,2);
+  assert.equal((await counts()).all,3);
+  await actor(staff,'service_appointments.manage',job);
+  await assert.rejects(mark(missed), /cannot mark/);
+  await actor(staff,'service_appointments.manage');
+  await assert.rejects(mark(today), /missed confirmed/);
+  await db.exec('begin');
+  await db.query("insert into service_appointment_cancellation_requests values ($1,'pending')",[missed]);
+  await assert.rejects(mark(missed), /pending cancellation/);
+  await db.exec('rollback');
+  await db.exec('begin');
+  await mark(missed);
+  assert.equal((await counts()).no_show,1);
+  assert.equal((await db.query('select updated_by from service_appointments where id=$1',[missed])).rows[0].updated_by,staff);
+  await db.exec('rollback');
+  await db.query("update service_appointments set scheduled_at=now()+interval '2 days' where id=$1",[rescheduled]);
+  await assert.rejects(mark(rescheduled), /missed confirmed/);
+  assert.equal((await counts()).missed,1);
+  await actor(tech,'service_appointments.work','');
+  await assert.rejects(change(missed,'no_show'), /cannot mark/);
+  await change(late,'in_service');
+  await actor(tech,'service_appointments.work,service_appointments.no_show','');
+  await assert.rejects(change(late,'no_show'), /missed confirmed/);
+  await change(late,'ready_for_pickup','Checked brakes');
+  assert.equal((await releaseState(late)).status,'ready_for_pickup');
+  const before = (await db.query('select scheduled_at from service_appointments where id=$1',[missed])).rows[0];
+  await change(missed,'no_show');
+  assert.equal((await counts()).no_show,1);
+  assert.equal((await counts()).missed,0);
+  assert.deepEqual((await db.query('select scheduled_at,updated_by from service_appointments where id=$1',[missed])).rows[0],
+    {...before,updated_by:tech});
+  assert.equal((await releaseState(missed)).payment_outcome,null);
+  assert.equal((await releaseState(missed)).work_completed_by,null);
+  await assert.rejects(change(missed,'in_service'), /status cannot/);
+  await actor(staff,'service_appointments.manage');
+  await assert.rejects(mark(late), /missed confirmed/);
   await actor(staff, 'service_appointments.work', '');
   await assert.rejects(gate(matchedHome), /outside your warranty access/);
   await actor(tech, 'service_appointments.work', '');

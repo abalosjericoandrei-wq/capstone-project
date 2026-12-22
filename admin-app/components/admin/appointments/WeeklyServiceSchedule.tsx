@@ -87,7 +87,7 @@ export function WeeklyServiceSchedule({ userId, branches, initialBranchId, canMa
       {schedule.data && <WeeklyServiceScheduleGrid {...schedule.data} week={week} today={today} onOpen={setOpenId} />}
       {selected && (
         <Modal open title={selected.appointment_number + ' \u00B7 ' + selected.customer_name} size="wide" onClose={() => setOpenId(null)}>
-          <StaffServiceAppointmentCard key={selected.id} appointment={selected} userId={userId} canManage={canManage}
+          <StaffServiceAppointmentCard key={selected.id} appointment={selected} referenceTime={schedule.dataUpdatedAt} userId={userId} canManage={canManage}
             canWork={canWork} cardOpen onCardOpenChange={() => setOpenId(null)} hideSummary />
         </Modal>
       )}

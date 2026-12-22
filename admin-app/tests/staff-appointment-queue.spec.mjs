@@ -47,6 +47,19 @@ test('attention combines the queue and search predicates before applying the pag
   assert.doesNotMatch(readOnly.get('or'), /pending_cancellations/);
 });
 
+test('missed is a confirmed subset and resolved no-shows are separate', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T16:00:00Z') });
+  const params = await captureQueueQuery('history', {status:'missed',search:'Tiger',branchId:'branch'});
+  assert.equal(params.get('status'),'eq.confirmed');
+  assert.equal(params.get('scheduled_at'),'lt.2026-11-29T16:00:00.000Z');
+  assert.equal(params.get('branch_id'),'eq.branch');
+  assert.match(params.get('or'),/Tiger/);
+  assert.equal(params.get('limit'),'25');
+  for (const status of ['cancelled','no_show']) {
+    assert.equal((await captureQueueQuery('history',{status})).get('status'),'eq.'+status);
+  }
+});
+
 test('today filters only by update time within the Manila day', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-29T17:30:00Z') });
   const today = await captureQueueQuery('today');

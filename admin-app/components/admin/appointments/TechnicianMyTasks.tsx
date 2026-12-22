@@ -205,6 +205,7 @@ export function TechnicianMyTasks({ userId, initialSearch = "", branchId = "" }:
             {selectedAppointment && (
               <StaffServiceAppointmentCard
                 appointment={selectedAppointment}
+                referenceTime={now}
                 userId={userId}
                 canManage={false}
                 canWork

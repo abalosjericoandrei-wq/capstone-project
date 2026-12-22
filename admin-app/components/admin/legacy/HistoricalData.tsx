@@ -12,6 +12,7 @@ import { Select } from '@/components/ui/Select';
 import { receiptUrl, uploadReceipt } from '@/data/legacy-receipt';
 import { toast } from 'sonner';
 import { legacyLedger } from '@/data/actions/legacy';
+import { adminOrdersQueryKey } from '@/data/commerce/admin-orders-client';
 import { orderSalesReportQueryKey } from '@/data/commerce/order-sales-report-client';
 import { formatReportDateTime } from '@/lib/reports/order-sales-format';
 import { formatPhp } from '@/lib/commerce';
@@ -44,6 +45,8 @@ export function HistoricalData({options}:{options:Options}) {
   function saved() {
     close();
     void cache.invalidateQueries({queryKey:['legacy']});
+    void cache.invalidateQueries({queryKey:adminOrdersQueryKey});
+    void cache.invalidateQueries({queryKey:['warranty-coverage']});
     void cache.invalidateQueries({queryKey:orderSalesReportQueryKey});
     void cache.invalidateQueries({queryKey:['admin-crm']});
     router.refresh();
@@ -104,7 +107,7 @@ export function HistoricalData({options}:{options:Options}) {
           onClick={()=>setFilters({...filters,page:filters.page+1})}>Next</Button>
       </div>
     </section>
-    {dialog && <Modal open size="wide" title={dialog==='create'?'Historical '+kind:dialog==='edit'?'Correct customer details and notes':'Historical record'} onClose={close}>
+    {dialog && <Modal open size="wide" title={dialog==='create'?'Historical '+kind:dialog==='edit'?'Correct historical details':'Historical record'} onClose={close}>
       {dialog==='view' && selected ? <>
         <RecordDetails entry={selected} options={options} />
         <Button disabled={!options.cutoff} onClick={()=>setDialog('edit')}>Edit details</Button>
@@ -146,7 +149,8 @@ function RecordDetails({entry,options}:{entry:Entry;options:Options}) {
     </dl>
     {d.kind==='order' && d.items.map(item=><div key={item.variant} className="rounded-lg border p-3">
       <strong>{options.variants.find(v=>v.id===item.variant)?.name}</strong>
-      <p>{item.quantity} ? ?{item.price} ? Discount ?{item.discount} each ? Unit cost {item.cost?'?'+item.cost:'Unknown'}</p>
+      <p>{item.quantity} × ₱{item.price} · Discount ₱{item.discount} each · Unit cost {item.cost?'₱'+item.cost:'Unknown'}</p>
+      {item.units?.map((u,i)=><p key={i} className="break-words">Unit {i+1} · Serial {u.serial || 'unknown'} · Motor {u.motor || 'unknown'} · Handover {u.handover || 'unknown'}</p>)}
       <p>{item.serial}</p>
     </div>)}
   </div>;

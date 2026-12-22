@@ -1,4 +1,5 @@
 import { HomeCreditProcessingFields } from '@/components/admin/commerce/HomeCreditProcessingFields';
+import { UnitFields } from './UnitFields';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Button } from '@/components/ui/Button';
@@ -66,17 +67,20 @@ export function TransactionFields({service,values,set,items,setItems,options,max
   const balance = total-collected;
   const cancelled = values.status==='cancelled';
   return <>
+    <h3 className="font-semibold sm:col-span-2">Product information</h3>
     {items.map((line,index)=>{
       const change = (key:string,value:string)=>setItems(items.map((item,i)=>i===index?{...item,[key]:value}:item));
       return <section key={index} className="grid gap-3 rounded-xl border p-3 sm:col-span-2 sm:grid-cols-2">
         <Select label="Product / variant / SKU" containerClassName="sm:col-span-2"
-          value={line.variant} onValueChange={v=>change('variant',v)}>
+          value={line.variant} onValueChange={v=>setItems(items.map((item,i)=>i===index && item.variant!==v ? {...item,variant:v,units:undefined}:item))}>
           <option value="">Choose variant</option>
           {options.variants.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
         </Select>
         <Input label="Quantity" type="number" min={1} max={99} required value={line.quantity}
           onChange={e=>change('quantity',e.target.value)} />
-        <Input label="Serial numbers / identifiers" maxLength={500} value={line.serial} onChange={e=>change('serial',e.target.value)} />
+        {options.variants.find(v=>v.id===line.variant)?.ebike && <UnitFields line={line} min={values.date.slice(0,10)}
+          onChange={units=>setItems(items.map((item,i)=>i===index?{...item,units}:item))} />}
+        <h4 className="text-sm font-semibold sm:col-span-2">Pricing</h4>
         {(['price','discount','cost'] as const).map(key=>(
           <Input key={key} label={{price:'Unit price (PHP)',discount:'Unit discount (PHP)',cost:'Unit cost (PHP)'}[key]}
             inputMode="decimal" required={key!=='cost'} placeholder={key==='cost'?'Unknown':undefined}
@@ -88,6 +92,7 @@ export function TransactionFields({service,values,set,items,setItems,options,max
     })}
     <div className="sm:col-span-2"><Button type="button" variant="outline" disabled={items.length>=99}
       onClick={()=>setItems([...items,emptyLine])}>Add product</Button></div>
+    <h3 className="font-semibold sm:col-span-2">Payment information</h3>
     {method}
     {values.method==='online' && <Select label="Provider" value={values.provider} onValueChange={v=>set('provider',v)}>
       <option value="">Choose provider</option>
@@ -118,9 +123,9 @@ export function TransactionFields({service,values,set,items,setItems,options,max
     {money('paid',values.method==='home_credit'?'Financing settlement':'Amount paid')}
     {amount('paid')>0 && when('paidDate','Collection time')}
     <div className="space-y-1 rounded-lg bg-muted p-3 text-sm sm:col-span-2" aria-live="polite">
-      <p>Total {formatPhp(total)} ? Cost {cost===null?'Incomplete':formatPhp(cost)}</p>
+      <p>Total {formatPhp(total)} · Cost {cost===null?'Incomplete':formatPhp(cost)}</p>
       {!cancelled && <>
-        <p>Collected {formatPhp(collected)} ? Due {formatPhp(balance)} ? {balance===0?'Paid':collected?'Partially paid':'Unpaid'}</p>
+        <p>Collected {formatPhp(collected)} · Due {formatPhp(balance)} · {balance===0?'Paid':collected?'Partially paid':'Unpaid'}</p>
         <p>Gross profit {cost===null?'Incomplete cost data':formatPhp(total-cost)}</p>
       </>}
     </div>

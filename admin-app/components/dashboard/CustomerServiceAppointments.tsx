@@ -37,6 +37,7 @@ const appointmentFilters = [
   { id: 'active', label: 'Upcoming & Active' },
   { id: 'completed', label: 'Completed' },
   { id: 'cancelled', label: 'Cancelled' },
+  { id: 'no_show', label: 'No-show' },
 ] as const;
 
 const activeStatuses = new Set(['requested', 'confirmed', 'in_service', 'ready_for_pickup']);
@@ -80,6 +81,12 @@ export function CustomerAppointmentCard({ appointment, defaultExpanded = false }
         </div>
         <ServiceAppointmentStatusBadge status={appointment.status} />
       </div>
+      {appointment.status === 'no_show' && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          This appointment was marked as a no-show because service did not begin at the scheduled visit.{' '}
+          <SmartLink href="/appointments/new" prefetch={false} className="font-medium text-primary underline">Book another appointment</SmartLink>
+        </p>
+      )}
       <div className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
         <p><span className="text-muted-foreground">Service:</span> {serviceType}</p>
         <p><span className="text-muted-foreground">Bike:</span> {formatAppointmentBikeName(appointment.bike_make, appointment.bike_model)}</p>

@@ -19,13 +19,11 @@ export function AssignedServiceAppointmentWorkActions({
   appointment,
   userId,
   canWork,
-  primaryOnly = false,
   onInspectWarranty,
 }: {
   appointment: StaffServiceAppointment;
   userId: string;
   canWork: boolean;
-  primaryOnly?: boolean;
   onInspectWarranty?: () => void;
 }) {
   const [savingStatus, setSavingStatus] = useState<AssignedWorkStatus | null>(null);
@@ -76,11 +74,7 @@ export function AssignedServiceAppointmentWorkActions({
       }
       setReportOpen(false);
       await invalidate();
-      toast.success(
-        status === 'no_show'
-          ? 'Appointment marked as no-show.'
-          : `Appointment moved to ${status.replaceAll('_', ' ')}.`
-      );
+      toast.success(`Appointment moved to ${status.replaceAll('_', ' ')}.`);
     } catch (statusError) {
       console.error('Could not update service appointment status.', statusError);
       setError('Appointment status could not be updated. Please try again.');
@@ -146,18 +140,6 @@ export function AssignedServiceAppointmentWorkActions({
             <Button type="button" variant="outline" disabled={savingStatus !== null} onClick={() => { setReportOpen(false); setError(''); }}>Back</Button>
           </div>
         </form>
-      )}
-      {!primaryOnly && appointment.status === 'confirmed' && (
-        <Button
-          type="button"
-          size="sm"
-          variant="link"
-          loading={savingStatus === 'no_show'}
-          disabled={savingStatus !== null}
-          onClick={() => { void updateStatus('no_show'); }}
-        >
-          Mark as no-show
-        </Button>
       )}
       {appointment.status === 'ready_for_pickup' && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">

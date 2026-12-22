@@ -17,9 +17,9 @@ export function ServiceAppointmentStatusBadge({
   status: ServiceAppointmentStatus;
   compact?: boolean;
 }) {
-  const label = status === 'in_service' ? 'In progress' : status.replaceAll('_', ' ');
+  const label = status === 'no_show' ? 'No-show' : status === 'in_service' ? 'In progress' : status.replaceAll('_', ' ');
   return (
-    <span title={compact ? label : undefined} className={`rounded-full font-medium capitalize ${compact ? 'min-w-0 truncate px-1.5 text-[10px] leading-4' : 'px-3 py-1 text-xs'} ${STATUS_COLORS[status]}`}>
+    <span title={compact ? label : undefined} className={`rounded-full font-medium ${status === 'no_show' ? '' : 'capitalize'} ${compact ? 'min-w-0 truncate px-1.5 text-[10px] leading-4' : 'px-3 py-1 text-xs'} ${STATUS_COLORS[status]}`}>
       {label}
     </span>
   );
