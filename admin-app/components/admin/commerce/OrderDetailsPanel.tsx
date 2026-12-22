@@ -3,7 +3,6 @@
 import { OrderStockWorkflow } from '@/components/admin/commerce/OrderStockWorkflow';
 import { OrderUnitAssignment, useOrderUnitAssignment } from '@/components/admin/commerce/OrderUnitAssignment';
 import type { OrderUnitAssignment as UnitAssignment } from '@/data/commerce/order-physical-units';
-import Link from "next/link";
 import { useState } from "react";
 import type { StaffOrder } from "@/data/commerce/admin-orders";
 import {
@@ -151,9 +150,10 @@ export function OrderDetailsPanel({
 
       {order.status === "completed" && (
         <CompletedOrderDocuments
-          key={`${order.id}:${order.invoiceNo ?? ""}`}
           orderId={order.id}
           invoiceNo={order.invoiceNo}
+          certificateNo={order.certificateNo}
+          bikeCount={order.items.reduce((count, item) => count + (item.product_type === "ebike" ? item.quantity : 0), 0)}
           canManage={canManage}
           onDataChanged={onDataChanged}
         />
@@ -224,13 +224,6 @@ export function OrderDetailsPanel({
           showHandover={
             canManage &&
             order.items.some((item) => item.product_type === "ebike")
-          }
-          receiptAction={
-            <Button asChild className="w-full sm:ml-auto sm:w-auto">
-              <Link href={`/admin/orders/${order.id}/receipt`} prefetch={false}>
-                Print Receipt
-              </Link>
-            </Button>
           }
         />
       )}

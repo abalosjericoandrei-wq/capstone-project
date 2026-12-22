@@ -264,6 +264,10 @@ export type Database = {
       };
     };
     Functions: DatabaseFunctions & QueueCountFunctions & {
+      save_order_certificate_number: {
+        Args: { p_order_id: string; p_number: string; p_expected: string | null }; Returns: undefined;
+      };
+      staff_historical_order_note: { Args: { p_order_id: string }; Returns: string | null };
       list_order_release_subcategories: {
         Args: { p_order_ids: string[] };
         Returns: { order_item_id: string; subcategory: string }[];

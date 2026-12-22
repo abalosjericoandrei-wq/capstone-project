@@ -47,7 +47,7 @@ export function useCommerceOrdersQuery(
   return { ...query, invalidate };
 }
 
-const detailTables: readonly RealtimeTable[] = ['order_invoices', 'payment_recipients', 'order_home_credit_details', 'ebike_units'];
+const detailTables: readonly RealtimeTable[] = ['order_invoices', 'order_certificates', 'payment_recipients', 'order_home_credit_details', 'ebike_units'];
 const noTables: readonly RealtimeTable[] = [];
 
 export function useCommerceOrderDetailsQuery(orderId: string | null, canManage: boolean) {

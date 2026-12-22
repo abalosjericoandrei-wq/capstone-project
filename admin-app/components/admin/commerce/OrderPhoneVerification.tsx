@@ -58,13 +58,14 @@ export function OrderPhoneVerification({ order, canMarkVerified, busy, disabled,
         </div>
         <p className="text-sm text-muted-foreground">
           {verifiedBySms ? 'Verified by SMS code' : verified ? 'Staff verified'
-            : order.order_source === 'walk_in' ? 'Walk-in contact recorded by staff'
+            : order.order_number.startsWith('HIST-') ? 'Contact recorded on historical order'
+              : order.order_source === 'walk_in' ? 'Walk-in contact recorded by staff'
               : canMarkVerified ? 'Confirm the number by call or SMS before marking it verified.'
                 : order.phone_verification_status === 'manual_pending' ? 'Pending staff verification' : 'Verification was not required'}
         </p>
         {verified && order.phone_verified_at && (
           <time dateTime={order.phone_verified_at} className="block text-xs text-muted-foreground">
-            {formatConfirmationSlot(order.phone_verified_at)} (Philippine time)
+            {formatConfirmationSlot(order.phone_verified_at)}
           </time>
         )}
       </div>

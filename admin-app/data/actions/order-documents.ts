@@ -7,7 +7,7 @@ import type { ActionResult } from '@/data/actions/auth';
 import { requirePermission } from '@/data/auth/guards';
 import { isStaff, PERMISSIONS } from '@/lib/permissions';
 import {
-  orderInvoiceSchema,
+  documentNumber, orderInvoiceSchema, orderDocumentIdSchema,
 } from '@/lib/validations/order-documents';
 
 
@@ -61,6 +61,22 @@ export async function saveOrderInvoiceAction(
     console.error('Could not save the invoice number.', error);
     return { success: false, error: 'Could not save the invoice number.' };
   }
+}
+
+export async function saveOrderCertificateAction(payload: unknown): Promise<ActionResult> {
+  const { supabase, profile } = await requirePermission(PERMISSIONS.ordersManage, '/admin/orders');
+  if (!isStaff(profile)) return { success: false, error: 'Staff access required.' };
+  const parsed = orderDocumentIdSchema.extend({
+    certificateNo: documentNumber, expected: z.string().nullable(),
+  }).safeParse(payload);
+  if (!parsed.success) return { success: false, error: 'Enter a certificate number of 1 to 80 printable characters.' };
+  const { orderId, certificateNo, expected } = parsed.data;
+  const { error } = await supabase.rpc('save_order_certificate_number', {
+    p_order_id: orderId, p_number: certificateNo, p_expected: expected,
+  });
+  if (error) return { success: false, error: rpcError(error, 'Could not save the certificate number.',
+    '20240101000225_order_certificate_management.sql') };
+  return { success: true, data: undefined };
 }
 
 export async function getOrderDocumentPreviewAction(documentId: string, uploadedAt: string): Promise<ActionResult<string>> {
