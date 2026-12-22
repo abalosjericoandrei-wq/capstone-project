@@ -150,6 +150,14 @@ export const customerHelpTopics = [
         ],
       },
       {
+        title: 'What does No-show mean?',
+        keywords: 'missed appointment book again',
+        steps: [
+          'Staff recorded that you did not attend a confirmed visit and service never started. This does not change your warranty or add a fee.',
+          'Open Appointments, select No-show and choose Book another appointment to request a new visit.',
+        ],
+      },
+      {
         title: 'How do I request an appointment cancellation?',
         keywords: 'cancel booking appointment subject reason',
         steps: [

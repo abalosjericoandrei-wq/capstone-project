@@ -101,7 +101,7 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
     setSaving(true);
     setFeedback('');
     try {
-      if (!details && !hasReview) {
+      if (!details && !hasReview && !(mode === 'link' && data.receipt)) {
         const startedReview = await startStaffWarrantyReviewAction(appointmentId);
         if (!startedReview.success) {
           setFailed(true);
@@ -197,6 +197,14 @@ export function StaffWarrantyPanel({ appointmentId, userId, status, existing, ca
           ) : (
             <>
               <Input name="serial" label="Original serial number" required maxLength={100} />
+              <details className="space-y-2 text-sm">
+                <summary className="cursor-pointer">Historical purchase without an online account</summary>
+                <Input name="receipt" label="Original sales receipt number" maxLength={80} />
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" name="verified" className="mt-1" />
+                  I verified the customer’s ownership against the original receipt and physical unit.
+                </label>
+              </details>
               {details?.unit_id && decided && <p className="text-sm text-muted-foreground">
                 Linking a different bike clears the current decision so staff can review the new purchase.
               </p>}

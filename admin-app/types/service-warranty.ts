@@ -3,13 +3,15 @@ import type { ReturnDisposition, ReturnReason } from '@/lib/warranty-returns';
 export type WarrantyDecision = 'under_review' | 'no_issues' | 'covered_maintenance' | 'covered_repair' | 'replacement_approved' | 'paid_repair' | 'further_review';
 
 export type WarrantyUnit = {
-  unit_id: string;
+  unit_id: string | null;
+  pending: string | null;
+  identifiers: string | null;
   model: string;
   variant: string | null;
   motor: string | null;
   deadline: string | null;
   automatic: boolean | null;
-  serial: string;
+  serial: string | null;
   handover_on: string | null;
   wheel_count: number | null;
 };
@@ -123,6 +125,7 @@ export type ServiceWarrantyFunctions = {
   review_service_warranty: {
     Args: { p_appointment_id: string; p_decision: Exclude<WarrantyDecision, 'under_review'>; p_note: string }; Returns: undefined;
   };
+  verify_offline_purchase: { Args: { p_appointment_id: string; p_serial: string; p_receipt: string; p_verified: boolean }; Returns: undefined };
   link_service_warranty_unit: { Args: { p_appointment_id: string; p_serial: string; p_allow_override?: boolean }; Returns: undefined };
   staff_warranty_appointment_ids: { Args: { p_appointment_ids: string[] }; Returns: { appointment_id: string }[] };
 };

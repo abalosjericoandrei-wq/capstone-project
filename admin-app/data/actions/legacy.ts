@@ -26,7 +26,7 @@ export async function saveLegacy(input:unknown) {
   if (!result.success) return 'Check the historical record fields.';
   const {error} = await supabase.rpc('save_legacy_entry',{d:result.data});
   if (!error) return null;
-  if (error.code==='23505') return 'This reference or product was already entered.';
+  if (error.code==='23505') return 'This receipt, variant, serial or motor number is already recorded. Check the original documents.';
   return error.code==='P0001' ? error.message : 'Could not save this record. Check the dates, amounts and branch.';
 }
 
@@ -42,6 +42,7 @@ export async function historicalContacts(search:string,page:number) {
     history:z.array(z.object({
       name:z.string(),phone:z.string(),date:z.string(),branch:z.string(),kind:z.string(),
       reference:z.string(),status:z.string(),
+      units:z.array(z.object({model:z.string(),serial:z.string(),motor:z.string()})),
     })).min(1),
   })).parse(data);
 }

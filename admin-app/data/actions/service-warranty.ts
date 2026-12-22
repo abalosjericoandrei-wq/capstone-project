@@ -54,7 +54,7 @@ export async function getStaffWarrantyDetailsAction(appointmentId: string): Prom
 }
 
 const review = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('link'), appointmentId: z.uuid(), serial }),
+  z.object({ kind: z.literal('link'), appointmentId: z.uuid(), serial, receipt:z.string().trim().max(80).optional(), verified:z.literal('on').optional() }),
   z.object({
     kind: z.literal('review'), appointmentId: z.uuid(),
     decision: z.enum(assessmentDecisions),
@@ -81,6 +81,14 @@ export async function saveStaffWarrantyAction(input: unknown): Promise<ActionRes
   const p_appointment_id = value.appointmentId;
   if (value.kind === 'link' && !hasPermission(context.profile, PERMISSIONS.serviceAppointmentsManage)) {
     return { success: false, error: 'Only appointment managers can manually link a serial.' };
+  }
+  if (value.kind === 'link' && value.receipt) {
+    if (!value.verified) return { success:false, error:'Verify receipt ownership before linking the unit.' };
+    const {error} = await supabase.rpc('verify_offline_purchase', {
+      p_appointment_id, p_serial:value.serial, p_receipt:value.receipt, p_verified:true,
+    });
+    if (error) return failure(error,'Check the original receipt, customer, branch and physical serial.');
+    return {success:true, data:undefined};
   }
   if (value.kind === 'review') {
     const rules = assessmentRequirements(value.decision, value.additional);

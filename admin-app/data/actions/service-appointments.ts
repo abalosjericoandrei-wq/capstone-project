@@ -242,12 +242,23 @@ export async function updateStaffServiceAppointmentAction(payload: unknown): Pro
 export async function updateAssignedServiceAppointmentStatusAction(
   payload: unknown
 ): Promise<ActionResult> {
-  const { supabase } = await requirePermission(
-    PERMISSIONS.serviceAppointmentsWork,
-    '/admin/appointments'
-  );
   const parsed = assignedServiceAppointmentStatusSchema.safeParse(payload);
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? 'Choose a valid appointment status.' };
+  const noShow = parsed.data.status === 'no_show';
+  const { supabase, profile } = await requirePermission(
+    noShow ? PERMISSIONS.serviceAppointmentsRead : PERMISSIONS.serviceAppointmentsWork, '/admin/appointments'
+  );
+  if (noShow && hasPermission(profile, PERMISSIONS.serviceAppointmentsManage)) {
+    const { data, error } = await supabase.from('service_appointments')
+      .update({ status: 'no_show', updated_by: profile.id })
+      .eq('id', parsed.data.appointmentId).eq('status', 'confirmed').select('id').maybeSingle();
+    if (error || !data) return { success: false, error: 'Check the current schedule, cancellation requests and branch access.' };
+    return { success: true, data: undefined };
+  }
+  if (noShow && (!hasPermission(profile, PERMISSIONS.serviceAppointmentsWork) ||
+    !hasPermission(profile, PERMISSIONS.serviceAppointmentsNoShow))) {
+    return { success: false, error: 'You cannot mark this appointment as no-show.' };
+  }
   const { error } = await supabase.rpc('set_assigned_service_appointment_status', {
     p_appointment_id: parsed.data.appointmentId,
     p_status: parsed.data.status,
@@ -255,6 +266,7 @@ export async function updateAssignedServiceAppointmentStatusAction(
     p_parts_replaced: parsed.data.partsReplaced,
   });
   if (error) {
+    if (noShow) return { success: false, error: 'Check the current booking and ask staff to review any pending cancellation.' };
     if (error.message === 'Record a warranty decision before finishing this service appointment.') {
       return { success: false, error: error.message };
     }

@@ -61,7 +61,7 @@ export function TechnicianTaskCard({
         </span>
         {pastConfirmed && (
           <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            Past scheduled time
+            Missed appointment
           </span>
         )}
       </div>
@@ -97,7 +97,6 @@ export function TechnicianTaskCard({
           appointment={appointment}
           userId={userId}
           canWork
-          primaryOnly
           onInspectWarranty={onInspectWarranty}
         />
         <Button

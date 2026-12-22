@@ -18,15 +18,18 @@ export function HistoricalContacts({search,userId}:{search:string;userId:string}
   return (
     <details className="rounded-xl border bg-card p-4" onToggle={e=>setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">Historical customers without accounts</summary>
-      {result.isFetching && <p>Loading customers?</p>}
+      {result.isFetching && <p>Loading customers…</p>}
       {result.isError && <Button variant="outline" onClick={()=>void result.refetch()}>Retry</Button>}
       {result.data?.length===0 && <p>No matching historical customers.</p>}
       {result.data?.slice(0,20).map(({id,history})=>(
         <details key={id} className="mt-3 border-t pt-3 text-sm">
-          <summary className="cursor-pointer">{history[0].name} ? {history[0].phone}</summary>
+          <summary className="cursor-pointer">{history[0].name} · {history[0].phone}</summary>
           {history.map(row=>(
             <p key={row.kind+row.reference} className="mt-2 break-words">
-              {formatReportDateTime(row.date)} ? {row.branch} ? {row.kind} {row.reference} ? {row.status.replace('_',' ')}
+              {formatReportDateTime(row.date)} · {row.branch} · {row.kind} {row.reference} · {row.status.replace('_',' ')}
+              {row.units.map(unit=><span key={unit.serial} className="block text-muted-foreground">
+                {unit.model} · Serial {unit.serial} · Motor {unit.motor}
+              </span>)}
             </p>
           ))}
         </details>

@@ -23,6 +23,16 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
   }
 
   group('orders', 'Orders & sales', [
+    full && {
+      title: 'Record and correct historical purchases',
+      keywords: 'legacy historical receipt invoice motor serial warranty',
+      steps: [
+        'In Historical data, enter the original receipt exactly, including leading zeros. Leave the receipt checkbox selected to populate the completed order invoice. Clear it for a non-receipt reference.',
+        'Choose each variant and quantity. Pair the serial and motor for each bike separately. Leave unknowns blank. Only enter a handover date supported by the original documents.',
+        'Coverage requires both identifiers, the original handover and the product wheel category. Review the completed order under Warranty information. Historical sales never adjust live stock.',
+        'To fill gaps, open the original entry, choose Edit details and verify the document before saving. Check each old identifier individually. Verified pairs and handovers are locked. Escalate conflicting records for review.',
+      ],
+    },
     orders && {
       title: 'Find an order and print a receipt',
       keywords: 'search customer phone status payment history',
@@ -98,6 +108,17 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
       keywords: 'calendar schedule customer bike',
       steps: ['Open Service appointments. Filter the table by status or search by reference, customer, phone or bike.', 'Open the appointment details to check the branch, scheduled time and technician. Use Schedule for a weekly view.'],
     },
+    (appointments || work) && {
+      title: 'Handle a missed appointment',
+      keywords: 'missed late visit attendance no-show cancelled',
+      steps: [
+        'After the scheduled day ends in Manila, an unstarted confirmed visit shows Missed appointment. Past requested date means the visit was never confirmed.',
+        ...(work ? ['If the customer arrives late, open the assigned task and choose Start service when work begins.'] : []),
+        ...(schedule ? ['Use the Missed filter. Open the booking, choose Reschedule, select an available slot and save. Review pending cancellations first.'] : []),
+        'Cancelled means a booking was called off. No-show means the customer never arrived for a confirmed visit and service never started.',
+        ...(schedule || (work && can(P.serviceAppointmentsNoShow)) ? ['Only after verifying non-attendance, open details, choose Mark as no-show and confirm. This closes the visit without billing.'] : []),
+      ],
+    },
     schedule && {
       title: 'Schedule an appointment or review a cancellation',
       keywords: 'request assign technician slot booking',
@@ -116,7 +137,7 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
       title: 'Work through an assigned technician task',
       keywords: 'my tasks on-call repair branch visit home service no show',
       steps: [
-        'Find your assigned appointment in My tasks or Service appointments. Check the branch and time. Choose Start service when work begins or Mark as no-show for a missed visit when available.',
+        'Find your assigned appointment in My tasks or Service appointments. Check the branch and time. Choose Start service when work begins.',
         'Inspect the bike. If prompted, choose Inspect & record decision and save the warranty decision before finishing.',
         'Enter the work summary. Choose Mark ready for pickup for a branch visit or Finish repair for home service. Both move to Ready for Pickup for staff settlement and handover.',
       ],
@@ -136,6 +157,7 @@ export function getAdminHelpTopics(profile: Pick<UserProfile, 'permissions' | 'i
         'Before release, check each assigned serial, motor number and product wheel subcategory. Correct any missing information first.',
         'Complete the order only when the customer receives it. Completion automatically records each original handover and starts coverage.',
         'Replacement and battery coverage lasts 7 days for two wheels or 3 calendar months for three or four wheels. Maintenance lasts 2 calendar years. Both start at original handover. Coverage does not automatically include parts.',
+        ...(schedule ? ['For an offline historical customer, use Verify purchased bike on a staff-created appointment. Check ownership, the receipt and the physical serial before confirming. Never match on contact details alone.'] : []),
         'Check Warranty information in the completed order for reporting deadlines. Refer missing historical records to an administrator.',
       ],
     },

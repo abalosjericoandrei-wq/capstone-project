@@ -23,6 +23,8 @@ import { StaffAppointmentDetails } from '@/components/admin/appointments/StaffAp
 import { StaffWarrantyPanel } from '@/components/admin/appointments/StaffWarrantyPanel';
 import { formatStaffAppointmentDate, isClosedStaffAppointment } from '@/lib/staff-appointment-editing';
 import type { StaffServiceAppointment } from '@/data/appointments/queries';
+import { attendanceIndicator } from '@/lib/technician-task-order';
+import { MissedAppointmentNotice } from './MissedAppointmentNotice';
 import { StaffAppointmentReleaseForm } from './StaffAppointmentReleaseForm';
 
 export function StaffServiceAppointmentCard({
@@ -121,11 +123,15 @@ export function StaffServiceAppointmentCard({
 
   const closed = isClosedStaffAppointment(appointment.status);
   const summarySlot = appointment.scheduled_at ?? (appointment.status === 'requested' ? appointment.preferred_start_at : null);
-  const pastConfirmed = appointment.status === 'confirmed' && appointment.scheduled_at &&
-    Date.parse(appointment.scheduled_at) < referenceTime;
+  const attendance = attendanceIndicator(appointment, referenceTime);
   const cardContent = (
     <div className="space-y-4">
         {appointment.status === "cancelled" && <CancellationReason reason={appointment.cancellation_reason} />}
+        {attendance && appointment.status === 'confirmed' && appointment.scheduled_at && (
+          <MissedAppointmentNotice key={appointment.scheduled_at} appointment={appointment}
+            canManage={canManage} assigned={canWork && appointment.assigned_technician_id === userId} />
+        )}
+        {attendance && appointment.status === 'requested' && <p className="text-sm text-muted-foreground">{attendance}</p>}
         <StaffAppointmentDetails appointment={appointment} showVisitDetails={hideSummary} />
         {(canManage || (canWork && appointment.assigned_technician_id === userId)) && (
           <StaffWarrantyPanel appointmentId={appointment.id} userId={userId} status={appointment.status}
@@ -223,7 +229,7 @@ export function StaffServiceAppointmentCard({
           <td>
             {!appointment.scheduled_at && summarySlot && <span className="block text-xs text-muted-foreground">Requested time</span>}
             {summarySlot ? <time dateTime={summarySlot} title="Philippine time">{formatStaffAppointmentDate(summarySlot)}</time> : 'No scheduled time'}
-            {pastConfirmed && <span className="block text-xs text-amber-800 dark:text-amber-300">Past scheduled time</span>}
+            {attendance && <span className="block text-xs text-amber-800 dark:text-amber-300">{attendance}</span>}
           </td>
           <td>
             {appointment.branch_name || 'Unassigned'}

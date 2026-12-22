@@ -35,6 +35,18 @@ export function compareTechnicianTasks(a: Task, b: Task) {
   return Date.parse(a.scheduled_at ?? a.preferred_start_at) - Date.parse(b.scheduled_at ?? b.preferred_start_at);
 }
 
+const manilaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Manila' });
+
+export function manilaDayStart(now: number) {
+  return Date.parse(manilaDate.format(now) + 'T00:00:00+08:00');
+}
+
 export function isPastConfirmedTask(task: Pick<Task, 'status' | 'scheduled_at'>, now: number) {
-  return task.status === 'confirmed' && !!task.scheduled_at && Date.parse(task.scheduled_at) < now;
+  return task.status === 'confirmed' && !!task.scheduled_at && Date.parse(task.scheduled_at) < manilaDayStart(now);
+}
+
+export function attendanceIndicator(task: Pick<Task, 'status' | 'scheduled_at' | 'preferred_start_at'>, now: number) {
+  if (isPastConfirmedTask(task, now)) return 'Missed appointment';
+  if (task.status === 'requested' && Date.parse(task.preferred_start_at) < manilaDayStart(now)) return 'Past requested date';
+  return null;
 }

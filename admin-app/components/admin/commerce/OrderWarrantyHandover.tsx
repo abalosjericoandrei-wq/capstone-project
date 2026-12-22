@@ -39,19 +39,22 @@ export function OrderWarrantyHandover({ orderId, showHandover, receiptAction }: 
               <Button type="button" variant="outline" onClick={() => void query.refetch()}>Retry</Button>
             </div>
           )}
-          {query.data?.length === 0 && <p>No serialized bikes found. Contact an administrator.</p>}
+          {query.data?.length === 0 && <p>Physical unit records are unavailable. Verify the original order and unit identifiers.</p>}
           {!!query.data?.length && query.data.every(unit => unit.automatic) && (
             <p className="text-muted-foreground">Warranty coverage started automatically when the order was completed.</p>
           )}
           {coverage.isError && <p role="alert">Unable to load current coverage. <button type="button" className="underline" onClick={() => void coverage.refetch()}>Retry</button></p>}
           <ul className="space-y-3 wrap-anywhere">
-            {query.data?.map(unit => {
+            {query.data?.map((unit,index) => {
               const current = coverage.data?.find(item => item.id === unit.unit_id);
               return (
-                <li key={unit.unit_id}>
+                <li key={unit.unit_id ?? index}>
                   <WarrantyUnitPanel model={unit.model} variant={unit.variant} serial={unit.serial}
                     motor={unit.motor} wheels={unit.wheel_count} start={unit.handover_on}>
-                    {unit.handover_on ? (
+                    {unit.pending && unit.identifiers && <p>Original identifiers: {unit.identifiers}</p>}
+                    {unit.pending ? (
+                      <p className="text-muted-foreground">{unit.pending}. Coverage is unverified. Review the original documents in Historical data.</p>
+                    ) : unit.handover_on ? (
                       current && <WarrantyManagement unit={current} />
                     ) : <p>Missing handover. Ask an administrator to verify the original sale.</p>}
                   </WarrantyUnitPanel>
