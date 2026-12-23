@@ -2,7 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { AdminTable, AdminTableRow, TableAction } from '../AdminTable';
+import { Search } from 'lucide-react';
+import { TableAction } from '../AdminTable';
+import { ProductResults } from './ProductResults';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -60,16 +62,26 @@ export function WarrantyReturnsTab({ userId, products, variants }: {
   const start = (current - 1) * productPageSize;
 
   return (
-    <div className="space-y-4">
+    <div className="@container min-w-0 space-y-4">
       <h2 className="text-lg font-semibold">Non-sellable stock</h2>
-      <div className="grid gap-3 rounded-xl border bg-card p-3 sm:p-4 md:grid-cols-[1.5fr_1fr_1fr]">
-        <Input label="Search returns" type="search" placeholder="Product, variant, or serial number"
-          value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-        <Select label="Branch" value={branch} onValueChange={value => { setBranch(value); setPage(1); }}>
-          <option value="">All accessible branches</option>
+      <div className="grid gap-3 rounded-xl border bg-card p-3 @min-[24rem]:grid-cols-2 @min-[42rem]:grid-cols-[1.5fr_1fr_1fr]">
+        <div className="@container relative col-span-full min-w-0 @min-[42rem]:col-span-1">
+          <Input label="Search returns" type="search" placeholder="Search returns"
+            className="@min-[17.5rem]:placeholder:text-transparent"
+            aria-description="Search by product, variant, or serial number"
+            leadingIcon={<Search className="size-4" aria-hidden="true" />}
+            value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+          {!search && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-11 items-center truncate pl-10 pr-3 text-base text-muted-foreground md:pointer-fine:text-sm @min-[17.5rem]:flex">
+              Product, variant, or serial
+            </span>
+          )}
+        </div>
+        <Select label="Branch" className="min-h-11" containerClassName="[&_label]:mb-1.5" value={branch} onValueChange={value => { setBranch(value); setPage(1); }}>
+          <option value="">All branches</option>
           {branches.map(name => <option key={name} value={name}>{name}</option>)}
         </Select>
-        <Select label="Return status" value={status} onValueChange={value => { setStatus(value); setPage(1); }}>
+        <Select label="Return status" className="min-h-11" containerClassName="[&_label]:mb-1.5" value={status} onValueChange={value => { setStatus(value); setPage(1); }}>
           <option value="">All statuses</option>
           {Object.entries(returnDispositions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
@@ -82,34 +94,46 @@ export function WarrantyReturnsTab({ userId, products, variants }: {
       )}
       <div ref={results} tabIndex={-1} className="min-w-0 space-y-4 focus:outline-none">
         {(!query.isError || rows.length > 0) && (
-          <AdminTable label="Warranty returns" loading={query.isPending}
+          <ProductResults label="Warranty returns" loading={query.isPending}
             columns={['Product / Serial number', 'Branch', 'Received', 'Condition', 'Status', 'Actions']}
             empty={!rows.length ? 'Returned units appear here after staff record their receipt in a warranty exchange.'
-              : !filtered.length ? 'No loaded returns match these filters.' : undefined}>
-            {filtered.slice(start, start + productPageSize).map(row => (
-              <AdminTableRow key={row.appointment_id}>
-                <td className="col-span-full">
-                  <div className="flex items-center gap-3">
-                    <StockThumbnail path={row.imagePath} />
-                    <div className="min-w-0 wrap-anywhere">
-                      {row.product_name}
-                      <span className="block font-mono text-xs text-muted-foreground">{row.original_serial}</span>
-                    </div>
+              : !filtered.length ? 'No loaded returns match these filters.' : undefined}
+            rows={filtered.slice(start, start + productPageSize).map(row => {
+              const product = (
+                <div className="flex items-start gap-3">
+                  <StockThumbnail path={row.imagePath} />
+                  <div className="min-w-0">
+                    <strong className="font-semibold leading-snug">{row.product_name}</strong>
+                    <span className="block font-mono text-xs text-muted-foreground wrap-anywhere">{row.original_serial}</span>
                   </div>
-                </td>
-                <td>{row.branch_name}</td>
-                <td><time dateTime={row.received_at}>{formatWarrantyTimestamp(row.received_at)}</time></td>
-                <td><p className="line-clamp-2 max-w-xs wrap-anywhere">{row.returned_condition}</p></td>
-                <td><ReturnStatus row={row} /></td>
-                <td className="col-span-full text-right">
+                </div>
+              );
+              const received = <time className="text-balance tabular-nums" dateTime={row.received_at}>{formatWarrantyTimestamp(row.received_at)}</time>;
+              const trimmedCondition = row.returned_condition.trimStart();
+              const condition = trimmedCondition ? trimmedCondition.charAt(0).toUpperCase() + trimmedCondition.slice(1) : '';
+              return {
+                id: row.appointment_id,
+                heading: product,
+                status: <ReturnStatus row={row} />,
+                fields: <>
+                  <div><dt>Branch</dt><dd>{row.branch_name}</dd></div>
+                  <div><dt>Received</dt><dd>{received}</dd></div>
+                  <div><dt>Condition</dt><dd>{condition}</dd></div>
+                </>,
+                cells: <>
+                  <td className="w-[28%]">{product}</td>
+                  <td>{row.branch_name}</td>
+                  <td className="min-w-32">{received}</td>
+                  <td className="max-w-xs wrap-anywhere">{condition}</td>
+                </>,
+                action: (
                   <TableAction aria-haspopup="dialog" aria-label={`View details for ${row.original_serial}`}
                     onClick={event => { trigger.current = event.currentTarget; setSelectedId(row.appointment_id); }}>
                     View details
                   </TableAction>
-                </td>
-              </AdminTableRow>
-            ))}
-          </AdminTable>
+                ),
+              };
+            })} />
         )}
         {filtered.length > 0 && <TablePagination page={current} total={filtered.length}
           pageSize={productPageSize} onPageChange={setPage} />}

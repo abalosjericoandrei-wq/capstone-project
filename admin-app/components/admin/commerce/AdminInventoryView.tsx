@@ -10,7 +10,7 @@ export function AdminInventoryView() {
   if (!profile || !(hasPermission(profile, PERMISSIONS.productsManage))) return null;
 
   return (
-    <div className="space-y-6">
+    <div data-inventory-workspace className="min-w-0 space-y-4">
       <header>
         <AdminPageHeader eyebrow="Sales & Inventory" title="Inventory valuation" subtitle="Review on-hand quantities, known receipt costs, and stock whose historical cost is not available." />
       </header>

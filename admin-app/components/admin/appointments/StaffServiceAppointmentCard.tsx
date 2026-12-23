@@ -1,12 +1,10 @@
 'use client';
 
 import { prepareAdminFormSave } from '@/components/admin/admin-edit-form-state';
-import { formatAppointmentBikeName } from '@/lib/appointment-bike-name';
 import { CancellationReason } from "@/components/commerce/CancellationReason";
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, type RefObject, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { AdminTableRow, TableAction } from "../AdminTable";
 import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 import { ServiceAppointmentStatusBadge } from '@/components/appointments/ServiceAppointmentStatusBadge';
@@ -21,7 +19,7 @@ import {
 import { reviewServiceAppointmentCancellationAction } from '@/data/actions/service-appointment-cancellations';
 import { StaffAppointmentDetails } from '@/components/admin/appointments/StaffAppointmentDetails';
 import { StaffWarrantyPanel } from '@/components/admin/appointments/StaffWarrantyPanel';
-import { formatStaffAppointmentDate, isClosedStaffAppointment } from '@/lib/staff-appointment-editing';
+import { isClosedStaffAppointment } from '@/lib/staff-appointment-editing';
 import type { StaffServiceAppointment } from '@/data/appointments/queries';
 import { attendanceIndicator } from '@/lib/technician-task-order';
 import { MissedAppointmentNotice } from './MissedAppointmentNotice';
@@ -32,6 +30,7 @@ export function StaffServiceAppointmentCard({
   userId,
   canManage,
   canWork,
+  trigger,
   cardOpen,
   onCardOpenChange,
   referenceTime = 0,
@@ -43,6 +42,7 @@ export function StaffServiceAppointmentCard({
   userId: string;
   canManage: boolean;
   canWork: boolean;
+  trigger?: RefObject<HTMLButtonElement | null>;
   cardOpen: boolean;
   onCardOpenChange: (open: boolean) => void;
   referenceTime?: number;
@@ -50,7 +50,6 @@ export function StaffServiceAppointmentCard({
   openWarrantyDecision?: boolean;
   hideWorkActions?: boolean;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!cardOpen || hideSummary) return;
     const root = document.documentElement;
@@ -122,7 +121,6 @@ export function StaffServiceAppointmentCard({
   }
 
   const closed = isClosedStaffAppointment(appointment.status);
-  const summarySlot = appointment.scheduled_at ?? (appointment.status === 'requested' ? appointment.preferred_start_at : null);
   const attendance = attendanceIndicator(appointment, referenceTime);
   const cardContent = (
     <div className="space-y-4">
@@ -220,46 +218,11 @@ export function StaffServiceAppointmentCard({
 
   return (
     <>
-      <AdminTableRow>
-          <th scope="row" className="text-left font-normal">
-            <strong className="font-semibold">{appointment.appointment_number}</strong>
-            {appointment.appointment_number.startsWith('HIST-') && <span className="block text-xs text-muted-foreground">Historical</span>}
-            <span className="block text-xs text-muted-foreground">{appointment.customer_name}</span>
-          </th>
-          <td>
-            {!appointment.scheduled_at && summarySlot && <span className="block text-xs text-muted-foreground">Requested time</span>}
-            {summarySlot ? <time dateTime={summarySlot} title="Philippine time">{formatStaffAppointmentDate(summarySlot)}</time> : 'No scheduled time'}
-            {attendance && <span className="block text-xs text-amber-800 dark:text-amber-300">{attendance}</span>}
-          </td>
-          <td>
-            {appointment.branch_name || 'Unassigned'}
-            <span className="block text-xs text-muted-foreground">{appointment.service_mode === 'home_service' ? 'Home service' : 'Branch visit'}</span>
-          </td>
-          <td>
-            {formatAppointmentBikeName(appointment.bike_make, appointment.bike_model)}
-            <span className="block text-xs text-muted-foreground capitalize">{appointment.service_type}</span>
-            {appointment.warranty_assessment && <span className="block text-xs font-medium text-primary">Warranty assessment</span>}
-          </td>
-          <td>
-            <span className="block text-xs text-muted-foreground lg:hidden">Technician</span>
-            {appointment.assigned_technician_name?.trim() || 'Unassigned'}
-          </td>
-          <td>
-            <ServiceAppointmentStatusBadge status={appointment.status} />
-            {appointment.cancellation_request && <span className="block text-xs text-amber-800 dark:text-amber-300">Cancellation requested</span>}
-          </td>
-          <td className="col-span-full text-right">
-            <TableAction ref={trigger} aria-haspopup="dialog"
-              aria-label={`View details for ${appointment.appointment_number}`} onClick={() => onCardOpenChange(true)}>
-              View details
-            </TableAction>
-          </td>
-      </AdminTableRow>
       {cardOpen && createPortal(
         <Modal open placement="right" title={appointment.appointment_number}
           onClose={() => {
             onCardOpenChange(false);
-            requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+            requestAnimationFrame(() => trigger?.current?.focus({ preventScroll: true }));
           }}>
           <div className="space-y-4 [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm">

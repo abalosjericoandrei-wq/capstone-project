@@ -31,6 +31,7 @@ export const inventoryValuationResponseSchema = z.object({
       known_cost_quantity: z.number().int().nonnegative(),
       unknown_cost_quantity: z.number().int().nonnegative(),
       known_value_minor: z.string().regex(/^\d+$/),
+      image_url: z.string().nullable().optional(),
     }).strict()),
   }).strict(),
 }).strict();
