@@ -14,7 +14,7 @@ import { returnDispositions, returnReasons } from '@/lib/warranty-returns';
 import type { WarrantyReturn, WarrantyReturnSaved } from '@/types/service-warranty';
 
 export function ReturnStatus({ row }: { row: WarrantyReturn }) {
-  return <span className="inline-block rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+  return <span className="inline-block whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
     {returnDispositions[row.disposition ?? 'held_at_branch']}
   </span>;
 }

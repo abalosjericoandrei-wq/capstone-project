@@ -105,21 +105,22 @@ export function OrdersFilters({
 
   return (
     <form
+      data-order-filters
       aria-label="Order filters"
       onSubmit={(event) => {
         event.preventDefault();
         applySelection(branchValue);
       }}
-      className="space-y-3 rounded-xl border bg-card p-3"
+      className="@container space-y-3 rounded-xl border bg-card p-3"
     >
       <OrderQueueViews view={view} counts={counts}
         onChange={(nextView) => applySelection(branchValue, nextView)} />
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           id="q"
           name="q"
           aria-label="Search orders"
-          containerClassName="min-w-0 basis-full sm:flex-1"
+          containerClassName="min-w-0 basis-full @min-[36rem]:flex-1"
           type="search"
           value={searchValue}
           onChange={(event) => {
@@ -137,7 +138,7 @@ export function OrdersFilters({
           aria-label="Branch"
           value={branchValue}
           className="min-h-11"
-          containerClassName="min-w-0 flex-1 sm:w-44 sm:flex-none"
+          containerClassName="min-w-0 flex-1 @min-[36rem]:w-44 @min-[36rem]:flex-none"
           disabled={branchLocked}
           onValueChange={(value) => {
             setBranchValue(value);
@@ -161,7 +162,7 @@ export function OrdersFilters({
           onClick={() => setIsFiltersOpen((open) => !open)}
         >
           <SlidersHorizontal className="size-4" aria-hidden="true" />
-          Advanced Filters
+          <span><span className="hidden @min-[44rem]:inline">Advanced </span>Filters</span>
           {activeFilterCount > 0 && (
             <span
               className="rounded-full bg-primary/10 px-1.5 text-xs text-primary"
@@ -175,7 +176,7 @@ export function OrdersFilters({
 
       <div id={filterPanelId} hidden={!isFiltersOpen}>
         {isFiltersOpen && (
-          <div className="grid min-w-0 gap-3 border-t pt-3 sm:grid-cols-3 ">
+          <div className="grid min-w-0 gap-3 border-t pt-3 @min-[36rem]:grid-cols-3">
             {view !== "today" && (
               <>
                 <DatePicker
@@ -212,7 +213,7 @@ export function OrdersFilters({
             )}
 
             {activeFilterCount > 0 && (
-              <div className=" flex items-center sm:mt-6 ">
+              <div className=" flex items-center @min-[36rem]:mt-6 ">
                 <Button
                   type="button"
                   variant="outline"

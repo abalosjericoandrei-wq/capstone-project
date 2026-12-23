@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   Bar,
   BarChart,
@@ -11,7 +11,6 @@ import {
   LineChart,
   Pie,
   PieChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -26,12 +25,25 @@ function ChartFrame({ width, height, children }: {
   height: number;
   children: (printing: boolean, size: { width?: number; height?: number }) => ReactElement;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    if (!frame.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const w = Math.floor(entry.contentRect.width);
+      const h = Math.floor(entry.contentRect.height);
+      // Printing or hiding the report collapses the screen frame.
+      setSize(w > 0 && h > 0 ? { width: w, height: h } : null);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <>
-      <div className="h-full print:hidden">
-        <ResponsiveContainer width="100%" height="100%">
-          {children(false, {})}
-        </ResponsiveContainer>
+      <div ref={frame} className="h-full min-w-0 print:hidden">
+        {size && children(false, size)}
       </div>
       <div className="hidden print:block" data-print-chart>
         {children(true, { width, height })}

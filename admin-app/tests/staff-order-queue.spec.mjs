@@ -184,7 +184,7 @@ test('both release queues load the product subcategory and leave legacy products
       if (init?.method === 'HEAD') return new Response(null, { headers: { 'Content-Range': '*/1' } });
       const request = new URL(url);
       if (request.pathname.endsWith('/orders')) {
-        const row = { id: 'order', status: 'confirmed' };
+        const row = { id: 'order', order_number: 'NJET-TEST', status: 'confirmed' };
         if (request.searchParams.has('id')) assert.equal(request.searchParams.get('branch_id'), 'eq.branch');
         return Response.json([row]);
       }

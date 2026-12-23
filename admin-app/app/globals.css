@@ -133,6 +133,11 @@ body {
   color: var(--foreground);
 }
 
+/* The Orders, appointment, product and inventory workspaces can fit smaller phones without widening other pages. */
+html:has([data-order-filters], [data-appointment-workspace], [data-product-workspace], [data-inventory-workspace]) {
+  min-width: 0;
+}
+
 .scrollbar-hidden {
   -ms-overflow-style: none;
   scrollbar-width: none;

@@ -24,17 +24,24 @@ export function StaffAppointmentFilters({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <Input
-          type="search"
-          aria-label="Search appointments"
-          containerClassName="flex-1"
-          placeholder="Appointment, customer, phone, or bike"
-          value={search}
-          maxLength={100}
-          leadingIcon={<Search className="size-4" />}
-          onChange={(event) => onSearchChange(event.currentTarget.value)}
-        />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="@container min-w-0 flex-[1_1_14rem]">
+          <div className="relative">
+            <Input
+              type="search"
+              aria-label="Search appointments by appointment number, customer, phone, or bike"
+              className="@min-[23rem]:placeholder:text-transparent"
+              placeholder="Search appointments"
+              value={search}
+              maxLength={100}
+              leadingIcon={<Search className="size-4" />}
+              onChange={(event) => onSearchChange(event.currentTarget.value)}
+            />
+            {!search && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-10 hidden items-center text-muted-foreground md:pointer-fine:text-sm @min-[23rem]:flex">
+              Appointment, customer, phone, or bike
+            </span>}
+          </div>
+        </div>
         <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3"
           aria-expanded={isOpen} aria-controls={panelId} onClick={() => setIsOpen((open) => !open)}>
           <SlidersHorizontal className="size-4" aria-hidden="true" />

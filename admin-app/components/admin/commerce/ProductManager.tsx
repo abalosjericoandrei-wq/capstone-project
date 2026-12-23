@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ProductCatalogTab } from "@/components/admin/commerce/ProductCatalogTab";
 import { RealtimeStatus } from "@/components/realtime/RealtimeStatus";
 import type { RealtimeConnectionState } from "@/types/realtime";
@@ -69,6 +69,7 @@ export function ProductManager({
 }) {
   const [activeTab, setActiveTab] = useState<ProductTab>(openStock ? "stock" : "catalog");
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const tabListRef = useRef<HTMLDivElement>(null);
   const selectedTab =
     activeTab === "reviews" && !canModerateProductReviews
       ? "catalog"
@@ -80,6 +81,25 @@ export function ProductManager({
       (tab.id !== "reviews" || canModerateProductReviews) &&
       (tab.id !== "non-sellable" || canManageProducts),
   );
+
+  useLayoutEffect(() => {
+    const container = tabListRef.current;
+    const active = container?.querySelector<HTMLButtonElement>('button[aria-selected="true"]');
+    if (!container || !active) return;
+
+    const reveal = () => {
+      const bounds = container.getBoundingClientRect();
+      const button = active.getBoundingClientRect();
+      if (button.left < bounds.left) container.scrollLeft += button.left - bounds.left;
+      else if (button.right > bounds.right) container.scrollLeft += button.right - bounds.right;
+    };
+
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(container);
+    container.querySelectorAll("button").forEach((button) => observer.observe(button));
+    return () => observer.disconnect();
+  }, [selectedTab, tabs.length]);
 
   function handleTabKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -109,12 +129,13 @@ export function ProductManager({
   }
 
   return (
-    <div className="space-y-4">
+    <div data-product-workspace className="min-w-0 space-y-4">
       {selectedTab !== "stock" && <div className="flex lg:absolute lg:right-0 lg:top-1 lg:justify-end"><RealtimeStatus state={realtimeState} /></div>}
       <div
+        ref={tabListRef}
         role="tablist"
         aria-label="Product management"
-        className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b"
+        className="scrollbar-hidden flex min-w-0 max-w-full gap-1 xl:gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b"
       >
         {tabs.map((tab, index) => (
           <button
@@ -127,7 +148,7 @@ export function ProductManager({
             tabIndex={selectedTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
-            className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+            className={`min-h-11 shrink-0 border-b-2 px-2 py-2 text-sm xl:px-4 xl:py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
               selectedTab === tab.id
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"

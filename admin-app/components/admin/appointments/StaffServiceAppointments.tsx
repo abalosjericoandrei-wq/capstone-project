@@ -1,12 +1,13 @@
 "use client";
 
 import Link from 'next/link';
+import { AppointmentSummary } from './AppointmentSummary';
 import { AdminTable } from '../AdminTable';
 import { TablePagination } from '@/components/ui/TablePagination';
 import { navigateAppointmentPage, useAppointmentQueueUrl } from './useAppointmentQueueUrl';
 import { WeeklyServiceSchedule } from './WeeklyServiceSchedule';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import {
   ServiceAppointmentsQueryError,
@@ -66,6 +67,17 @@ export function StaffServiceAppointments({
   const appointmentsQuery = useStaffServiceAppointmentsQuery(
     userId, filters, realtimeState === "connected", selectedTab === "appointments",
   );
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selected = appointmentsQuery.data?.appointments.find(item => item.id === openAppointmentId);
+  const summaries = (mobile: boolean) => appointmentsQuery.data?.appointments.map(appointment => (
+    <AppointmentSummary key={appointment.id} appointment={appointment} mobile={mobile}
+      referenceTime={appointmentsQuery.dataUpdatedAt} userId={userId}
+      onView={button => {
+        if (appointmentsQuery.isPlaceholderData) return;
+        trigger.current = button;
+        setOpenAppointmentId(appointment.id);
+      }} />
+  ));
   const pagination = appointmentsQuery.data?.pagination;
   const loadedPage = pagination?.page;
   useEffect(() => {
@@ -79,9 +91,9 @@ export function StaffServiceAppointments({
     !appointmentsQuery.data &&
     appointmentsQuery.isPending;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+    <div data-appointment-workspace className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_28rem]">
           <AdminPageHeader eyebrow="Workshop" title="Service appointments" subtitle="Review customer requests, confirm schedules, and track service work." />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -111,7 +123,7 @@ export function StaffServiceAppointments({
         hidden={selectedTab !== "appointments"}
       >
         <div className="space-y-4">
-          <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+          <div className="space-y-3 rounded-xl border bg-card p-3">
             <StaffAppointmentQueueFilters
               status={filters.status}
               counts={appointmentsQuery.data?.counts}
@@ -179,7 +191,7 @@ export function StaffServiceAppointments({
             </div>
           )}
           {selectedTab === "appointments" && appointmentsQuery.data && (
-            <div className="min-w-0 space-y-4">
+            <div className="@container min-w-0 space-y-4">
               {appointmentsQuery.isError && (
                 <p
                   className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
@@ -190,25 +202,24 @@ export function StaffServiceAppointments({
                 </p>
               )}
               {appointmentsQuery.isPlaceholderData && <p className="text-sm text-muted-foreground" role="status">Updating appointments…</p>}
-              <AdminTable label="Service appointments in Philippine time"
-                columns={["Appointment / Customer", "Schedule (PHT)", "Branch / Location", "Bike / Service", "Technician", "Status", "Actions"]}
-                loading={appointmentsQuery.isPlaceholderData && !appointmentsQuery.data.appointments.length}
-                empty={!appointmentsQuery.data.appointments.length ? "No appointments match these filters. Try changing the filters or check again later." : undefined}>
-                  {appointmentsQuery.data.appointments.map((appointment) => (
-                    <StaffServiceAppointmentCard
-                      key={appointment.id}
-                      appointment={appointment}
-                      referenceTime={appointmentsQuery.dataUpdatedAt}
-                      userId={userId}
-                      canManage={canManage}
-                      canWork={canWork}
-                      cardOpen={openAppointmentId === appointment.id}
-                      onCardOpenChange={(open) =>
-                        setOpenAppointmentId(open && !appointmentsQuery.isPlaceholderData ? appointment.id : null)
-                      }
-                    />
-                  ))}
-              </AdminTable>
+              {!!appointmentsQuery.data.appointments.length && (
+                <ul aria-label="Appointments" className="space-y-3 xl:@min-[60rem]:hidden">{summaries(true)}</ul>
+              )}
+              <div className={appointmentsQuery.data.appointments.length
+                ? "hidden xl:@min-[60rem]:block [&_tr>*]:px-3 [&_tr>*]:wrap-anywhere" : undefined}>
+                <AdminTable label="Service appointments in Philippine time"
+                  columns={["Appointment / Customer", "Schedule (PHT)", "Branch / Location", "Bike / Service", "Technician", "Status", "Actions"]}
+                  loading={appointmentsQuery.isPlaceholderData && !appointmentsQuery.data.appointments.length}
+                  empty={!appointmentsQuery.data.appointments.length ? "No appointments match these filters. Try changing the filters or check again later." : undefined}>
+                  {summaries(false)}
+                </AdminTable>
+              </div>
+              {selected && (
+                <StaffServiceAppointmentCard key={selected.id} appointment={selected} trigger={trigger}
+                  referenceTime={appointmentsQuery.dataUpdatedAt} userId={userId}
+                  canManage={canManage} canWork={canWork} cardOpen
+                  onCardOpenChange={() => setOpenAppointmentId(null)} />
+              )}
               {pagination && pagination.totalCount > 0 && (
                 <nav aria-label="Appointments pagination" aria-busy={appointmentsQuery.isPlaceholderData}>
                   <TablePagination page={pagination.page} pageSize={pagination.pageSize}
